@@ -47,7 +47,8 @@ import {
   type WaSendOptions,
 } from '../types.js';
 import { createAuthStore, type AuthStore } from './auth-store.js';
-import { backoffMs, classifyDisconnect } from './disconnect.js';
+import { DisconnectCode, backoffMs, classifyDisconnect } from './disconnect.js';
+import { installSignalLogGuard } from './signal-log-guard.js';
 import { Lru } from './lru.js';
 import { createWaVersionSource, fetchNewestWaVersion } from './wa-version.js';
 import { downloadBoundedMessage } from './bounded-download.js';
@@ -128,6 +129,9 @@ const RAW_CACHE_MAX = 2000;
 const OWN_CHANGE_TTL_MS = 60_000;
 const DAY_MS = 86_400_000;
 
+// libsignal prints session keys with console.*: drop those lines before any socket opens.
+installSignalLogGuard();
+
 /** One per process: every inbox and reconnect shares the looked-up WhatsApp Web version. */
 const waVersion = createWaVersionSource({
   fetchLatest: () =>
@@ -136,6 +140,23 @@ const waVersion = createWaVersionSource({
       baileys: () => fetchLatestBaileysVersion(),
     }),
 });
+
+/** Waits for `p` at most `ms` (never rejects). */
+async function boundedWait(p: Promise<unknown>, ms: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const bound = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+    timer.unref?.();
+  });
+  await Promise.race([
+    p.then(
+      () => undefined,
+      () => undefined,
+    ),
+    bound,
+  ]);
+  clearTimeout(timer);
+}
 
 type BoomLike = { output?: { statusCode?: number }; message?: string };
 
@@ -207,12 +228,8 @@ const PAIRING_READY_TIMEOUT_MS = 20_000;
  */
 export const CONNECT_ATTEMPT_TIMEOUT_MS = 60_000;
 
-/**
- * Baileys reports every stream error it does not know (e.g. `<ack class="status" type="media"/>`)
- * as 500 "bad session", although the login is still valid. Reconnect with the saved login first
- * and wipe it (asking for a new QR) only after this many 500 closes in a row without an open.
- */
-export const BAD_SESSION_WIPE_AFTER = 3;
+/** How long the first connect of the process waits for the WhatsApp Web version lookup. */
+export const FIRST_VERSION_WAIT_MS = 6_000;
 
 export class BaileysAdapter extends EventEmitter implements WaAdapter {
   private _status: WaStatus = { state: 'disconnected', me: null, qr: null, lastError: null };
@@ -229,8 +246,8 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
    */
   private readonly ownChanges = new Map<string, number>();
   private attempt = 0;
-  /** 500 closes since the last open (BAD_SESSION_WIPE_AFTER). */
-  private badSessionStreak = 0;
+  /** The WhatsApp Web version the current socket announced (logged with every close). */
+  private announcedVersion = 'bundled';
   private reconnectTimer: NodeJS.Timeout | null = null;
   /** Ends a connect attempt that neither opens nor offers a QR code (CONNECT_ATTEMPT_TIMEOUT_MS). */
   private connectTimer: NodeJS.Timeout | null = null;
@@ -293,9 +310,23 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.stopped = false;
     if (this.sock || this.connecting) return this.connecting ?? undefined;
     this.clearReconnect();
-    this.connecting = this.open().finally(() => {
-      this.connecting = null;
-    });
+    this.connecting = this.open()
+      .catch((err: unknown) => {
+        // A connect that fails before any socket (auth folder locked, disk error) would otherwise
+        // stay "connecting" forever: no close event, no timer. Retry with the normal backoff.
+        if (!this.stopped && !this.sock) {
+          this.logger.error({ err, attempt: this.attempt }, 'wa connect failed');
+          this.setStatus({
+            state: 'disconnected',
+            lastError: String((err as Error)?.message ?? err),
+          });
+          this.scheduleReconnect();
+        }
+        throw err;
+      })
+      .finally(() => {
+        this.connecting = null;
+      });
     return this.connecting;
   }
 
@@ -428,11 +459,16 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.setStatus({ state: 'connecting', qr: null });
     const { state, saveCreds } = await this.auth.load();
 
-    // Never wait for the GitHub lookup: connect with the version we have, refresh it for next time.
-    const version = waVersion.current();
-    void waVersion.refresh().then(({ error }) => {
-      if (error) this.logger.warn({ err: error }, 'could not fetch latest WA version');
+    // Never wait long for the lookup: connect with the version we have, refresh it for next time.
+    // Only the first connect of the process (no version yet) waits a few seconds, because Baileys'
+    // bundled version may be one WhatsApp already refuses (405, 2026-12-01: 4 h down until a restart).
+    const lookup = waVersion.refresh().then((r) => {
+      if (r.error) this.logger.warn({ err: r.error }, 'could not fetch latest WA version');
+      return r;
     });
+    if (!waVersion.current()) await boundedWait(lookup, FIRST_VERSION_WAIT_MS);
+    const version = waVersion.current();
+    this.announcedVersion = version ? version.join('.') : 'bundled';
 
     if (this.stopped) return; // disconnect() was called while loading
 
@@ -525,7 +561,6 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     if (u.connection === 'open') {
       this.clearConnectTimer();
       this.attempt = 0;
-      this.badSessionStreak = 0;
       const user = sock.user;
       this.setStatus({
         state: 'open',
@@ -558,46 +593,40 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       return;
     }
     const action = classifyDisconnect(code);
-    this.logger.warn({ code, action, message }, 'wa connection closed');
+    this.logger.warn(
+      { code, action, message, waVersion: this.announcedVersion, attempt: this.attempt },
+      'wa connection closed',
+    );
     switch (action) {
       case 'reconnect':
         this.setStatus({ state: 'connecting', lastError: message });
+        if (code === DisconnectCode.connectionFailure) {
+          // WhatsApp refused the announced version: look it up again (skipping the cache) before
+          // the next attempt, instead of retrying a refused version for hours.
+          const { version, error } = await waVersion.refresh({ force: true });
+          this.logger.warn(
+            { refused: this.announcedVersion, next: version?.join('.') ?? 'bundled', err: error },
+            'wa version refused, looked it up again',
+          );
+          if (this.stopped) return;
+        }
         // 515 restartRequired is expected right after pairing: reconnect at once.
         this.scheduleReconnect(code === 515);
         return;
       case 'logged_out':
         this.stopped = true;
         this.clearContactAliases();
+        // Keep a copy first: a wrong 401 must never lose a login for good (kept: the last 3).
+        await this.auth
+          .backup()
+          .then((bak) => this.logger.warn({ bak }, 'logged out: auth backed up before wipe'))
+          .catch((e) => this.logger.error({ err: e }, 'auth backup before wipe failed'));
         await this.auth.wipe().catch((e) => this.logger.error({ err: e }, 'auth wipe failed'));
         this.setStatus({ state: 'logged_out', me: null, qr: null, lastError: message });
         return;
       case 'replaced':
         this.stopped = true;
         this.setStatus({ state: 'replaced', qr: null, lastError: message });
-        return;
-      case 'bad_session':
-        this.badSessionStreak++;
-        if (this.badSessionStreak < BAD_SESSION_WIPE_AFTER) {
-          // Keep the login: most 500s are stream errors Baileys does not know, not a dead session.
-          this.logger.warn(
-            { streak: this.badSessionStreak, wipeAfter: BAD_SESSION_WIPE_AFTER },
-            'bad session: reconnecting with the saved login',
-          );
-          this.setStatus({ state: 'connecting', lastError: message });
-          this.scheduleReconnect();
-          return;
-        }
-        this.badSessionStreak = 0;
-        this.clearContactAliases();
-        try {
-          const bak = await this.auth.backup();
-          this.logger.warn({ bak }, 'bad session: auth backed up, wiping to request relink');
-          await this.auth.wipe();
-        } catch (e) {
-          this.logger.error({ err: e }, 'bad session backup/wipe failed');
-        }
-        this.setStatus({ state: 'connecting', me: null, qr: null, lastError: message });
-        this.scheduleReconnect(true);
         return;
       case 'blocked':
         this.stopped = true;

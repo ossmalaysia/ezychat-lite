@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **WhatsApp numbers stay linked through more WhatsApp errors.** An unfamiliar error from WhatsApp no longer ends a number's login, and a login WhatsApp really ends is backed up first.
+- **WhatsApp reconnects by itself when it refuses the app's version.** EzyChat now looks up the newest WhatsApp Web version at once after a refusal, instead of retrying the old one for hours.
+- **A number that cannot start connecting tries again.** Before, it could stay at "connecting" until EzyChat was restarted.
+- **WhatsApp encryption keys are never written to the service log.**
+
 ## [0.1.92] - 2026-12-01
 
 ### Fixed
