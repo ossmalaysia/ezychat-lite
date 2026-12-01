@@ -642,36 +642,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     if (u.connection === 'connecting' && this._status.state !== 'qr') {
       this.setStatus({ state: 'connecting' });
     }
-    if (u.connection === 'open') {
-      this.clearConnectTimer();
-      this.logger.info(
-        { waVersion: this.announcedVersion, afterAttempts: this.attempt },
-        'wa connection open',
-      );
-      this.attempt = 0;
-      this.qrExpiries = 0;
-      if (this.announcedTriple) {
-        // WhatsApp accepted this version: the host saves it for the first connect after a restart.
-        try {
-          this.onWaVersionAccepted?.(this.announcedTriple);
-        } catch (err) {
-          this.logger.warn({ err }, 'saving the accepted WA version failed');
-        }
-      }
-      const user = sock.user;
-      this.setStatus({
-        state: 'open',
-        qr: null,
-        lastError: null,
-        me: user
-          ? {
-              jid: jidNormalizedUser(user.id),
-              name: user.name ?? user.notify ?? null,
-              lid: user.lid ? jidNormalizedUser(user.lid) : null,
-            }
-          : null,
-      });
-    }
+    if (u.connection === 'open') this.onOpen(sock);
     if (u.connection === 'close') {
       const err = u.lastDisconnect?.error as BoomLike | undefined;
       const code = err?.output?.statusCode;
@@ -683,6 +654,38 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       this.aliasGeneration++;
       void this.handleClose(code, message, wasQr);
     }
+  }
+
+  /** WhatsApp accepted the connect: the retry counters start again and the status carries the linked number. */
+  private onOpen(sock: WASocket): void {
+    this.clearConnectTimer();
+    this.logger.info(
+      { waVersion: this.announcedVersion, afterAttempts: this.attempt },
+      'wa connection open',
+    );
+    this.attempt = 0;
+    this.qrExpiries = 0;
+    if (this.announcedTriple) {
+      // WhatsApp accepted this version: the host saves it for the first connect after a restart.
+      try {
+        this.onWaVersionAccepted?.(this.announcedTriple);
+      } catch (err) {
+        this.logger.warn({ err }, 'saving the accepted WA version failed');
+      }
+    }
+    const user = sock.user;
+    this.setStatus({
+      state: 'open',
+      qr: null,
+      lastError: null,
+      me: user
+        ? {
+            jid: jidNormalizedUser(user.id),
+            name: user.name ?? user.notify ?? null,
+            lid: user.lid ? jidNormalizedUser(user.lid) : null,
+          }
+        : null,
+    });
   }
 
   private async handleClose(

@@ -46,10 +46,7 @@ export interface WaCanaryOptions {
   makeSocket?: (config: { version?: Triple; browser: [string, string, string] }) => CanarySocket;
   /** @internal tests: the version source; defaults to the one real inboxes share. */
   versions?: {
-    refresh(opts?: {
-      force?: boolean;
-      refused?: string;
-    }): Promise<{ version?: Triple | undefined }>;
+    refresh(opts?: { force?: boolean; refused?: string }): Promise<{ version: Triple | undefined }>;
     current(): Triple | undefined;
   };
 }
@@ -70,9 +67,9 @@ function defaultSocket(config: {
     auth: {
       creds: initAuthCreds(),
       keys: {
-        get: async (type: string, ids: string[]) =>
+        get: (type: string, ids: string[]) =>
           Object.fromEntries(ids.map((id) => [id, keys[type]?.[id]])) as never,
-        set: async (data: Record<string, Record<string, unknown>>) => {
+        set: (data: Record<string, Record<string, unknown>>) => {
           for (const [type, values] of Object.entries(data))
             keys[type] = { ...keys[type], ...values };
         },
