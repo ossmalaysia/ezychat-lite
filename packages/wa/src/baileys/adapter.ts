@@ -166,6 +166,12 @@ const waVersion = createWaVersionSource({
     }),
 });
 
+/** The version a connect would announce now (the WhatsApp canary uses the same one as real inboxes). */
+export const currentWaVersion = (): [number, number, number] | undefined => waVersion.current();
+/** Refreshes the shared version unless it is cached (`force`, `refused`: see `WaVersionSource`); never rejects. */
+export const refreshWaVersion = (opts?: { force?: boolean; refused?: string }) =>
+  waVersion.refresh(opts);
+
 /** Waits for `p` at most `ms` (never rejects). */
 async function boundedWait(p: Promise<unknown>, ms: number): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
@@ -273,6 +279,9 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   private attempt = 0;
   /** The WhatsApp Web version the current socket announced (logged with every close). */
   private announcedVersion = 'bundled';
+  /** The same version as a triple; undefined = Baileys' bundled one. */
+  private announcedTriple: [number, number, number] | undefined;
+  private readonly onWaVersionAccepted: WaAdapterOptions['onWaVersionAccepted'];
   private reconnectTimer: NodeJS.Timeout | null = null;
   /** Ends a connect attempt that neither opens nor offers a QR code (CONNECT_ATTEMPT_TIMEOUT_MS). */
   private connectTimer: NodeJS.Timeout | null = null;
@@ -305,6 +314,8 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.auth = createAuthStore(opts.authDir, opts.authStorage);
     this.historyDaysOpt = opts.historyDays;
     this.logger = opts.logger ?? pino({ level: 'silent' });
+    this.onWaVersionAccepted = opts.onWaVersionAccepted;
+    waVersion.seed(opts.initialWaVersion);
   }
 
   /** current history_days (re-read each time so a settings change applies on the next relink) */
@@ -539,6 +550,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     if (!waVersion.current()) await boundedWait(lookup, FIRST_VERSION_WAIT_MS);
     const version = waVersion.current();
     this.announcedVersion = version ? version.join('.') : 'bundled';
+    this.announcedTriple = version ? [version[0], version[1], version[2]] : undefined;
 
     // disconnect(), logout() or a newer connect() happened while loading: never build a socket from
     // a login that may have been wiped meanwhile.
@@ -638,6 +650,14 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       );
       this.attempt = 0;
       this.qrExpiries = 0;
+      if (this.announcedTriple) {
+        // WhatsApp accepted this version: the host saves it for the first connect after a restart.
+        try {
+          this.onWaVersionAccepted?.(this.announcedTriple);
+        } catch (err) {
+          this.logger.warn({ err }, 'saving the accepted WA version failed');
+        }
+      }
       const user = sock.user;
       this.setStatus({
         state: 'open',

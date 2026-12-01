@@ -1542,6 +1542,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   shared by every inbox, so a second inbox's 405 for a version already replaced must look nothing up (a forced lookup
   would let the lagging GitHub file put the old version back). Count a forced lookup as done only when it succeeded,
   chain it after a lookup already running, and cache a page answer equal to the refused version only for the short time.
+- Save the WhatsApp Web version WhatsApp last accepted (setting `wa_web_version`, `initialWaVersion` /
+  `onWaVersionAccepted`) and seed the version source with it: a restart must never start from Baileys' bundled build.
+  The canary (`runWaCanary`, server `wa-canary.ts`) uses the same version source and browser identity as real inboxes,
+  keeps its login in memory only, and runs only while a number is linked: on a customer's computer every unlinked
+  registration is a request to WhatsApp from the linked number's address, so keep it rare (6 h, 30 min after a failure).
 - `connect()` must retry an `open()` that throws before any socket (auth folder locked): otherwise the inbox stays
   "connecting" with no timer.
 - Never regenerate QR codes forever: after `QR_EXPIRED_STOP_AFTER` unscanned expiries the adapter stops

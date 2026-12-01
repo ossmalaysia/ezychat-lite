@@ -36,8 +36,9 @@ export interface NewestVersionLookups {
   waWebTimeoutMs?: number;
 }
 
-const isWaVersion = (v: unknown): v is WaVersion =>
-  Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0);
+/** A well-formed WhatsApp Web version triple, as stored or looked up. */
+export const isWaVersion = (v: unknown): v is WaVersion =>
+  Array.isArray(v) && v.length === 3 && v.every((n) => Number.isSafeInteger(n) && n >= 0);
 
 /**
  * The newest WhatsApp Web version: WhatsApp's own page first, Baileys' GitHub file only when the page fails.
@@ -79,6 +80,12 @@ export interface WaVersionSource {
    * already replaced it, nothing is looked up and the newer version is returned as it is.
    */
   refresh(opts?: { force?: boolean; refused?: string }): Promise<WaVersionRefresh>;
+  /**
+   * Starts from a version saved by an earlier process (the last one WhatsApp accepted), so the first
+   * connect after a restart does not announce Baileys' bundled build. Ignored when a version is
+   * already known or the value is malformed; does not delay the next lookup.
+   */
+  seed(version: unknown): void;
 }
 
 export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSource {
@@ -124,6 +131,9 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
 
   return {
     current: () => version,
+    seed(saved) {
+      if (version === undefined && isWaVersion(saved)) version = [saved[0], saved[1], saved[2]];
+    },
     refresh(refreshOpts) {
       // A refusal of a version another inbox already replaced needs no lookup: forcing one could put
       // the lagging GitHub version back in place of the newer one.

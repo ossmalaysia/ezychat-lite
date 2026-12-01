@@ -236,6 +236,47 @@ describe('createWaVersionSource: refusals that must not go wrong', () => {
   });
 });
 
+describe('createWaVersionSource: a saved version', () => {
+  const S: WaVersion = [2, 3000, 4];
+  it('starts from a saved version, so a restart does not announce the bundled build', () => {
+    const src = createWaVersionSource({ fetchLatest: vi.fn() });
+    src.seed(S);
+    expect(src.current()).toEqual(S);
+  });
+
+  it('never lets a saved version replace one already looked up, and ignores a malformed one', async () => {
+    const src = createWaVersionSource({ fetchLatest: async () => ({ version: V }) });
+    src.seed(['2', 3000, 1]);
+    src.seed([2, 3000]);
+    src.seed('2.3000.1');
+    src.seed(undefined);
+    expect(src.current()).toBeUndefined();
+    await src.refresh();
+    src.seed(S);
+    expect(src.current()).toEqual(V);
+  });
+
+  it('still looks the live version up after a seed (a seed does not count as a fresh lookup)', async () => {
+    const fetchLatest = vi.fn(async () => ({ version: [2, 3000, 6] as WaVersion }));
+    const src = createWaVersionSource({ fetchLatest });
+    src.seed(S);
+    await src.refresh();
+    expect(fetchLatest).toHaveBeenCalledTimes(1);
+    expect(src.current()).toEqual([2, 3000, 6]);
+  });
+
+  it('a refused saved version is replaced by a different GitHub fallback', async () => {
+    const src = createWaVersionSource({
+      fetchLatest: async () => ({ version: V, fallback: true }),
+    });
+    src.seed(S);
+    await src.refresh();
+    expect(src.current()).toEqual(S); // an ordinary lookup never takes the fallback over it
+    await src.refresh({ force: true, refused: S.join('.') });
+    expect(src.current()).toEqual(V);
+  });
+});
+
 describe('fetchNewestWaVersion', () => {
   const WEB: WaVersion = [2, 3000, 1056616254];
   const GITHUB: WaVersion = [2, 3000, 1043857760];
