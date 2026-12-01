@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { PairingCodeBody, type PairingCodeResponse } from '@ezychat/shared';
-import { WaUnavailableError, type WaAdapter } from '@ezychat/wa';
+import { z } from 'zod';
+import { WA_ERROR, WaUnavailableError, type WaAdapter } from '@ezychat/wa';
 import { HttpError, errors, parse } from '../http/errors.js';
 import { requireAdmin, requireUser } from '../auth/guards.js';
 import type { AppContext } from '../context.js';
@@ -13,6 +14,13 @@ import { capabilitiesOf } from '../inboxes/types.js';
 import { getChatHide } from '../chats/hide.js';
 
 export { waStatusFor };
+
+/** Optional body of `<base>/relink`: `force` relinks even while WhatsApp refuses the app version. */
+const RelinkBody = z.object({ force: z.boolean().optional() });
+
+const VERSION_REFUSED_MESSAGE =
+  'WhatsApp is refusing this app version. EzyChat is fetching the new one by itself; linking again ' +
+  'would log the phone out. Wait a few minutes.';
 
 /** The adapter a WhatsApp action works on, and its inbox for the audit log. */
 export type WaTarget = (req: FastifyRequest) => { wa: WaAdapter; inboxId: number };
@@ -58,6 +66,11 @@ export function registerWaActions(
 
   app.post(`${base}/relink`, { preHandler: adminOnly }, async (req) => {
     const { wa, inboxId } = target(req);
+    // WhatsApp refused this app version (405): the adapter fetches the new one and reconnects by
+    // itself. Logging out now would unlink the phone for nothing, so only an explicit force does.
+    const { force } = parse(RelinkBody, req.body ?? {});
+    if (wa.status.lastError === WA_ERROR.versionRefused && force !== true)
+      throw new HttpError(409, 'version_refused', VERSION_REFUSED_MESSAGE);
     const done = getChatHide(ctx).markAdminLogout(inboxId);
     try {
       await wa.logout();
