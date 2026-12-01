@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.95] - 2026-12-01
+
 ### Fixed
 
 - **WhatsApp recovers from a refused version in more cases.** When the look-up of the newest WhatsApp Web version fails once, EzyChat tries it again at the next refusal instead of waiting; with several numbers, one number's refusal never brings an older version back for the others; and a refusal that arrives while a look-up is already running is looked up again right after it.
