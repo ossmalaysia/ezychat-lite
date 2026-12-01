@@ -73,7 +73,11 @@ const errCode = (err: unknown): string | undefined => (err as NodeJS.ErrnoExcept
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Renames, retrying with backoff on Windows locks (antivirus, indexer) for up to RENAME_RETRY_FOR_MS. */
-async function renameWithRetry(from: string, to: string): Promise<void> {
+async function renameWithRetry(
+  from: string,
+  to: string,
+  retryForMs = RENAME_RETRY_FOR_MS,
+): Promise<void> {
   const started = Date.now();
   for (let attempt = 1; ; attempt++) {
     try {
@@ -82,7 +86,7 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
     } catch (err) {
       const code = errCode(err);
       const retryable = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
-      if (!retryable || Date.now() - started >= RENAME_RETRY_FOR_MS) throw err;
+      if (!retryable || Date.now() - started >= retryForMs) throw err;
       await sleep(Math.min(RENAME_RETRY_MS * attempt, RENAME_RETRY_MAX_MS));
     }
   }
@@ -101,7 +105,12 @@ async function syncDir(dir: string): Promise<void> {
  * login (`creds.json`) needs it: a lost key file is re-created by WhatsApp, and an fsync per key write
  * fills the 4-thread pool that DNS and every other file call share.
  */
-export async function writeFileAtomic(path: string, text: string, durable = true): Promise<void> {
+export async function writeFileAtomic(
+  path: string,
+  text: string,
+  durable = true,
+  retryForMs = RENAME_RETRY_FOR_MS,
+): Promise<void> {
   const tmp = `${path}${TMP_MARK}${randomBytes(6).toString('hex')}`;
   try {
     const handle = await open(tmp, 'w', 0o600);
@@ -111,7 +120,7 @@ export async function writeFileAtomic(path: string, text: string, durable = true
     } finally {
       await handle.close();
     }
-    await renameWithRetry(tmp, path);
+    await renameWithRetry(tmp, path, retryForMs);
   } catch (err) {
     await rm(tmp, { force: true }).catch(() => undefined);
     throw err;
