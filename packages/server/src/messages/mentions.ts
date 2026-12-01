@@ -7,6 +7,7 @@ import { getAliases, type AliasStore } from '../chats/aliases.js';
 import { jidUser, rowToChat, type ChatRow } from '../chats/repo.js';
 import { inboxOfKey, parseChatKey } from '../inboxes/keys.js';
 import { previewOf, rowToMessage, type MessageRow } from './repo.js';
+import { ownIdentityKey, type OwnIdentity } from '../inboxes/own-identity.js';
 
 // Whole numeric tags only. Emails, usernames and URLs are ordinary text.
 const TAG = /(?<![\p{L}\p{N}_@])@(\d+)(?![\p{L}\p{N}_])/gu;
@@ -194,15 +195,26 @@ export function createMentionPresenter(ctx: AppContext, log: Pick<Logger, 'debug
     // The linked account itself is never a contact or chat: name it from the WhatsApp session of
     // the message's inbox (a removed inbox keeps only its remembered number, without a name).
     const owners = new Map<number, { own: Set<string>; name: string | null }>();
+    // The live session first; while the number is logged out, offline or removed, the own LID and
+    // name saved at its last connection (Cloud: inbox_own_lids / inbox_own_names), then the inbox name.
     const sessionOf = (
       inboxId: number,
     ): { jid?: string; lid?: string | null; name?: string | null } | null => {
+      let live: { jid?: string; lid?: string | null; name?: string | null } | null;
       try {
-        return ctx.inboxes.connections.adapter(inboxId).status.me ?? null;
+        live = ctx.inboxes.connections.adapter(inboxId).status.me ?? null;
       } catch {
-        const jid = ctx.inboxes.repo.get(inboxId)?.own_jid;
-        return jid ? { jid } : null;
+        live = null; // a removed inbox has no adapter
       }
+      const row = ctx.inboxes.repo.get(inboxId);
+      const saved = ctx.settings.get<OwnIdentity | null>(ownIdentityKey(inboxId), null);
+      const jid = live?.jid ?? row?.own_jid ?? undefined;
+      if (!jid && !saved?.lid) return null;
+      return {
+        jid,
+        lid: live?.lid ?? saved?.lid ?? null,
+        name: live?.name?.trim() || saved?.name || row?.name?.trim() || null,
+      };
     };
     const ownOf = (inboxId: number) => {
       const cached = owners.get(inboxId);

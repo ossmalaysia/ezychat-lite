@@ -1545,6 +1545,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - Baileys' `useMultiFileAuthState` writes in place and turns a corrupt `creds.json` into a new identity: Lite uses
   `file-auth-state.ts` (temp + fsync + rename, `creds.json.prev`, `AUTH_CREDS_CORRUPT` instead of new creds).
 - Show adapter `lastError` codes (`WA_ERROR`) through `wa/wa-error.ts`, never raw, and add new codes there in en/ms/zh-CN.
+- Never read the linked number's own LID or name only from the live session: save them on every open status
+  (`inboxes/own-identity.ts`, like Cloud `inbox_own_lids`/`inbox_own_names`), or tags of the number show digits while it is offline.
 - libsignal prints session keys with `console.info`; `signal-log-guard.ts` drops those lines (service stdout is kept).
 - A WhatsApp ERROR ack is not proof a message was not sent: in a group it is one ack for the whole message even when
   only some members' devices failed. A later delivered/read receipt overrides it, and a Retry of a message that has a
