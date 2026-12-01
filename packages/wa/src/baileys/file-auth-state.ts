@@ -63,7 +63,7 @@ function withFileLock<T>(path: string, fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-const fixFileName = (file: string): string => file.replace(/\//g, '__').replace(/:/g, '-');
+const fixFileName = (file: string): string => file.replaceAll('/', '__').replaceAll(':', '-');
 
 const errCode = (err: unknown): string | undefined => (err as NodeJS.ErrnoException)?.code;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

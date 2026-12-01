@@ -970,7 +970,7 @@ describe('closes that must keep the login', () => {
     waWebLookup.mockResolvedValueOnce({ version: [2, 3000, 2], isLatest: true });
     socks[0]!.ev.emit('connection.update', closeWith(405, 'Connection Failure'));
     await vi.advanceTimersByTimeAsync(0);
-    expect(waWebLookup.mock.calls.length).toBe(before + 1);
+    expect(waWebLookup.mock.calls).toHaveLength(before + 1);
     expect(warn).toHaveBeenCalledWith(
       { refused: '2.3000.1', next: '2.3000.2', err: undefined },
       'wa version refused, looked it up again',

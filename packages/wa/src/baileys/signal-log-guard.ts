@@ -4,8 +4,11 @@
  * keeps the server's stdout in rolling files (WinSW) and the desktop keeps it in memory: those lines
  * must never print. Ported from EzyChat Cloud's bridge (`containers/whatsapp/bridge/src/main.mjs`).
  */
-const SIGNAL_SECRETS =
-  /^(?:Closing session|Opening session|Closing open session|Removing old closed session|Session already|Decrypted message with closed session|Migrating session|V1 session storage)|SessionEntry|privKey|rootKey|chainKey/;
+/** Lines libsignal starts with when it prints a session. */
+const SIGNAL_SESSION_LINE =
+  /^(?:Closing session|Opening session|Closing open session|Removing old closed session|Session already|Decrypted message with closed session|Migrating session|V1 session storage)/;
+/** Key material named anywhere in a line. */
+const SIGNAL_KEY_WORDS = /SessionEntry|privKey|rootKey|chainKey/;
 
 const LEVELS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 const INSTALLED = Symbol.for('ezychat.signalLogGuard');
@@ -14,7 +17,7 @@ const INSTALLED = Symbol.for('ezychat.signalLogGuard');
 export function isSignalSecret(args: readonly unknown[]): boolean {
   return args.some((arg) =>
     typeof arg === 'string'
-      ? SIGNAL_SECRETS.test(arg)
+      ? SIGNAL_SESSION_LINE.test(arg) || SIGNAL_KEY_WORDS.test(arg)
       : (arg as { constructor?: { name?: string } } | null)?.constructor?.name === 'SessionEntry',
   );
 }

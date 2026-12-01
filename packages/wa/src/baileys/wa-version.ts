@@ -99,7 +99,7 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
         timer.unref?.();
       });
       const found = await Promise.race([opts.fetchLatest(), timeout]);
-      const refusedSame = forced && version && found.version.join('.') === version.join('.');
+      const refusedSame = forced && found.version.join('.') === version?.join('.');
       if (found.fallback && version && (!forced || refusedSame)) {
         // GitHub's file can lag behind WhatsApp Web: never let it replace a version we already know,
         // unless WhatsApp just refused that version (forced) and GitHub has a different one.

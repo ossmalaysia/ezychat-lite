@@ -814,30 +814,9 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     if (!ciphertext && kind === 'group') return;
     // A system notice (missed call, security code change, …) is not a lost message.
     if (!ciphertext && m.messageStubType) return;
-    const content = normalizeMessageContent(m.message) as Record<string, unknown> | undefined;
-    let reason: WaDroppedMessage['reason'];
-    let detail: string | undefined;
-    if (ciphertext) {
-      reason = 'ciphertext';
-      const why = String(m.messageStubParameters?.[0] ?? '');
-      detail = why.startsWith('Key used already')
-        ? 'missing_keys'
-        : why.startsWith('Message absent')
-          ? 'no_message'
-          : 'other';
-    } else if (kind !== 'phone' && kind !== 'lid') {
-      reason = 'chat_kind';
-    } else if (!content) {
-      reason = 'empty';
-    } else {
-      const kinds = Object.keys(content).filter(
-        (k) => content[k] != null && k !== 'messageContextInfo',
-      );
-      // Housekeeping a phone sends with nothing to show (key sharing, poll votes, keep/pin, …).
-      if (kinds.length > 0 && kinds.every((k) => QUIET_KINDS.has(k))) return;
-      reason = kinds.length ? 'unsupported' : 'empty';
-      if (kinds.length) detail = kinds.slice(0, 3).join(',').slice(0, 120);
-    }
+    const found = droppedReason(m, kind, ciphertext);
+    if (!found) return;
+    const { reason, detail } = found;
     this.emitTyped('messageDropped', {
       id,
       chatJid,
@@ -1450,5 +1429,31 @@ export function addressKind(jid: string): string {
   if (jid.endsWith('@g.us')) return 'group';
   if (jid.endsWith('@broadcast')) return 'broadcast';
   if (jid.endsWith('@newsletter')) return 'newsletter';
+  return 'other';
+}
+
+/** Why a live message could not be shown, or null for housekeeping that is not a lost message. */
+function droppedReason(
+  m: WAMessage,
+  kind: string,
+  ciphertext: boolean,
+): { reason: WaDroppedMessage['reason']; detail?: string } | null {
+  if (ciphertext) return { reason: 'ciphertext', detail: ciphertextDetail(m) };
+  if (kind !== 'phone' && kind !== 'lid') return { reason: 'chat_kind' };
+  const content = normalizeMessageContent(m.message) as Record<string, unknown> | undefined;
+  if (!content) return { reason: 'empty' };
+  const kinds = Object.keys(content).filter(
+    (k) => content[k] != null && k !== 'messageContextInfo',
+  );
+  // Housekeeping a phone sends with nothing to show (key sharing, poll votes, keep/pin, …).
+  if (kinds.length > 0 && kinds.every((k) => QUIET_KINDS.has(k))) return null;
+  if (!kinds.length) return { reason: 'empty' };
+  return { reason: 'unsupported', detail: kinds.slice(0, 3).join(',').slice(0, 120) };
+}
+
+function ciphertextDetail(m: WAMessage): string {
+  const why = String(m.messageStubParameters?.[0] ?? '');
+  if (why.startsWith('Key used already')) return 'missing_keys';
+  if (why.startsWith('Message absent')) return 'no_message';
   return 'other';
 }

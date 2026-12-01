@@ -966,6 +966,45 @@ function LinkPhone({
     return () => clearInterval(timer);
   }, [qc, inboxId]);
 
+  let linkBody: React.ReactNode;
+  if (status.state === 'qr' && status.qr) {
+    linkBody = (
+      // QR codes need a light quiet zone to scan reliably, even in dark mode.
+      <div className="rounded-lg border bg-card p-3 dark:bg-foreground">
+        <QRCodeSVG
+          value={status.qr}
+          size={208}
+          bgColor="transparent"
+          fgColor="currentColor"
+          className="h-auto w-full max-w-52 text-foreground dark:text-background"
+          aria-label={t('whatsapp.qrLabel')}
+        />
+      </div>
+    );
+  } else if (expired) {
+    linkBody = (
+      <div className="flex flex-col items-center gap-3" data-testid="inbox-qr-expired">
+        <output className="text-sm text-muted-foreground">{t('whatsapp.error.qrExpired')}</output>
+        <Button
+          type="button"
+          size="touch"
+          className="md:min-h-9"
+          disabled={startingNewQr}
+          aria-busy={startingNewQr || undefined}
+          onClick={onNewQr}
+        >
+          {t('whatsapp.showNewQr')}
+        </Button>
+      </div>
+    );
+  } else {
+    linkBody = (
+      <p role="status" className="text-sm text-muted-foreground" data-testid="inbox-qr-waiting">
+        {t('whatsapp.waitingQrTitle')}
+      </p>
+    );
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div
@@ -974,39 +1013,7 @@ function LinkPhone({
       >
         <p className="font-medium">{t('inboxes.scanTitle')}</p>
         <p className="text-sm text-muted-foreground">{t('inboxes.scanSteps')}</p>
-        {status.state === 'qr' && status.qr ? (
-          // QR codes need a light quiet zone to scan reliably, even in dark mode.
-          <div className="rounded-lg border bg-card p-3 dark:bg-foreground">
-            <QRCodeSVG
-              value={status.qr}
-              size={208}
-              bgColor="transparent"
-              fgColor="currentColor"
-              className="h-auto w-full max-w-52 text-foreground dark:text-background"
-              aria-label={t('whatsapp.qrLabel')}
-            />
-          </div>
-        ) : expired ? (
-          <div className="flex flex-col items-center gap-3" data-testid="inbox-qr-expired">
-            <p role="status" className="text-sm text-muted-foreground">
-              {t('whatsapp.error.qrExpired')}
-            </p>
-            <Button
-              type="button"
-              size="touch"
-              className="md:min-h-9"
-              disabled={startingNewQr}
-              aria-busy={startingNewQr || undefined}
-              onClick={onNewQr}
-            >
-              {t('whatsapp.showNewQr')}
-            </Button>
-          </div>
-        ) : (
-          <p role="status" className="text-sm text-muted-foreground" data-testid="inbox-qr-waiting">
-            {t('whatsapp.waitingQrTitle')}
-          </p>
-        )}
+        {linkBody}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <p className="text-sm font-medium">{t('whatsapp.phoneTitle')}</p>
