@@ -292,6 +292,13 @@ export function attachWaBridge(
     meetHiddenChats(wa.status);
     runHeld();
     rememberOwnJid(wa.status);
+    if (wa.status.me) {
+      try {
+        rememberOwnIdentity(ctx, inboxId, wa.status.me);
+      } catch (err) {
+        log.warn({ err }, 'own identity not saved');
+      }
+    }
     messages.queueFor(inboxId).onConnected();
     restoreContactAliases();
     refreshGroupNames(connectionGeneration);
