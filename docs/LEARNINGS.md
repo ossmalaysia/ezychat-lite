@@ -1540,6 +1540,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   (2026-12-01: 4 h down on 3 numbers until a restart; the admin's Link again then wiped a valid login).
 - `connect()` must retry an `open()` that throws before any socket (auth folder locked): otherwise the inbox stays
   "connecting" with no timer.
+- Never regenerate QR codes forever: after `QR_EXPIRED_STOP_AFTER` unscanned expiries the adapter stops
+  (`lastError: 'qr_expired'`) and a person asks for a new one; never auto-restart that state (ban risk).
+- Baileys' `useMultiFileAuthState` writes in place and turns a corrupt `creds.json` into a new identity: Lite uses
+  `file-auth-state.ts` (temp + fsync + rename, `creds.json.prev`, `AUTH_CREDS_CORRUPT` instead of new creds).
+- Show adapter `lastError` codes (`WA_ERROR`) through `wa/wa-error.ts`, never raw, and add new codes there in en/ms/zh-CN.
 - libsignal prints session keys with `console.info`; `signal-log-guard.ts` drops those lines (service stdout is kept).
 - A WhatsApp ERROR ack is not proof a message was not sent: in a group it is one ack for the whole message even when
   only some members' devices failed. A later delivered/read receipt overrides it, and a Retry of a message that has a
