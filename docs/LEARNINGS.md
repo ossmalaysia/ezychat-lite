@@ -109,6 +109,12 @@ into AGENTS.md.
 - Repo scripts read GitHub through `gh api` REST only (cloud sessions answer every GraphQL call, `gh repo view` and
   `gh pr view` included, with 403; review threads come from `pulls/<n>/ccr/review_threads`). There `gh auth status`
   reports the token invalid while `gh api` works: test with a real `gh api` call, not `auth status`.
+- In a cloud container `npm run e2e` finds no browser when the repo's Playwright wants a newer Chromium revision than
+  `/opt/pw-browsers` holds (the config then falls back to a Chrome that is not there): link the wanted folders to the
+  installed ones (`chromium-<wanted>` and `chromium_headless_shell-<wanted>`), never `playwright install`. A WhatsApp
+  change can get a real check there without a phone: a Dev Build without `--fake-wa` on temp data reaches registration
+  and a QR, so a seeded old `wa_web_version` shows the 405 recovery and the canary. Run the release review a few
+  seconds after a push: at once, it can still score the old head.
 
 - A bug report with a screenshot of the live app shows real customers: rebuild the case with demo names,
   companies and numbers in tests, docs and commits; grep the branch for the real values before pushing.
