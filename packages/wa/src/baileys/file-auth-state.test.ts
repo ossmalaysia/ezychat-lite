@@ -1,12 +1,29 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BufferJSON, initAuthCreds, proto } from 'baileys';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const fsFault = vi.hoisted(() => ({ emfileOnce: false }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof FsPromises>();
+  return {
+    ...real,
+    readFile: ((...args: Parameters<typeof real.readFile>) => {
+      if (fsFault.emfileOnce && String(args[0]).includes('session-')) {
+        fsFault.emfileOnce = false;
+        return Promise.reject(Object.assign(new Error('too many open files'), { code: 'EMFILE' }));
+      }
+      return real.readFile(...args);
+    }) as typeof real.readFile,
+  };
+});
 import {
   AUTH_CREDS_CORRUPT,
   CREDS_FILE,
   CREDS_PREV_FILE,
+  STRAY_TMP_AGE_MS,
   useFileAuthState,
   writeFileAtomic,
 } from './file-auth-state.js';
@@ -141,12 +158,17 @@ describe('useFileAuthState', () => {
     expect(await readFile(join(dir, kept[0]!), 'utf-8')).toBe('{"type":"Buffer","da');
   });
 
-  it('cleans temp files left by an interrupted write on load', async () => {
+  it('cleans old temp files left by an interrupted write on load, never a young one', async () => {
     await writeFile(join(dir, CREDS_FILE), credsText(1));
-    await writeFile(join(dir, 'creds.json.tmp-abc123'), '{"half');
-    await writeFile(join(dir, 'session-x.json.tmp-ffff'), '');
+    const old = new Date(Date.now() - STRAY_TMP_AGE_MS - 1_000);
+    for (const name of ['creds.json.tmp-abc123', 'session-x.json.tmp-ffff']) {
+      await writeFile(join(dir, name), '{"half');
+      await utimes(join(dir, name), old, old);
+    }
+    // A write still in flight (a reconnect right after pairing loads meanwhile): kept.
+    await writeFile(join(dir, 'creds.json.tmp-young1'), '{"paired');
     await useFileAuthState(dir);
-    expect(await readdir(dir)).toEqual([CREDS_FILE]);
+    expect((await readdir(dir)).sort()).toEqual([CREDS_FILE, 'creds.json.tmp-young1']);
   });
 
   it('serialises concurrent writes to one file so the last one wins whole', async () => {
@@ -159,6 +181,15 @@ describe('useFileAuthState', () => {
     const got = await state.keys.get('session', ['same']);
     expect(Buffer.from(got.same as Uint8Array)).toEqual(Buffer.from([19]));
     expect((await readdir(dir)).some((n) => n.includes('.tmp-'))).toBe(false);
+  });
+
+  it('never reports a key missing when the computer is out of file handles', async () => {
+    const { state } = await useFileAuthState(dir);
+    await state.keys.set({ session: { a: new Uint8Array([1]) } });
+    fsFault.emfileOnce = true;
+    await expect(state.keys.get('session', ['a'])).rejects.toThrow('too many open files');
+    const again = await state.keys.get('session', ['a']);
+    expect(Buffer.from(again.a as Uint8Array)).toEqual(Buffer.from([1]));
   });
 
   it('refuses a path that is not a folder', async () => {

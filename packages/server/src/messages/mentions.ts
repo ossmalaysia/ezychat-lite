@@ -7,7 +7,7 @@ import { getAliases, type AliasStore } from '../chats/aliases.js';
 import { jidUser, rowToChat, type ChatRow } from '../chats/repo.js';
 import { inboxOfKey, parseChatKey } from '../inboxes/keys.js';
 import { previewOf, rowToMessage, type MessageRow } from './repo.js';
-import { ownIdentityKey, type OwnIdentity } from '../inboxes/own-identity.js';
+import { savedOwnIdentity } from '../inboxes/own-identity.js';
 
 // Whole numeric tags only. Emails, usernames and URLs are ordinary text.
 const TAG = /(?<![\p{L}\p{N}_@])@(\d+)(?![\p{L}\p{N}_])/gu;
@@ -207,8 +207,8 @@ export function createMentionPresenter(ctx: AppContext, log: Pick<Logger, 'debug
         live = null; // a removed inbox has no adapter
       }
       const row = ctx.inboxes.repo.get(inboxId);
-      const saved = ctx.settings.get<OwnIdentity | null>(ownIdentityKey(inboxId), null);
       const jid = live?.jid ?? row?.own_jid ?? undefined;
+      const saved = savedOwnIdentity(ctx, inboxId, jid);
       if (!jid && !saved?.lid) return null;
       return {
         jid,
