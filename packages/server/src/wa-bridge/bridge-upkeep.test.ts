@@ -134,6 +134,23 @@ describe('wa bridge / group names', () => {
     expect(logged('group names refreshed')).toEqual([{ inboxId: 1, checked: 5, changed: 1 }]);
   });
 
+  it('never renames a hidden chat (it belongs to the number before a relink)', async () => {
+    t.ctx.db.prepare('UPDATE chats SET hidden_at = ? WHERE jid = ?').run(Date.now(), GROUP);
+    vi.spyOn(t.wa, 'listGroupSubjects').mockResolvedValue([{ jid: GROUP, subject: 'New name' }]);
+    open();
+    await vi.advanceTimersByTimeAsync(GROUP_NAMES_DELAY_MS);
+    await flush();
+    // (the open may also archive the hidden chat under a new key: look the name up anywhere)
+    const renamed = t.ctx.db
+      .prepare("SELECT COUNT(*) AS n FROM chats WHERE name = 'New name'")
+      .get() as { n: number };
+    expect(renamed.n).toBe(0);
+    const row = t.ctx.db.prepare('SELECT hidden_at FROM chats WHERE jid = ?').get(GROUP) as
+      { hidden_at: number | null } | undefined;
+    expect(row?.hidden_at).not.toBeNull(); // still the hidden chat: chats.get skips it, so it is never renamed
+    expect(logged('group names refreshed')).toEqual([{ inboxId: 1, checked: 1, changed: 0 }]);
+  });
+
   it('at most once in 30 minutes per inbox, across reconnects', async () => {
     const list = vi.spyOn(t.wa, 'listGroupSubjects').mockResolvedValue([]);
     open();

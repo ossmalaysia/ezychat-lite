@@ -15,8 +15,17 @@ import { getChatHide } from '../chats/hide.js';
 
 export { waStatusFor };
 
+/** When Link again first met a version refusal, per adapter (the guard lifts after VERSION_REFUSED_GUARD_MS). */
+const refusedSince = new WeakMap<WaAdapter, number>();
+
 /** Optional body of `<base>/relink`: `force` relinks even while WhatsApp refuses the app version. */
 const RelinkBody = z.object({ force: z.boolean().optional() });
+
+/**
+ * How long Link again waits while WhatsApp refuses the app version: enough for the adapter to fetch
+ * the new one; after that the refusal may have another cause, and the admin may link again.
+ */
+export const VERSION_REFUSED_GUARD_MS = 15 * 60_000;
 
 const VERSION_REFUSED_MESSAGE =
   'WhatsApp is refusing this app version. EzyChat is fetching the new one by itself; linking again ' +
@@ -69,8 +78,13 @@ export function registerWaActions(
     // WhatsApp refused this app version (405): the adapter fetches the new one and reconnects by
     // itself. Logging out now would unlink the phone for nothing, so only an explicit force does.
     const { force } = parse(RelinkBody, req.body ?? {});
-    if (wa.status.lastError === WA_ERROR.versionRefused && force !== true)
-      throw new HttpError(409, 'version_refused', VERSION_REFUSED_MESSAGE);
+    if (wa.status.lastError !== WA_ERROR.versionRefused) refusedSince.delete(wa);
+    else if (force !== true) {
+      const since = refusedSince.get(wa) ?? Date.now();
+      refusedSince.set(wa, since);
+      if (Date.now() - since < VERSION_REFUSED_GUARD_MS)
+        throw new HttpError(409, 'version_refused', VERSION_REFUSED_MESSAGE);
+    }
     const done = getChatHide(ctx).markAdminLogout(inboxId);
     try {
       await wa.logout();

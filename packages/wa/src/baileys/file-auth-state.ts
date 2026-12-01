@@ -25,6 +25,27 @@ export const CREDS_FILE = 'creds.json';
 export const CREDS_PREV_FILE = 'creds.json.prev';
 export const AUTH_CREDS_CORRUPT = 'AUTH_CREDS_CORRUPT';
 
+/** Key files written at once by one `keys.set` (each holds a file handle until it is renamed). */
+export const KEY_WRITE_CONCURRENCY = 16;
+
+/** Runs `tasks` with at most `limit` at once; rejects with the first error after all have settled. */
+async function runLimited(tasks: Array<() => Promise<unknown>>, limit: number): Promise<void> {
+  let next = 0;
+  let firstError: unknown;
+  const worker = async () => {
+    while (next < tasks.length) {
+      const task = tasks[next++]!;
+      try {
+        await task();
+      } catch (err) {
+        firstError ??= err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+  if (firstError !== undefined) throw firstError;
+}
+
 const RENAME_TRIES = 3;
 const RENAME_RETRY_MS = 50;
 const TMP_MARK = '.tmp-';
@@ -146,12 +167,12 @@ export async function useFileAuthState(
   if (!info) await mkdir(dir, { recursive: true });
   await cleanStrayTmp(dir);
 
+  // Key files: each is fsynced and renamed; the folder is synced once per batch (keys.set), not per file.
   const writeData = (data: unknown, file: string) => {
     const path = join(dir, fixFileName(file));
-    return withFileLock(path, async () => {
-      await writeFileAtomic(path, JSON.stringify(data, BufferJSON.replacer));
-      await syncDir(dir);
-    });
+    return withFileLock(path, () =>
+      writeFileAtomic(path, JSON.stringify(data, BufferJSON.replacer)),
+    );
   };
 
   const readKey = (file: string) => {
@@ -218,16 +239,18 @@ export async function useFileAuthState(
           return data;
         },
         set: async (data: SignalDataSet) => {
-          const tasks: Promise<unknown>[] = [];
+          const tasks: Array<() => Promise<unknown>> = [];
           for (const category in data) {
             const entries = data[category as keyof SignalDataSet] ?? {};
             for (const id in entries) {
               const value = (entries as Record<string, unknown>)[id];
               const file = `${category}-${id}.json`;
-              tasks.push(value ? writeData(value, file) : removeData(file));
+              tasks.push(() => (value ? writeData(value, file) : removeData(file)));
             }
           }
-          await Promise.all(tasks);
+          // A pre-key upload writes ~800 files: bound the open handles (launchd allows 256 by default).
+          await runLimited(tasks, KEY_WRITE_CONCURRENCY);
+          if (tasks.length) await syncDir(dir);
         },
       },
     },

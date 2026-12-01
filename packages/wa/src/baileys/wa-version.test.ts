@@ -130,6 +130,19 @@ describe('createWaVersionSource: refused versions and the GitHub fallback', () =
     expect(await src.refresh()).toEqual({ version: [2, 3000, 5] });
   });
 
+  it('after a refusal (force) takes a different GitHub fallback, but never the refused one again', async () => {
+    const fetchLatest = vi
+      .fn()
+      .mockResolvedValueOnce({ version: V })
+      .mockResolvedValueOnce({ version: V, fallback: true })
+      .mockResolvedValueOnce({ version: [2, 3000, 8] as WaVersion, fallback: true });
+    const src = createWaVersionSource({ fetchLatest });
+    await src.refresh();
+    expect(await src.refresh({ force: true })).toEqual({ version: V });
+    expect(await src.refresh({ force: true })).toEqual({ version: [2, 3000, 8] });
+    expect(src.current()).toEqual([2, 3000, 8]);
+  });
+
   it('takes the GitHub fallback when nothing is known yet, but asks again soon', async () => {
     let t = 0;
     const fetchLatest = vi

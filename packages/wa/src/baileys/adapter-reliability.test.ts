@@ -473,4 +473,28 @@ describe('damaged login files', () => {
     expect(a.status.state).toBe('connecting');
     await a.disconnect();
   });
+
+  it('keeps "auth_corrupt" when the damage is found on a reconnect, and stops retrying', async () => {
+    vi.useFakeTimers();
+    const { a, socks } = connectHarness();
+    await a.connect();
+    expect(socks).toHaveLength(1);
+    const auth = (a as unknown as { auth: { load: () => Promise<unknown> } }).auth;
+    auth.load = vi
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error('creds unreadable'), { code: 'AUTH_CREDS_CORRUPT' }),
+      );
+    socks[0]!.ev.emit('connection.update', {
+      connection: 'close',
+      lastDisconnect: {
+        error: Object.assign(new Error('Connection Terminated'), { output: { statusCode: 428 } }),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(a.status).toMatchObject({ state: 'disconnected', lastError: WA_ERROR.authCorrupt });
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(auth.load).toHaveBeenCalledOnce();
+    expect(a.status.lastError).toBe(WA_ERROR.authCorrupt);
+  });
 });

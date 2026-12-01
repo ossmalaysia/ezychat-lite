@@ -154,6 +154,7 @@ export function attachWaBridge(
             for (const { jid, subject } of subjects) {
               const name = subject?.trim();
               if (!name || jidKind(jid) !== 'group') continue;
+              // chats.get never returns a hidden chat, so the number before a relink is never touched.
               const chat = chats.get(chatKey(inboxId, jid));
               if (!chat || chat.type !== 'group' || chat.name === name) continue;
               chats.upsertFromWa({ jid, type: 'group', name }, inboxId);

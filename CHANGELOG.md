@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No more endless QR codes.** When nobody scans, EzyChat stops after 3 codes and shows "Show a new QR code", so WhatsApp is not asked again and again.
 - **Link again waits while WhatsApp refuses the app version.** The screens say what is happening instead of an error code, so a working login is not thrown away by mistake.
 - **The WhatsApp login on disk survives a power cut.** It is saved safely with a backup copy; a damaged login is reported instead of quietly starting a new one.
-- **Group and contact names catch up by themselves** after the number connects.
+- **Group and contact names catch up by themselves** after the number connects. After this update, each linked number fetches its WhatsApp contact names once, about 30 seconds after it connects.
 
 ## [0.1.92] - 2026-12-01
 

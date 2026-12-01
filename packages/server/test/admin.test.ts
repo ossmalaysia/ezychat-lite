@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { VERSION_REFUSED_GUARD_MS } from '../src/routes/wa.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WA_ERROR, type WaIncomingMessage } from '@ezychat/wa';
@@ -217,6 +218,27 @@ describe('wa control', () => {
       }>
     ).map((r) => r.action);
     expect(actions).toEqual(expect.arrayContaining(['wa.logout', 'wa.relink', 'wa.takeover']));
+  });
+
+  it('the version-refused guard lifts after 15 minutes, so the admin is never stuck', async () => {
+    t = await makeTestApp();
+    const admin = await createUserAndLogin(t, { role: 'admin' });
+    const h = authHeaders(admin.cookie);
+    t.wa.simulateStatus({ state: 'connecting', lastError: WA_ERROR.versionRefused });
+    const now = vi.spyOn(Date, 'now');
+    const t0 = Date.now();
+    now.mockReturnValue(t0);
+    expect(
+      (await t.app.inject({ method: 'POST', url: '/api/wa/relink', headers: h })).statusCode,
+    ).toBe(409);
+    now.mockReturnValue(t0 + VERSION_REFUSED_GUARD_MS - 1);
+    expect(
+      (await t.app.inject({ method: 'POST', url: '/api/wa/relink', headers: h })).statusCode,
+    ).toBe(409);
+    now.mockReturnValue(t0 + VERSION_REFUSED_GUARD_MS + 1);
+    const late = await t.app.inject({ method: 'POST', url: '/api/wa/relink', headers: h });
+    now.mockRestore();
+    expect(late.statusCode).toBe(200);
   });
 
   it('relink is refused while WhatsApp refuses the app version, unless forced', async () => {

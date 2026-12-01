@@ -493,13 +493,10 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.logger.info({ delay, attempt: this.attempt }, 'wa reconnect scheduled');
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.start().catch((err) => {
-        this.logger.error({ err }, 'wa reconnect failed');
-        this.setStatus({
-          state: 'disconnected',
-          lastError: String((err as Error)?.message ?? err),
-        });
-        this.scheduleReconnect();
+      // start() sets the status and schedules the next try itself (or stops, e.g. damaged login
+      // files): handling it here again would overwrite that status and double the backoff.
+      this.start().catch((err: unknown) => {
+        this.logger.debug({ err }, 'wa reconnect failed');
       });
     }, delay);
     this.reconnectTimer.unref?.();
@@ -1233,7 +1230,11 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('contact_resync_timeout')), timeoutMs);
       });
-      work.catch(() => {});
+      // Free the flag only when the work itself ends, never on the timeout while it still runs.
+      void work.then(
+        () => (this.resyncing = false),
+        () => (this.resyncing = false),
+      );
       await Promise.race([work, timeout]);
       if (this.sock !== sock || this._status.state !== 'open') throw new WaUnavailableError();
       this.logger.info({}, 'contact names resynced');
@@ -1242,7 +1243,6 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       throw err;
     } finally {
       clearTimeout(timer);
-      this.resyncing = false;
     }
   }
 

@@ -88,7 +88,7 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
   let nextLookupAt = 0;
   let inflight: Promise<WaVersionRefresh> | null = null;
 
-  const lookup = async (): Promise<WaVersionRefresh> => {
+  const lookup = async (forced: boolean): Promise<WaVersionRefresh> => {
     let timer: NodeJS.Timeout | undefined;
     try {
       const timeout = new Promise<never>((_, reject) => {
@@ -99,8 +99,10 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
         timer.unref?.();
       });
       const found = await Promise.race([opts.fetchLatest(), timeout]);
-      if (found.fallback && version) {
-        // GitHub's file can lag behind WhatsApp Web: never let it replace a version we already know.
+      const refusedSame = forced && version && found.version.join('.') === version.join('.');
+      if (found.fallback && version && (!forced || refusedSame)) {
+        // GitHub's file can lag behind WhatsApp Web: never let it replace a version we already know,
+        // unless WhatsApp just refused that version (forced) and GitHub has a different one.
         nextLookupAt = now() + failureTtlMs;
         return { version };
       }
@@ -120,7 +122,7 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
     refresh(refreshOpts) {
       if (inflight) return inflight;
       if (!refreshOpts?.force && now() < nextLookupAt) return Promise.resolve({ version });
-      inflight = lookup().finally(() => {
+      inflight = lookup(!!refreshOpts?.force).finally(() => {
         inflight = null;
       });
       return inflight;
