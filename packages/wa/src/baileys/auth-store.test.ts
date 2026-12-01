@@ -37,3 +37,27 @@ describe('auth store backups', () => {
     expect(await pruneAuthBackups('/no/such/dir/wa-auth')).toEqual([]);
   });
 });
+
+describe('auth store load', () => {
+  it('creates the folder and saves creds crash-safely (keeps the previous copy)', async () => {
+    root = await mkdtemp(join(tmpdir(), 'wa-auth-'));
+    const dir = join(root, 'wa-auth');
+    const store = createAuthStore(dir);
+    const { state, saveCreds } = await store.load();
+    await saveCreds();
+    Object.assign(state.creds, { registrationId: 99 });
+    await saveCreds();
+    expect((await readdir(dir)).sort()).toEqual(['creds.json', 'creds.json.prev']);
+    expect((await store.load()).state.creds.registrationId).toBe(99);
+  });
+
+  it('refuses to start over when creds.json is damaged', async () => {
+    root = await mkdtemp(join(tmpdir(), 'wa-auth-'));
+    const dir = join(root, 'wa-auth');
+    await mkdir(dir);
+    await writeFile(join(dir, 'creds.json'), '{"noiseKey":');
+    await expect(createAuthStore(dir).load()).rejects.toMatchObject({
+      code: 'AUTH_CREDS_CORRUPT',
+    });
+  });
+});

@@ -8,6 +8,7 @@ import {
   jidNormalizedUser,
   makeCacheableSignalKeyStore,
   makeWASocket,
+  normalizeMessageContent,
   proto,
   type AnyMessageContent,
   type BaileysEventMap,
@@ -25,8 +26,11 @@ import {
 import { pino, type Logger } from 'pino';
 import type { WaStatus } from '@ezychat/shared';
 import {
+  QR_EXPIRED_STOP_AFTER,
+  WA_ERROR,
   WaUnavailableError,
   type SendResult,
+  type WaDroppedMessage,
   type WaAdapter,
   type WaAdapterEvents,
   type WaAdapterOptions,
@@ -69,6 +73,27 @@ import {
   pickParticipantEntry,
   settingCalls,
 } from './group-admin.js';
+
+/** Message kinds that never show in the inbox and are not a lost message (no `messageDropped` for them). */
+const QUIET_KINDS = new Set([
+  'protocolMessage',
+  'senderKeyDistributionMessage',
+  'pollUpdateMessage',
+  'keepInChatMessage',
+  'pinInChatMessage',
+  'encReactionMessage',
+  'encEventResponseMessage',
+  'reactionMessage',
+]);
+
+/** The app-state collection that carries contact names (contactAction, lidContactAction). */
+export const CONTACT_COLLECTION = 'critical_unblock_low' as const;
+
+/** How long `resyncContacts` waits for WhatsApp's answer. */
+export const CONTACT_RESYNC_TIMEOUT_MS = 60_000;
+
+/** A pairing code asked for this recently means a person is linking: QR expiries are not counted. */
+export const PAIRING_ACTIVE_MS = 3 * 60_000;
 
 type ILogger = NonNullable<Parameters<typeof makeWASocket>[0]['logger']>;
 
@@ -258,6 +283,12 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   private readonly contactAliases = new Map<string, string>();
   /** Invalidates local-key reads when a socket closes or the linked account changes. */
   private aliasGeneration = 0;
+  /** Closes of an unscanned QR code since the last open or public connect (QR_EXPIRED_STOP_AFTER). */
+  private qrExpiries = 0;
+  /** When a pairing code was last asked for (epoch ms); 0 = never. */
+  private pairingRequestedAt = 0;
+  /** True while resyncContacts runs. */
+  private resyncing = false;
 
   constructor(opts: WaAdapterOptions) {
     super();
@@ -306,7 +337,14 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
 
   // ---------------------------------------------------------------- lifecycle
 
+  /** Called from outside: a person or the app asked for a connection, so the QR expiry count starts fresh. */
   async connect(): Promise<void> {
+    this.qrExpiries = 0;
+    return this.start();
+  }
+
+  /** The connect used by reconnects: keeps the QR expiry count. */
+  private async start(): Promise<void> {
     this.stopped = false;
     if (this.sock || this.connecting) return this.connecting ?? undefined;
     this.clearReconnect();
@@ -314,7 +352,17 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       .catch((err: unknown) => {
         // A connect that fails before any socket (auth folder locked, disk error) would otherwise
         // stay "connecting" forever: no close event, no timer. Retry with the normal backoff.
-        if (!this.stopped && !this.sock) {
+        if (
+          !this.stopped &&
+          !this.sock &&
+          (err as { code?: unknown })?.code === 'AUTH_CREDS_CORRUPT'
+        ) {
+          // Retrying cannot repair damaged login files: stop until a person links again.
+          this.stopped = true;
+          this.clearReconnect();
+          this.logger.error({ err }, 'wa login files damaged');
+          this.setStatus({ state: 'disconnected', qr: null, lastError: WA_ERROR.authCorrupt });
+        } else if (!this.stopped && !this.sock) {
           this.logger.error({ err, attempt: this.attempt }, 'wa connect failed');
           this.setStatus({
             state: 'disconnected',
@@ -339,6 +387,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
 
   async logout(): Promise<void> {
     this.stopped = true;
+    this.qrExpiries = 0;
     this.clearContactAliases();
     this.clearReconnect();
     const sock = this.sock;
@@ -367,6 +416,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   async requestPairingCode(phone: string): Promise<string> {
     const digits = normalizePairingPhone(phone);
     if (this._status.state === 'open') throw new Error('A WhatsApp number is already linked');
+    this.pairingRequestedAt = Date.now();
     await this.connect();
     await this.waitForPairingReady();
     const sock = this.sock;
@@ -443,7 +493,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.logger.info({ delay, attempt: this.attempt }, 'wa reconnect scheduled');
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.connect().catch((err) => {
+      this.start().catch((err) => {
         this.logger.error({ err }, 'wa reconnect failed');
         this.setStatus({
           state: 'disconnected',
@@ -560,7 +610,12 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     }
     if (u.connection === 'open') {
       this.clearConnectTimer();
+      this.logger.info(
+        { waVersion: this.announcedVersion, afterAttempts: this.attempt },
+        'wa connection open',
+      );
       this.attempt = 0;
+      this.qrExpiries = 0;
       const user = sock.user;
       this.setStatus({
         state: 'open',
@@ -579,15 +634,20 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       const err = u.lastDisconnect?.error as BoomLike | undefined;
       const code = err?.output?.statusCode;
       const message = err?.message ?? (code ? `closed (${code})` : 'connection closed');
+      const wasQr = this._status.state === 'qr';
       this.clearConnectTimer();
       this.sock = null;
       this.signalKeys = null;
       this.aliasGeneration++;
-      void this.handleClose(code, message);
+      void this.handleClose(code, message, wasQr);
     }
   }
 
-  private async handleClose(code: number | undefined, message: string): Promise<void> {
+  private async handleClose(
+    code: number | undefined,
+    message: string,
+    wasQr = false,
+  ): Promise<void> {
     if (this.stopped) {
       this.setStatus({ state: 'disconnected', qr: null });
       return;
@@ -597,10 +657,11 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       { code, action, message, waVersion: this.announcedVersion, attempt: this.attempt },
       'wa connection closed',
     );
+    if (this.qrExpired(code, wasQr)) return;
     switch (action) {
       case 'reconnect':
-        this.setStatus({ state: 'connecting', lastError: message });
         if (code === DisconnectCode.connectionFailure) {
+          this.setStatus({ state: 'connecting', lastError: WA_ERROR.versionRefused });
           // WhatsApp refused the announced version: look it up again (skipping the cache) before
           // the next attempt, instead of retrying a refused version for hours.
           const { version, error } = await waVersion.refresh({ force: true });
@@ -609,6 +670,8 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
             'wa version refused, looked it up again',
           );
           if (this.stopped) return;
+        } else {
+          this.setStatus({ state: 'connecting', lastError: message });
         }
         // 515 restartRequired is expected right after pairing: reconnect at once.
         this.scheduleReconnect(code === 515);
@@ -633,6 +696,23 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
         this.setStatus({ state: 'blocked', qr: null, lastError: message });
         return;
     }
+  }
+
+  /**
+   * A QR code nobody scanned ran out (WhatsApp ends the QR session with 408). After
+   * QR_EXPIRED_STOP_AFTER of them in a row the adapter stops: registering again and again while
+   * nobody links is a ban risk. Not counted while a person is linking with a pairing code.
+   */
+  private qrExpired(code: number | undefined, wasQr: boolean): boolean {
+    if (!wasQr || code !== DisconnectCode.timedOut) return false;
+    if (Date.now() - this.pairingRequestedAt < PAIRING_ACTIVE_MS) return false;
+    this.qrExpiries++;
+    if (this.qrExpiries < QR_EXPIRED_STOP_AFTER) return false;
+    this.stopped = true;
+    this.clearReconnect();
+    this.logger.warn({ qrExpiries: this.qrExpiries }, 'wa qr expired, stopped asking for codes');
+    this.setStatus({ state: 'disconnected', qr: null, lastError: WA_ERROR.qrExpired });
+    return true;
   }
 
   // ---------------------------------------------------------------- inbound
@@ -715,9 +795,60 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       (raw) => this.download(raw),
       (raw, options) => this.downloadBounded(raw, options),
     );
-    if (!mapped) return;
+    if (!mapped) {
+      if (source === 'live') this.reportDropped(m, id);
+      return;
+    }
     if (source === 'history' && mapped.timestamp < this.historyCutoff()) return;
     this.emitTyped('message', mapped, { source });
+  }
+
+  /**
+   * Diagnostics: a live message from someone else that mapWAMessage did not turn into an inbox
+   * message. Baileys' own log (where a decrypt failure is written) is silent, so this is the only
+   * trace. Status updates, channels, group system notices and our own messages are not reported.
+   */
+  private reportDropped(m: WAMessage, id: string): void {
+    if (m.key?.fromMe) return;
+    const chatJid = m.key?.remoteJid ?? '';
+    const kind = addressKind(chatJid);
+    if (kind === 'broadcast' || kind === 'newsletter') return;
+    const ciphertext = m.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT;
+    if (!ciphertext && kind === 'group') return;
+    // A system notice (missed call, security code change, …) is not a lost message.
+    if (!ciphertext && m.messageStubType) return;
+    const content = normalizeMessageContent(m.message) as Record<string, unknown> | undefined;
+    let reason: WaDroppedMessage['reason'];
+    let detail: string | undefined;
+    if (ciphertext) {
+      reason = 'ciphertext';
+      const why = String(m.messageStubParameters?.[0] ?? '');
+      detail = why.startsWith('Key used already')
+        ? 'missing_keys'
+        : why.startsWith('Message absent')
+          ? 'no_message'
+          : 'other';
+    } else if (kind !== 'phone' && kind !== 'lid') {
+      reason = 'chat_kind';
+    } else if (!content) {
+      reason = 'empty';
+    } else {
+      const kinds = Object.keys(content).filter(
+        (k) => content[k] != null && k !== 'messageContextInfo',
+      );
+      // Housekeeping a phone sends with nothing to show (key sharing, poll votes, keep/pin, …).
+      if (kinds.length > 0 && kinds.every((k) => QUIET_KINDS.has(k))) return;
+      reason = kinds.length ? 'unsupported' : 'empty';
+      if (kinds.length) detail = kinds.slice(0, 3).join(',').slice(0, 120);
+    }
+    this.emitTyped('messageDropped', {
+      id,
+      chatJid,
+      reason,
+      kind,
+      source: 'live',
+      ...(detail ? { detail } : {}),
+    });
   }
 
   /** @internal exposed for tests */
@@ -1063,6 +1194,58 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     return mapGroupMetadata(await sock.groupMetadata(groupJid));
   }
 
+  /** Subjects of every group this number is in, with one query (Baileys groupFetchAllParticipating). */
+  async listGroupSubjects(): Promise<Array<{ jid: string; subject: string }>> {
+    const all = await this.groupCall((sock) => sock.groupFetchAllParticipating());
+    return Object.values(all).flatMap((g) => {
+      const subject = g?.subject?.trim();
+      return g?.id && jidType(g.id) === 'group' && subject ? [{ jid: g.id, subject }] : [];
+    });
+  }
+
+  /**
+   * Contact-name recovery: Baileys commits the app-state version of the contact collection before it
+   * hands the contacts out, so names lost once are never asked for again (a reconnect asks only for
+   * newer patches). This clears the stored version of `critical_unblock_low` only (never the archive,
+   * pin, read or setting collections), asks WhatsApp for it again from a snapshot and resolves after
+   * Baileys released the buffered `contacts` events. Throws WaUnavailableError offline or while the
+   * first sync still holds the event buffer, and an Error on timeout or when a resync already runs.
+   */
+  async resyncContacts(timeoutMs = CONTACT_RESYNC_TIMEOUT_MS): Promise<void> {
+    const sock = this.requireOpen();
+    const keys = this.signalKeys;
+    if (!keys) throw new WaUnavailableError();
+    if (this.resyncing) throw new Error('contact_resync_running');
+    if (sock.ev.isBuffering())
+      throw new WaUnavailableError('WhatsApp is still sending the first sync');
+    const deadline = Date.now() + timeoutMs;
+    this.resyncing = true;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const work = (async () => {
+        await keys.set({ 'app-state-sync-version': { [CONTACT_COLLECTION]: null } });
+        await sock.resyncAppState([CONTACT_COLLECTION], true);
+        // Baileys releases the buffered events shortly after the call (setTimeout flush).
+        while (sock.ev.isBuffering() && Date.now() < deadline)
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        if (sock.ev.isBuffering()) throw new Error('contact_resync_timeout');
+      })();
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('contact_resync_timeout')), timeoutMs);
+      });
+      work.catch(() => {});
+      await Promise.race([work, timeout]);
+      if (this.sock !== sock || this._status.state !== 'open') throw new WaUnavailableError();
+      this.logger.info({}, 'contact names resynced');
+    } catch (err) {
+      if (isConnectionError(err) || this.sock !== sock) throw new WaUnavailableError();
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      this.resyncing = false;
+    }
+  }
+
   /**
    * Run one group query on the open socket. A dropped connection becomes WaUnavailableError;
    * WhatsApp's own refusals (Baileys Boom, `data` = code) pass through. Emits nothing: WhatsApp's
@@ -1256,4 +1439,16 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     const sock = this.sock;
     return profilePhoto(() => sock.profilePictureUrl(jid, 'preview'));
   }
+}
+
+/** The kind of a chat address for diagnostics, never the address itself. */
+export function addressKind(jid: string): string {
+  if (jid.endsWith('@s.whatsapp.net')) return 'phone';
+  if (jid.endsWith('@lid')) return 'lid';
+  if (jid.endsWith('@hosted')) return 'hosted';
+  if (jid.endsWith('@hosted.lid')) return 'hosted_lid';
+  if (jid.endsWith('@g.us')) return 'group';
+  if (jid.endsWith('@broadcast')) return 'broadcast';
+  if (jid.endsWith('@newsletter')) return 'newsletter';
+  return 'other';
 }

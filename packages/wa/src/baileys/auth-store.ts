@@ -1,12 +1,13 @@
 import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { useMultiFileAuthState, type AuthenticationState } from 'baileys';
+import type { AuthenticationState } from 'baileys';
 import type { WaAuthStorage } from '../types.js';
+import { useFileAuthState } from './file-auth-state.js';
 import { createRemoteAuthStore } from './remote-auth-store.js';
 
 export interface AuthStore {
   readonly dir: string;
-  /** Load (or create) the multi-file auth state. */
+  /** Load (or create) the multi-file auth state (crash-safe writes, see file-auth-state.ts). */
   load(): Promise<{ state: AuthenticationState; saveCreds: () => Promise<void> }>;
   /** Remove all auth/session files. */
   wipe(): Promise<void>;
@@ -36,7 +37,7 @@ export function createAuthStore(dir: string, storage?: WaAuthStorage): AuthStore
     dir,
     async load() {
       await mkdir(dir, { recursive: true });
-      return useMultiFileAuthState(dir);
+      return useFileAuthState(dir);
     },
     async wipe() {
       await rm(dir, { recursive: true, force: true });
