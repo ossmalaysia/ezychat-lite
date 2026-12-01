@@ -184,22 +184,22 @@ export function createMentionPresenter(ctx: AppContext, log: Pick<Logger, 'debug
     });
     if (!plans.length) return messages;
 
-    const known = new Map<string, KnownIdentity>();
-    const ids = [...wanted];
-    for (let i = 0; i < ids.length; i += 500) {
-      for (const row of identities.all(JSON.stringify(ids.slice(i, i + 500))) as KnownIdentity[]) {
-        known.set(row.jid, row);
-      }
-    }
-
     // The linked account itself is never a contact or chat: name it from the WhatsApp session of
     // the message's inbox (a removed inbox keeps only its remembered number, without a name).
-    const owners = new Map<number, { own: Set<string>; name: string | null }>();
+    const owners = new Map<
+      number,
+      { own: Set<string>; name: string | null; inboxName: string | null }
+    >();
     // The live session first; while the number is logged out, offline or removed, the own LID and
     // name saved at its last connection (Cloud: inbox_own_lids / inbox_own_names), then the inbox name.
     const sessionOf = (
       inboxId: number,
-    ): { jid?: string; lid?: string | null; name?: string | null } | null => {
+    ): {
+      jid?: string;
+      lid?: string | null;
+      name?: string | null;
+      inboxName?: string | null;
+    } | null => {
       let live: { jid?: string; lid?: string | null; name?: string | null } | null;
       try {
         live = ctx.inboxes.connections.adapter(inboxId).status.me ?? null;
@@ -213,7 +213,8 @@ export function createMentionPresenter(ctx: AppContext, log: Pick<Logger, 'debug
       return {
         jid,
         lid: live?.lid ?? saved?.lid ?? null,
-        name: live?.name?.trim() || saved?.name || row?.name?.trim() || null,
+        name: live?.name?.trim() || saved?.name || null,
+        inboxName: row?.name?.trim() || null,
       };
     };
     const ownOf = (inboxId: number) => {
@@ -228,16 +229,34 @@ export function createMentionPresenter(ctx: AppContext, log: Pick<Logger, 'debug
           }),
         ),
         name: me?.name?.trim() || null,
+        inboxName: me?.inboxName ?? null,
       };
       owners.set(inboxId, entry);
       return entry;
     };
 
+    // The number's own addresses are looked up too: when its session has no WhatsApp name yet (a fresh
+    // link), a saved contact or profile name of the number (e.g. from another inbox) names it.
+    for (const plan of plans) for (const id of ownOf(plan.inboxId).own) wanted.add(id);
+    const known = new Map<string, KnownIdentity>();
+    const ids = [...wanted];
+    for (let i = 0; i < ids.length; i += 500) {
+      for (const row of identities.all(JSON.stringify(ids.slice(i, i + 500))) as KnownIdentity[]) {
+        known.set(row.jid, row);
+      }
+    }
+
     const nameFor = (jid: string, inboxId: number): MentionName => {
       const identity = aliases.resolve(jid);
-      const { own, name: ownName } = ownOf(inboxId);
-      if (own.has(jid) || own.has(identity))
-        return { identity: [...own][0]!, known: true, name: ownName };
+      const { own, name: ownName, inboxName } = ownOf(inboxId);
+      if (own.has(jid) || own.has(identity)) {
+        const saved = [...own]
+          .flatMap((id) => (known.get(id) ? [known.get(id)!] : []))
+          .flatMap((row) => [row.profile_name, row.saved_name, row.chat_name, row.push_name])
+          .map((n) => n?.trim())
+          .find((n) => n && !/^\+?\d+$/.test(n));
+        return { identity: [...own][0]!, known: true, name: ownName || saved || inboxName };
+      }
       // Stored phone contact/chat names may belong to the previous owner of a recycled number.
       if (aliases.movedAway(jid)) return { identity: jid, known: true, name: null };
       const group = aliases.group(jid).filter((id) => !aliases.movedAway(id));

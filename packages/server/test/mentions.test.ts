@@ -294,6 +294,18 @@ describe('mentions of the linked WhatsApp account', () => {
     );
   });
 
+  it('uses a saved contact name of the number before the inbox name (fresh link, no WhatsApp name yet)', async () => {
+    t.wa.simulateStatus({ me: { jid: '60000000000@s.whatsapp.net', name: null, lid: ME_LID } });
+    t.ctx.settings.set(ownIdentityKey(1), undefined);
+    getChats(t.ctx).upsertContacts([
+      { jid: '60000000000@s.whatsapp.net', pushName: null, savedName: 'Jazz Tong' },
+    ]);
+    const body = `@${ME_LID.split('@')[0]} hi`;
+    expect((await incoming('me-contact', body, { mentionedJids: [ME_LID] }))?.body).toBe(
+      '@Jazz Tong hi',
+    );
+  });
+
   it('still names the account after it was logged out, from its last connection', async () => {
     t.wa.simulateStatus({
       state: 'open',
