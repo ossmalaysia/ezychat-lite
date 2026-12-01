@@ -70,6 +70,10 @@ into AGENTS.md.
   files for U+200E/F, U+202A–202E, U+2066–2069, U+FEFF before pushing) and on a JSON key containing "password" (S2068,
   even a translation key, or a demo user's `password:` literal in an `e2e/*.mjs` script). Name such keys after what they
   mean (`unlockCodeInMessage`); a capture script creates extra users with `randomBytes` secrets or `DEMO_ADMIN`.
+- A passed SonarCloud gate can still carry new issues: read them from the public API
+  (`sonarcloud.io/api/issues/search?componentKeys=ossmalaysia_wa-team-inbox&pullRequest=<n>&issueStatuses=OPEN,CONFIRMED`)
+  and fix them in the same PR. One more branch in a long event handler (e.g. the adapter's `onConnectionUpdate`) passes
+  the 15-point complexity limit (S3776, Critical): put the new branch's work in its own method.
 - In a Playwright Test spec, `browser.newContext()` inherits the project's `storageState`: a second person's context
   starts signed in as the saved admin, so `/login` redirects and the sign-in waits until the test times out. Pass
   `storageState: { cookies: [], origins: [] }` for a fresh sign-in.
