@@ -1526,7 +1526,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `packages/wa/src/baileys/*.test.ts` (`rg "vi.mock\('baileys'" packages/wa`): an unmocked helper reaches the real
   network in CI and the tests fail or pass by luck. Run the whole `packages/wa/src/baileys` folder, not only the new test.
 - Diagnose a real link failure in a Dev Build without `--fake-wa` (`tsx packages/server/src/cli.ts --mode dev --data
-  <temp> --port <free> --web-dist apps/web/dist`): both `D:\dev\test-env\*\start.ps1` run fake WhatsApp only, and an
+<temp> --port <free> --web-dist apps/web/dist`): both `D:\dev\test-env\*\start.ps1` run fake WhatsApp only, and an
   installed service's log (`C:\ProgramData\<app>`) is closed to the user account.
 - A Baileys socket can hang after a reconnect with no open, no close and no error (1 h 45 min on a live service):
   every connect attempt needs an adapter-level limit (`CONNECT_ATTEMPT_TIMEOUT_MS`) that closes it and reconnects,
