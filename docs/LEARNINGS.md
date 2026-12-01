@@ -1538,6 +1538,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A 405 "Connection Failure" before any QR is a refused WhatsApp Web version: look the version up again with
   `refresh({ force: true })` before the next attempt, and never let Baileys' GitHub fallback replace a known version
   (2026-12-01: 4 h down on 3 numbers until a restart; the admin's Link again then wiped a valid login).
+- A forced version lookup names the version WhatsApp refused (`refresh({ force, refused })`): the version source is
+  shared by every inbox, so a second inbox's 405 for a version already replaced must look nothing up (a forced lookup
+  would let the lagging GitHub file put the old version back). Count a forced lookup as done only when it succeeded,
+  chain it after a lookup already running, and cache a page answer equal to the refused version only for the short time.
 - `connect()` must retry an `open()` that throws before any socket (auth folder locked): otherwise the inbox stays
   "connecting" with no timer.
 - Never regenerate QR codes forever: after `QR_EXPIRED_STOP_AFTER` unscanned expiries the adapter stops

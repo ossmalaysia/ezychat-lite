@@ -687,12 +687,14 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
           // WhatsApp refused the announced version: look it up again (skipping the cache) before
           // the next attempt, instead of retrying a refused version for hours.
           // Force the lookup once per refused version: a 405 for another reason must not look the
-          // version up on every retry.
-          const force = this.forcedFor !== this.announcedVersion;
-          this.forcedFor = this.announcedVersion;
-          const { version, error } = await waVersion.refresh({ force });
+          // version up on every retry. A lookup that failed does not count: the next 405 forces again,
+          // else one network hiccup would leave the refused version in place until the cache runs out.
+          const refused = this.announcedVersion;
+          const force = this.forcedFor !== refused;
+          const { version, error } = await waVersion.refresh({ force, refused });
+          if (!error) this.forcedFor = refused;
           this.logger.warn(
-            { refused: this.announcedVersion, next: version?.join('.') ?? 'bundled', err: error },
+            { refused, next: version?.join('.') ?? 'bundled', err: error },
             'wa version refused, looked it up again',
           );
           if (this.stopped) return;

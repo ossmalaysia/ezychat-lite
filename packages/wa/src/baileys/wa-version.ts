@@ -75,8 +75,10 @@ export interface WaVersionSource {
   /**
    * Looks the version up unless a recent result is cached (`force` skips the cache: WhatsApp refused
    * the version with 405); never rejects, one lookup at a time.
+   * `refused` names the version WhatsApp refused ('bundled' = none was known): when another inbox
+   * already replaced it, nothing is looked up and the newer version is returned as it is.
    */
-  refresh(opts?: { force?: boolean }): Promise<WaVersionRefresh>;
+  refresh(opts?: { force?: boolean; refused?: string }): Promise<WaVersionRefresh>;
 }
 
 export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSource {
@@ -87,6 +89,8 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
   let version: WaVersion | undefined;
   let nextLookupAt = 0;
   let inflight: Promise<WaVersionRefresh> | null = null;
+  let inflightForced = false;
+  const label = () => version?.join('.') ?? 'bundled';
 
   const lookup = async (forced: boolean): Promise<WaVersionRefresh> => {
     let timer: NodeJS.Timeout | undefined;
@@ -107,7 +111,8 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
         return { version };
       }
       version = found.version;
-      nextLookupAt = now() + (found.fallback ? failureTtlMs : ttlMs);
+      // WhatsApp Web's page still names the version WhatsApp just refused: it may be behind, ask again soon.
+      nextLookupAt = now() + (found.fallback || refusedSame ? failureTtlMs : ttlMs);
       return { version };
     } catch (error) {
       nextLookupAt = now() + failureTtlMs;
@@ -120,12 +125,30 @@ export function createWaVersionSource(opts: WaVersionSourceOptions): WaVersionSo
   return {
     current: () => version,
     refresh(refreshOpts) {
-      if (inflight) return inflight;
-      if (!refreshOpts?.force && now() < nextLookupAt) return Promise.resolve({ version });
-      inflight = lookup(!!refreshOpts?.force).finally(() => {
-        inflight = null;
+      // A refusal of a version another inbox already replaced needs no lookup: forcing one could put
+      // the lagging GitHub version back in place of the newer one.
+      const stale = refreshOpts?.refused !== undefined && refreshOpts.refused !== label();
+      const force = !!refreshOpts?.force && !stale;
+      if (inflight) {
+        if (!force || inflightForced) return inflight;
+        // The running lookup started before the refusal and may keep the refused version: look again
+        // after it, forced.
+        const queued: Promise<WaVersionRefresh> = inflight
+          .then(() => lookup(true))
+          .finally(() => {
+            if (inflight === queued) inflight = null;
+          });
+        inflightForced = true;
+        inflight = queued;
+        return queued;
+      }
+      if (!force && now() < nextLookupAt) return Promise.resolve({ version });
+      inflightForced = force;
+      const started: Promise<WaVersionRefresh> = lookup(force).finally(() => {
+        if (inflight === started) inflight = null;
       });
-      return inflight;
+      inflight = started;
+      return started;
     },
   };
 }

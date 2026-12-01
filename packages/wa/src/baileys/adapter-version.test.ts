@@ -71,4 +71,37 @@ describe('BaileysAdapter WhatsApp Web version', () => {
     expect(a.status.state).toBe('connecting');
     await a.disconnect();
   });
+  it('a 405 whose lookup failed forces the lookup again on the next 405, and then announces the new version', async () => {
+    vi.useFakeTimers();
+    const socks: EventEmitter[] = [];
+    const refusal = {
+      connection: 'close',
+      lastDisconnect: { error: { output: { statusCode: 405 }, message: 'Connection Failure' } },
+    };
+    fetchWaWeb
+      .mockResolvedValueOnce({ version: [2, 3000, 7], isLatest: true })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ version: [2, 3000, 9], isLatest: true });
+    fetchLatest.mockRejectedValueOnce(new Error('offline'));
+    const a = adapter();
+    socketFactory.mockReset();
+    socketFactory.mockImplementation(() => {
+      const ev = new EventEmitter();
+      socks.push(ev);
+      return { ev, end: vi.fn(), logout: vi.fn() };
+    });
+    await a.connect();
+    expect(socketFactory.mock.calls[0]![0]).toMatchObject({ version: [2, 3000, 7] });
+
+    socks[0]!.emit('connection.update', refusal); // the forced lookup fails
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(socketFactory.mock.calls[1]![0]).toMatchObject({ version: [2, 3000, 7] });
+    expect(fetchWaWeb).toHaveBeenCalledTimes(2);
+
+    socks[1]!.emit('connection.update', refusal); // refused again: looked up again, not skipped
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(fetchWaWeb).toHaveBeenCalledTimes(3);
+    expect(socketFactory.mock.calls[2]![0]).toMatchObject({ version: [2, 3000, 9] });
+    await a.disconnect();
+  });
 });
