@@ -1519,6 +1519,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - Nothing on the connect path may await the network without a bound: `fetchLatestBaileysVersion()` has no timeout,
   and awaiting it in `open()` kept the QR on "connecting" forever. Connect with `waVersion.current()` and refresh in the
   background (`wa-version.ts`); a connect refused for an old version reconnects with the refreshed one.
+- Take the WhatsApp Web version from WhatsApp itself (`fetchLatestWaWebVersion`, `isLatest` true), never only from
+  Baileys' GitHub file (`fetchLatestBaileysVersion`): that file can lag WhatsApp Web, and then every new link fails with
+  405 "Connection Failure" before any QR. A 405 at "attempting registration" means an old version, not the network.
 - A Baileys socket can hang after a reconnect with no open, no close and no error (1 h 45 min on a live service):
   every connect attempt needs an adapter-level limit (`CONNECT_ATTEMPT_TIMEOUT_MS`) that closes it and reconnects,
   cleared on open, QR, close and every stop. Never let it run while a QR or pairing code waits for a person.
