@@ -1547,7 +1547,7 @@ export function createAiService(
     const files =
       !unsafe && hasFacts && batch.some((m) => m.type === 'image' || m.type === 'document')
         ? await batchFiles(batch, agent.id, signal)
-        : { images: [], pdfs: [], skipped: [], note: null };
+        : { images: [], imageSenders: [], pdfs: [], skipped: [], note: null };
     if (!still()) return;
     if (listen && !unsafe) {
       // A listening group gets no hand-over line for what it cannot read: it stays quiet.
@@ -1604,6 +1604,11 @@ export function createAiService(
             },
             onCall: (name) => toolCalls.push(name),
             lookupsOnly: true,
+            group: true,
+            images: files.images,
+            imageSenders: files.imageSenders.map((jid) =>
+              jid ? getAliases(ctx).resolve(jid) : null,
+            ),
             record: recordContext(batch, files, true),
           },
         );
@@ -1925,6 +1930,7 @@ export function createAiService(
       let decision: AiDecision;
       let files: Awaited<ReturnType<typeof batchFiles>> = {
         images: [],
+        imageSenders: [],
         pdfs: [],
         skipped: [],
         note: null,
@@ -1968,6 +1974,7 @@ export function createAiService(
               lookupAbort.abort();
             },
             onCall: (name) => toolCalls.push(name),
+            images: given.images,
             record: recordContext(batch, given, false),
           },
         );
@@ -2016,7 +2023,7 @@ export function createAiService(
         const document = customer.type === 'document';
         if (
           (customer.type === 'text' || customer.type === 'image' || voice || document) &&
-          knowledge.trim()
+          (knowledge.trim() || agentLookupsAvailable(ctx, 'sales', agent.id))
         )
           files = await batchFiles(batch, agent.id, controller.signal);
         if (!owned()) return;

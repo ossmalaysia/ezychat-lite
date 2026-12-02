@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An AI agent can pass an image to any connector tool that takes one: the customer's photo or an image another tool returned. The agent sees only a file handle; the app sends the picture itself.
+- Connector tools that change data have an "Allow in group chats" switch (off by default), so the AI can use them when it answers in a WhatsApp group.
+- In a group, such a change acts only for the member the AI is answering: only that member's photos can be passed on, and "yes" or details from other members never count. When the AI cannot tell which single member it answers, it does not offer change tools in that group turn.
+- `@ezychat/server` exports `audit` for extensions that write their own audit rows.
+
 ### Fixed
 
+- **A direct-chat AI agent reads the customer's photo when it has connector tools but no Business context.** It used to answer "please resend the image"; groups already read photos in that case.
 - **Forwarding several files on Windows never mixes them up.** Two different files of the same size, saved in the same moment, could be treated as one file, so WhatsApp could re-use one upload for the other.
 
 ## [0.1.95] - 2026-12-01

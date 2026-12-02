@@ -14,6 +14,8 @@ import {
   mcpConnectorAgentTools,
   mcpConnectorLookupsAvailable,
 } from '../../connectors/mcp/tools.js';
+import type { AiPromptImage } from '../provider-types.js';
+import { agentTurnFiles, TurnFiles } from './turn-files.js';
 import {
   extensionAgentTools,
   extensionLookupsAvailable,
@@ -46,9 +48,12 @@ export function agentLookupsAvailable(
 /**
  * The tools of one AI agent turn besides the core read tools: core connector tools first, then
  * every extension's. Failures of either end the turn (the caller hands over with `lookup_failed`).
- * `lookupsOnly` (a WhatsApp group answer): no calendar booking and no connector write tool; a sheet
+ * `lookupsOnly` (a WhatsApp group answer): no calendar booking and no connector write tool unless an
+ * admin allowed that tool in group chats (`group: true`, per agent and tool); a sheet
  * row (`add_sheet_row`) and saving a member's file (`save_file_to_drive`) are the writes a group turn
- * keeps (both only for the batch's senders). Extensions read `input.lookupsOnly`: it reaches them
+ * keeps (both only for the batch's senders). A connector write tool in a group acts only for
+ * the member the turn answers (`asker`: the batch's single sender, else no write tool is offered):
+ * only their images, and the consent guards read only their messages. Extensions read `input.lookupsOnly`: it reaches them
  * as `false` only when the caller said `false`, the core turn is not `lookupsOnly` and there is a
  * chat (a live direct-chat reply); every other turn tells them `true` (fail closed). `record` says
  * whose values a sheet row may hold (none given: the direct chat's customer and its newest message,
@@ -62,9 +67,28 @@ export async function agentTurnTools(
     onFailure: () => void;
     onCall?: (name: string) => void;
     lookupsOnly?: boolean;
+    /** A WhatsApp group answer in a chat (not Try it): admin-allowed write tools stay offered. */
+    group?: boolean;
+    /** The customer images shown to the model this turn: they become `file_1`, `file_2`, … (oldest first). */
+    images?: readonly AiPromptImage[];
+    /** In a group: who sent each image (resolved JID, same order as `images`). */
+    imageSenders?: readonly (string | null)[];
     record?: SheetRecordContext;
   },
 ): Promise<ExtensionToolsTurn> {
+  // One file store per turn and chat: handles never outlive the turn or reach another chat.
+  const files = new TurnFiles(input.chatJid);
+  // A group answer: an image belongs to the member who sent it ('?' = unknown, nobody's).
+  (options.images ?? []).forEach((image, i) =>
+    files.add(
+      Buffer.from(image.base64, 'base64'),
+      options.group ? (options.imageSenders?.[i] ?? '?') : undefined,
+    ),
+  );
+  // A group write acts for the member being answered only: exactly one sender in the batch, else none.
+  const senders = options.record?.personJids;
+  const asker = options.group ? (senders?.length === 1 ? senders[0]! : null) : undefined;
+  input = { ...input, files: agentTurnFiles(files, asker), group: !!options.group, asker };
   const calendar = calendarAgentTools(ctx, log, input, options);
   if (options.lookupsOnly) delete calendar.tools[BOOK_APPOINTMENT];
   const sheets = await sheetsAgentTools(ctx, log, input, options);
@@ -72,7 +96,7 @@ export async function agentTurnTools(
   const drive = driveAgentTools(ctx, log, input, options);
   // Look-ups only, so group turns keep them too.
   const github = githubAgentTools(ctx, log, input, options);
-  const listed = await mcpConnectorAgentTools(ctx, log, input, options);
+  const listed = await mcpConnectorAgentTools(ctx, log, input, { ...options, files, asker });
   const writesAllowed =
     input.lookupsOnly === false && !options.lookupsOnly && input.chatJid !== null;
   const extension = await extensionAgentTools(
