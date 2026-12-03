@@ -1,25 +1,14 @@
 import { vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
 import type { AskEzyAnswer, AskEzyEvent } from '@ezychat/shared';
-import { Button } from '@/components/ui/button';
-import { AskEzyProvider, useAskEzy } from '@/askezy/AskEzyContext';
-import { AskEzyPanel } from '@/askezy/AskEzyPanel';
+import { renderAskEzyPanel } from '@/askezy/test-panel';
 
 /**
  * Shared set-up of the Ask Ezy card tests (`askezy/AskEzySetup.test.tsx`, `askezy/AskEzyGroupAgent.test.tsx`):
  * the panel in a page, a fake `fetch` that answers from a queue, and the helpers that open the panel and ask.
  * The `vi.mock` calls stay in each test file.
  */
-
-const OPEN_LABEL = 'Ask Ezy';
-
-/** Opens the panel, as the rail and tab button do (nav/AppNav.tsx). */
-function OpenAskEzy() {
-  const { openPanel } = useAskEzy();
-  return <Button onClick={() => openPanel()}>{OPEN_LABEL}</Button>;
-}
 
 /** `beforeAll(stubBrowser)`: what jsdom lacks and the panel needs. */
 export function stubBrowser(): void {
@@ -88,14 +77,8 @@ export const answerWith =
 
 /** Renders the page, opens the panel and waits for its box. */
 export async function openPanel() {
-  render(
-    <MemoryRouter>
-      <AskEzyProvider>
-        <OpenAskEzy />
-        <AskEzyPanel />
-      </AskEzyProvider>
-    </MemoryRouter>,
-  );
+  // One render wrapper for every Ask Ezy test: the router, the provider and the app's query client.
+  renderAskEzyPanel();
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: /ask ezy/i }));
   await screen.findByRole('textbox');

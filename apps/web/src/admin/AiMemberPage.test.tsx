@@ -231,7 +231,7 @@ function setup(
       </WebExtensionsProvider>
     </QueryClientProvider>,
   );
-  return { fetchMock, world: w };
+  return { fetchMock, world: w, qc };
 }
 /** Requests that change something (the gallery's check for new templates changes nothing). */
 const writes = (fetchMock: ReturnType<typeof vi.fn>) =>
@@ -518,6 +518,25 @@ describe('AI agent page', () => {
     await user.click(await screen.findByRole('button', { name: 'Turn off' }));
     await headerTurnOn();
     expect(lastBody(fetchMock)).toMatchObject({ enabled: false });
+  });
+
+  it('shows texts saved elsewhere (Ask Ezy Apply) and keeps a box the admin is editing', async () => {
+    const w = world({ agents: [agentStatus(5, {}, { instructions: 'Old role text' })] });
+    const { qc } = setup(w);
+    const user = userEvent.setup();
+    const name = (await screen.findByLabelText('Agent name')) as HTMLInputElement;
+    await user.clear(name);
+    await user.type(name, 'My own edit');
+    expect(screen.getByDisplayValue('Old role text')).toBeTruthy();
+    // Ask Ezy saved a new role and a new name while this page was open.
+    w.agents = [
+      agentStatus(5, { displayName: 'Renamed elsewhere' }, { instructions: 'New role from Ezy' }),
+    ];
+    await qc.invalidateQueries({ queryKey: ['ai-agent'] });
+    // The untouched box follows the saved text; the box with typed edits is kept.
+    expect(await screen.findByDisplayValue('New role from Ezy')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Old role text')).toBeNull();
+    expect(name.value).toBe('My own edit');
   });
 
   it('keeps the role and hand-off rules in a closed Advanced section', async () => {

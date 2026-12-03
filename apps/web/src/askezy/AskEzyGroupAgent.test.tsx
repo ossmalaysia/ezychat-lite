@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import type { AskEzyBlock } from '@ezychat/shared';
+import { queryClient } from './test-panel';
 import {
   answerWith,
   openPanel,
@@ -171,6 +172,8 @@ describe('Ask Ezy group agent card', () => {
   });
 
   it('applies: Setting up…, then Created with Open agent and Undo; Undo makes it a proposal again', async () => {
+    // An open agent list reads the setup again after Apply (it showed the list without the new agent).
+    queryClient.setQueryData(['ai-agents'], { agents: [], maxAgents: 3 });
     replies.push(asked(groupCard));
     const user = await start();
     const card = await screen.findByTestId('ask-block-group-agent');
@@ -190,6 +193,7 @@ describe('Ask Ezy group agent card', () => {
       ),
     ).toBeTruthy();
     expect(changeCalls()).toEqual(['/api/ask-ezy/changes/g1/apply']);
+    expect(queryClient.getQueryState(['ai-agents'])?.isInvalidated).toBe(true);
     expect(within(card).getByRole('link', { name: 'Open agent' }).getAttribute('href')).toBe(
       '/admin/members/ai/7',
     );

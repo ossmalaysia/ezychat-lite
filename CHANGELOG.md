@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When Ask Ezy applies or undoes a change, an open AI agent page now shows the saved texts at once. Before, it kept the old texts until you reloaded the page. A box you are editing keeps your own text.
 - When the AI's answer came back in a wrong format after it had already changed something in a connected system, the app asked again and the change could happen twice. Now only the answer is asked again.
 - A connected system that is slow to open (5 to 10 seconds) is no longer left out of the AI's reply: the AI now waits up to 25 seconds for it.
 
