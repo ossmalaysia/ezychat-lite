@@ -837,8 +837,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   shell without a terminal `gh run watch` can also return at once: poll `gh run view <id> --json status`, or
   `gh pr checks <pr> --json bucket` until no `pending` is left (never parse the text table: names have spaces).
   Filter with `gh … --jq`, never a piped `jq`: this PC's Git Bash has no `jq`, and a watch loop that hides stderr
-  then stays silent for its whole 30 minutes while the PR finishes.
-  Filter with gh's own `--jq`: the owner's PC has no `jq`, and a watcher that pipes to it stays silent.
+  then stays silent for its whole 30 minutes while the PR finishes. Keep the `--jq` text free of escaped quotes
+  (`\"` in PowerShell and `\(` in Bash do not parse). A watch script whose last line fails makes the whole
+  background task read "failed": write each check's own exit code to the log and judge by those lines.
   Right after a push, `gh pr checks` still lists the old commit's results (a stale fail or cancel): wait
   on `gh run list --branch <b> --json headSha,status` for the new head SHA, then read the checks.
 - `gh pr checks --watch` and `gh run watch` can also return while a check is still pending or a job is
@@ -2138,6 +2139,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A provider mode whose request format is undocumented for a content type (ChatGPT backend and PDFs) gets a text fallback, never a guessed part type.
 
 ## Desktop and web UI
+
+- To prove in a Dev Build that an open page follows a change made elsewhere "with no reload", run it in Playwright:
+  count main-frame `framenavigated` events from before the change and read the page text before and after. A
+  reload hides a missing refresh, and a look at the screen cannot tell the two apart.
 
 - A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
 - A length rule on a form that another service also checks (Send feedback → licence portal `/v1/feedback`) is relaxed in the receiver first, deployed, then in the apps; otherwise the app accepts what the receiver still answers 400 to.
