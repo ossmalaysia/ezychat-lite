@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.97] - 2026-12-03
+
 ### Added
 
 - An AI agent can pass an image to any connector tool that takes one: the customer's photo or an image another tool returned. The agent sees only a file handle; the app sends the picture itself.
