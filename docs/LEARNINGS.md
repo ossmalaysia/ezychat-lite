@@ -10,6 +10,11 @@ into AGENTS.md.
 
 ## Working method
 
+- A grep of `label=` lines is not what one person sees. Before you tell the owner what a screen has (how many tabs,
+  which items), read the conditions around each item (`isAdmin`, `canAsk`, a ternary): the phone bar was called
+  "5 tabs" when an admin sees 4, and a decision was made on it. When a fact you gave turns out wrong, say so in
+  the first lines, mark the decision as open again and ask it again with the correct fact.
+
 - Write a check's result in the log only after the tool call that verifies it has returned. Never send the
   verification and the log line in the same batch: the line then holds a figure nobody read.
 
