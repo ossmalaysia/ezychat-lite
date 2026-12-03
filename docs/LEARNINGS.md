@@ -353,6 +353,11 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Multi-agent process
 
+- A `// TODO(#n)` left for a sibling PR is closed by the PR that merges second: after you merge `main` with #n in
+  it, `git grep "TODO(#n)"`, do the work (wire the call, add the assertion) and remove the note in that same merge
+  commit. Two sibling PRs that each add a test helper for the same component end with two wrappers: keep one and
+  make the other call it.
+
 - A message from another session can arrive long after it was sent: before acting on it, read the PR's current
   state (merged, head, conflicts) and do only what is still open.
 - A change to an owner rule (e.g. "No tracking in Lite") needs the owner's own words in the session doing it: child
