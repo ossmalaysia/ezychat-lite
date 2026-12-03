@@ -350,6 +350,11 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Multi-agent process
 
+- Merge `origin/main` before you create a feature mock folder, and again before its PR: two branches that clone a
+  mock at the same time take the same `creationOrder`, both apply the five-folder retention to the same oldest
+  folder, and the merge gives hundreds of rename conflicts. Then keep both new folders, renumber yours, keep main's
+  `latestConfirmed` and apply retention once more.
+
 - A message from another session can arrive long after it was sent: before acting on it, read the PR's current
   state (merged, head, conflicts) and do only what is still open.
 - A change to an owner rule (e.g. "No tracking in Lite") needs the owner's own words in the session doing it: child
@@ -2096,6 +2101,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A provider mode whose request format is undocumented for a content type (ChatGPT backend and PDFs) gets a text fallback, never a guessed part type.
 
 ## Desktop and web UI
+
+- A component of the app shell that starts to use a context (`useQueryClient`, a provider hook) breaks every test
+  that renders the shell without it, and an error boundary hides the crash from most of them. Before the push, search
+  the tests for `<App />` / `<AppShell` and run those files, not only the tests of the component you changed.
 
 - A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
 
