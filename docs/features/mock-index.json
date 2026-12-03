@@ -16,6 +16,20 @@
   },
   "proposals": [
     {
+      "feature": "ask-ezy-group-agent",
+      "creationOrder": 56,
+      "createdAt": "2026-12-03",
+      "design": "docs/features/ask-ezy-group-agent/design.md",
+      "mock": "docs/features/ask-ezy-group-agent/mock/index.html",
+      "status": "confirmed",
+      "baselineFeature": "ask-ezy-image",
+      "baselineGitRevision": "3982f2babcd91c2df32eac6795e7b8ac22290773",
+      "coverage": "Full clone of the confirmed ask-ezy-image mock (as merged to main in 3982f2ba; the recorded latestConfirmed revision 61269cb4 is not reachable after the squash merge, the folder is unchanged since). Adds \"set up a group agent\" to the Ask Ezy panel (admins): the starter, one question each for the WhatsApp number, the group and the job (choices), the New group agent card (name, number, group, Reads every message, Direct chats off, the admin's own instructions with Show more, hand-off rules, Business context texts, the Connectors note), Apply (Setting up, Created switched off, Open agent, Undo), Undone, Discarded, and the refusals: group already has an agent, group on another number, name taken, generic name, agent limit, expired at Apply, group taken at Apply, changed before Undo, the Lite view (one agent: refused; no agent yet: created, no Undo). After Apply the agent page shows the agent off with Direct chats off, its group and Reads every message on, and the Members list shows it. A dashed Mock only strip picks the refusal and sends a long example message. 1280/360, light/dark (mock/ask-ezy-group-agent-shots.mjs, docs/features/ask-ezy-group-agent/screenshots, 28 states). Gaps: scripted conversation (no model); the inherited mock has no agent_proposal / task_proposal cards and the older one-agent-per-number Groups card for seeded agents; Add groups is left out; English only.",
+      "note": "Owner-confirmed 2026-12-04, but latestConfirmed stays nightly-updates: this mock is a clone of ask-ezy-image (3982f2ba) without the nightly updates screens, so the next clone starts from latestConfirmed and adds these screens. Created as order 55; renumbered 56 when merged with main, because main gave 55 to nightly-updates meanwhile. Retention at that merge: six counted folders, so mcp-resolve-chat (oldest, order 48) is removed (git show 38a02735:docs/features/mcp-resolve-chat/). Counted now: ai-models-per-task, mcp-for-members, ask-ezy-image, nightly-updates, ask-ezy-group-agent. template-store stays (live tooling).",
+      "confirmedAt": "2026-12-04",
+      "confirmation": "Owner (Jazz) confirmed 2026-12-04 with \"ok implement\" after the screenshot page (10 key screenshots, the rules, 7 open questions). He answered none of the 7 questions one by one, so the mock's own behaviour stands for each: Reads every message is on in the card; a short job stays word for word as the instructions; at the agent limit and in Lite with an agent Ezy only points to the agent page; Ezy names the agent and the admin renames; the starter line stays. Question 2 (long texts) takes the proposal: an admin's Ask Ezy question may be up to 12,000 characters."
+    },
+    {
       "feature": "nightly-updates",
       "creationOrder": 55,
       "createdAt": "2026-12-03",

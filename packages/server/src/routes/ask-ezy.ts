@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
+  ASK_EZY_ANSWER_CHARACTERS,
+  ASK_EZY_QUESTION_CHARACTERS,
   AskEzyRequest,
   AskEzySettingsUpdate,
   type AskEzyEvent,
@@ -47,6 +49,20 @@ export default async function askEzyRoutes(app: FastifyInstance, ctx: AppContext
       // Ask Ezy reads across chats: never for an agent limited to chosen chats
       if (chosenChats(ctx, user))
         throw new HttpError(403, 'chat_scope_limited', 'Ask Ezy is not available for this account');
+      // An admin's question may carry a new agent's texts (12,000 characters); everyone else keeps 2,000.
+      if (user.role !== 'admin' && body.question.length > ASK_EZY_QUESTION_CHARACTERS)
+        throw errors.validation(
+          `question: at most ${ASK_EZY_QUESTION_CHARACTERS.toLocaleString('en')} characters`,
+        );
+      // Earlier turns: only an admin's own questions may be long (the texts of a new agent); an answer never is.
+      for (const turn of body.history)
+        if (
+          turn.text.length > ASK_EZY_ANSWER_CHARACTERS &&
+          (turn.role === 'assistant' || user.role !== 'admin')
+        )
+          throw errors.validation(
+            `history: at most ${ASK_EZY_ANSWER_CHARACTERS.toLocaleString('en')} characters a turn`,
+          );
       // Count the question first, then the model check, and only then decode the pictures (kept in memory only).
       const hit = limiter.hit(String(user.id));
       if (!hit.allowed) throw errors.rateLimited(hit.retryAfterSec);

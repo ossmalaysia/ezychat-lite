@@ -149,6 +149,15 @@ function groupOwner(ctx: AppContext, jid: string, row = groupChatRow(ctx.db, jid
 }
 
 /**
+ * The agent a switched-on group is given to (on or off): the one `setAgentGroupChats` refuses to take the
+ * group from (409 `group_has_agent`). Null: the group is free.
+ */
+export function groupAgentOf(ctx: AppContext, jid: string): AgentRow | null {
+  const row = groupChatRow(ctx.db, jid);
+  return row.enabled ? groupOwner(ctx, jid, row) : null;
+}
+
+/**
  * The agent that answers this chat (design docs/features/group-agents/design.md): in a group the
  * agent its row names, while the group is switched on and that agent is on with "Answer in groups";
  * in a direct chat the inbox's direct agent (`directAgentOf`, on or off: the caller checks).

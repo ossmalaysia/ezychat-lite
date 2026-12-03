@@ -25,7 +25,7 @@ import type { AssistOutput } from '../ai/agent/assist.js';
 import { AI_TIMEZONE_SETTING, resolveAiTimeZone } from '../ai/prompt.js';
 import { createChangeStore, lineDiff, type ChangeStore } from './changes.js';
 import { askEzyInstructions } from './prompt.js';
-import { createSetupStore, type SetupStore } from './setup.js';
+import { chatLabel, createSetupStore, type SetupStore } from './setup.js';
 import { askEzyTools } from './tools.js';
 import type { AiPromptImage } from '../ai/provider-types.js';
 
@@ -124,7 +124,11 @@ export function createAskEzyService(
     } catch {
       return null;
     }
-    if (raw.type === 'agent_proposal' || raw.type === 'task_proposal')
+    if (
+      raw.type === 'agent_proposal' ||
+      raw.type === 'task_proposal' ||
+      raw.type === 'group_agent_proposal'
+    )
       return setupBlock(user, raw.type, data);
     if (raw.type === 'question') {
       // Lenient on length: keep the first choices and short labels rather than drop the question.
@@ -175,15 +179,40 @@ export function createAskEzyService(
     return b;
   }
 
-  /** A new-agent or scheduled-task card, filled from the held proposal (the model gives only its id). */
+  /** A new-agent, group-agent or scheduled-task card, filled from the held proposal (the model gives only its id). */
   function setupBlock(
     user: User,
-    type: 'agent_proposal' | 'task_proposal',
+    type: 'agent_proposal' | 'task_proposal' | 'group_agent_proposal',
     data: Record<string, unknown>,
   ): AskEzyBlock | null {
     if (user.role !== 'admin' || typeof data.id !== 'string') return null;
     const p = setup.get(data.id, user);
     if (!p) return null;
+    if (type === 'group_agent_proposal') {
+      if (p.kind !== 'group_agent') return null;
+      const parsed = AskEzyBlock.safeParse({
+        type,
+        id: p.id,
+        status: p.status,
+        name: p.name,
+        // The admin's own texts, whole: the card shows them as written.
+        instructions: p.instructions,
+        handoffRules: p.handoffRules,
+        items: p.items.map((item) => ({
+          name: clip(item.name, 200),
+          preview: clip(item.text, 200),
+          characters: [...item.text].length,
+        })),
+        inboxName: clip(p.inboxName, 200),
+        groupName: clip(chatLabel(p.group), 200),
+        // WhatsApp is not asked for the members here (only the chat list is read).
+        groupMembers: null,
+        listen: p.listen,
+        ...(p.agentId ? { agentId: p.agentId } : {}),
+        removable: setup.agentsRemovable(),
+      });
+      return parsed.success ? parsed.data : null;
+    }
     if (type === 'agent_proposal') {
       if (p.kind !== 'agent') return null;
       const parsed = AskEzyBlock.safeParse({
@@ -328,6 +357,7 @@ export function createAskEzyService(
           aiSetup,
           changes,
           setup,
+          adminTexts,
           signal: turnSignal,
           mode,
           onStartSetup: () => {
@@ -342,6 +372,11 @@ export function createAskEzyService(
             if (call.ok) emit({ type: 'step', key: call.tool, count: call.count });
           },
         });
+      // What the admin wrote in this conversation: the only source of a group agent's texts.
+      const adminTexts = [
+        request.question,
+        ...request.history.filter((turn) => turn.role === 'user').map((turn) => turn.text),
+      ];
       const history: ModelMessage[] = request.history.map((turn): ModelMessage =>
         turn.role === 'user'
           ? { role: 'user', content: turn.text }
@@ -385,6 +420,7 @@ export function createAskEzyService(
           chat,
           maxAgents: ai.maxAgents(),
           setup: setupTurn,
+          ...(setupTurn ? { groupNumbers: setup.groupNumbers() } : {}),
         });
       let setupTurn = false;
       let budgetHit = false;

@@ -1,71 +1,30 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import type { AskEzyAnswer, AskEzyBlock, AskEzyEvent } from '@ezychat/shared';
-import { renderAskEzyPanel } from './test-panel';
+import { screen, waitFor, within } from '@testing-library/react';
+import type { AskEzyBlock } from '@ezychat/shared';
+import {
+  answerWith,
+  replies,
+  sent,
+  startQuestion,
+  stubAskEzyFetch,
+  stubBrowser,
+  unmountPanel,
+} from '@/test/ask-ezy-panel';
 
 const auth = vi.hoisted(() => ({
   user: { id: 1, username: 'aisyah', displayName: 'Aisyah Rahman', role: 'admin' },
   isAdmin: true,
 }));
+
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => auth }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-beforeAll(() => {
-  Element.prototype.scrollIntoView ??= function () {};
-  window.matchMedia ??= ((q: string) => ({
-    matches: q.includes('min-width'),
-    media: q,
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia;
-});
+beforeAll(stubBrowser);
+beforeEach(stubAskEzyFetch);
+afterEach(unmountPanel);
 
-type Reply = { status?: number; events?: AskEzyEvent[]; json?: unknown };
-let replies: Reply[];
-const sent: Array<{ url: string; body: unknown }> = [];
-
-beforeEach(() => {
-  replies = [];
-  sent.length = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      sent.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
-      if (url === '/api/ask-ezy/status')
-        return new Response(JSON.stringify({ connected: true }), {
-          headers: { 'content-type': 'application/json' },
-        });
-      const next = replies.shift() ?? { events: [] };
-      if (next.json !== undefined)
-        return new Response(JSON.stringify(next.json), {
-          status: next.status ?? 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      return new Response((next.events ?? []).map((e) => JSON.stringify(e)).join('\n') + '\n', {
-        headers: { 'content-type': 'application/x-ndjson' },
-      });
-    }),
-  );
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
-
-const answer = (a: Partial<AskEzyAnswer>): AskEzyEvent => ({
-  type: 'answer',
-  answer: { text: 'Done.', blocks: [], steps: [], followUps: [], ...a },
-});
-
-async function start(question = 'Greet Jee Fong at 9am every day') {
-  renderAskEzyPanel();
-  const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: /ask ezy/i }));
-  await user.type(await screen.findByRole('textbox'), `${question}{Enter}`);
-  return user;
-}
+const answer = answerWith('Done.');
+const start = (question = 'Greet Jee Fong at 9am every day') => startQuestion(question);
 
 const agentCard: AskEzyBlock = {
   type: 'agent_proposal',
