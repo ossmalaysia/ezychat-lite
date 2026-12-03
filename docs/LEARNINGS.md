@@ -1672,6 +1672,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- "The AI says it has no tools" is a set-up timeout, not a model fault: the log has "connector too slow, left out of
+  turn" (Enterprise 7 s) or `ai_tools_setup_failed` (core `AGENT_TOOLS_SETUP_MS`, 10 s). Measure the partner's open +
+  tool list time (connector Check now) before changing the prompt; an expired sign-in adds a refresh on top.
 - A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
   connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
   "last step has no answer" hand-over show only there.
