@@ -440,12 +440,6 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
-- SonarCloud fails a PR above 3 % duplicated new lines, test files included. When two test files need the same
-  render wrapper or fixture, put it in one shared helper file in the first commit (example
-  `apps/web/src/askezy/test-panel.tsx`); a copied block of 10 lines in a small PR is enough to fail the gate.
-  Write this into the brief of a subagent that adds a test file next to a similar one, and compare the new test's
-  set-up with its neighbour before the push: an agent copies the neighbour's set-up by default.
-
 - Never run a bare `git stash pop`. Check that `git stash push` printed "Saved working directory" (it saves nothing
   when the paths have no change it can stash, and a hidden error looks the same), then restore by name
   (`git stash pop "stash^{/<your message>}"`). The top stash can be weeks old and belong to other work.
@@ -662,7 +656,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 - `main` requires an up-to-date branch: after one PR merges, the next one waits a full CI round (about 11
   min, Windows the slowest). Merging several PRs, merge the one with the longest CI first and update the
-  others once, never push to a PR whose merge is waiting.
+  others once, never push to a PR whose merge is waiting. Run the others' e2e and Dev Build checks only after
+  that update: a check from before it does not cover the merged code and must run again.
 - The Lite updater shows the GitHub release body as the notes: `release.yml` writes it from the
   version's `CHANGELOG.md` section (`scripts/release-notes.mjs`) and stops before the build when that
   section is missing. A draft published without it gives an empty update dialog.
@@ -725,8 +720,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   plugin-injected CLAUDE.md block out of commits. One path that no longer exists (e.g. a folder whose deletion
   is already staged) makes `git add` stage nothing: chain `git add … && git commit`, never with `;`, and read
   `git show --stat HEAD` after the commit.
-- A release PR opened before later merges is rebuilt on a fresh `origin/main` (bump, `version:sync`, lockfile,
-  changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
+- Before a merge into `main`, list the open release PRs (another session may have one): a merge after a release
+  PR is opened ships in that release without its notes. A release PR opened before later merges is rebuilt on a
+  fresh `origin/main` (bump, `version:sync`, lockfile, changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
   of a table row garbled the whole file. Before a release, check `main`'s own CI and run e2e + links on it.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
   `gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs` (job id from `gh run view <id> --json jobs`).
@@ -893,7 +889,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `it.each` tables. A moved or reformatted file is new code too: old copy-paste between files (e.g. the
   fetch scripts' `download()`) then fails the gate, so extract the shared helper in the same change. A new
   test file modelled on a sibling (`mcp-send-file` on `mcp-send-image`) copies its setup: put that setup in one
-  helper from the start and move the sibling onto it too, or the helper is the duplicate.
+  helper from the start and move the sibling onto it too, or the helper is the duplicate. Write this into the
+  brief of a subagent that adds such a test file, and compare its set-up with the sibling before the push.
 - `file-type` reports `.docx` only when `[Content_Types].xml` names the main part
   (`…wordprocessingml.document.main+xml`, as Word writes it); a bare test ZIP with `word/document.xml` reads
   as `application/zip`. Byte-checked upload tests need that realistic fixture.
