@@ -2093,6 +2093,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
 - A length rule on a form that another service also checks (Send feedback → licence portal `/v1/feedback`) is relaxed in the receiver first, deployed, then in the apps; otherwise the app accepts what the receiver still answers 400 to.
 
 - A link or label built from a URL id (`&agent=3`, `from=agent:3`) is checked against the same list the page uses
