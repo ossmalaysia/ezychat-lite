@@ -1690,6 +1690,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - An Ask Ezy complaint cannot be read back: the panel keeps no conversation after a reload. Read what was saved
   (Activity rows with `via` and reason, the agent's preset and texts), then send the same request to `POST /api/ask-ezy`
   on a Dev Build with the real model and read the answer. A refusal there is usually a rule in `docs/ask-ezy.md`.
+- A retry of a model turn must not repeat its tools once one of them can change data. Keep the attempt's messages
+  (`step.response.messages`) and ask only for the decision again with `toolChoice: 'none'`; a whole-turn retry is safe
+  only while no tool ran.
 - A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
   connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
   "last step has no answer" hand-over show only there.

@@ -157,6 +157,44 @@ describe('runAgentTurn', () => {
     expect(model.doGenerateCalls).toHaveLength(2);
   });
 
+  it('asks only for the decision again when tools already ran: no tool runs twice', async () => {
+    let executed = 0;
+    const bad = answer({ reply: 'Done', action: 'refund_everything', handoffReason: null });
+    const model = new MockLanguageModelV4({
+      doGenerate: [
+        toolCall('delivery fee'),
+        bad,
+        answer({ reply: 'Delivery is RM15.', action: 'answer', handoffReason: null }),
+      ],
+    });
+    const base = turn(model);
+    const search = base.tools.search_business_context!;
+    const tools = {
+      ...base.tools,
+      search_business_context: {
+        ...search,
+        execute: (...args: unknown[]) => {
+          executed++;
+          return (search.execute as (...a: unknown[]) => unknown)(...args);
+        },
+      },
+    } as typeof base.tools;
+    const timings: { steps: number; retries: number }[] = [];
+    const result = await runAgentTurn({ ...base, tools, onTiming: (t) => timings.push(t) });
+    expect(result.decision.reply).toBe('Delivery is RM15.');
+    // The tool ran once; the second attempt was one model call that could not call a tool.
+    expect(executed).toBe(1);
+    expect(model.doGenerateCalls).toHaveLength(3);
+    expect(result).toMatchObject({ toolCalls: ['search_business_context'], steps: 3, retries: 1 });
+    expect(timings).toEqual([expect.objectContaining({ steps: 3, retries: 1 })]);
+    const again = model.doGenerateCalls[2]!;
+    expect(again.toolChoice).toEqual({ type: 'none' });
+    // It saw the tool's result from the first attempt and the request for the format.
+    const prompt = JSON.stringify(again.prompt);
+    expect(prompt).toContain('Delivery costs RM15');
+    expect(prompt).toContain('Return the decision now');
+  });
+
   it('never asks again after a service error or at the step limit', async () => {
     const failing = new MockLanguageModelV4({
       doGenerate: () => Promise.reject(Object.assign(new Error('boom'), { name: 'TypeError' })),
