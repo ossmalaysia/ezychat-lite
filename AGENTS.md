@@ -244,7 +244,7 @@ assistant → Ready, `setup/SetupWizard.tsx` + `AiAssistantStep.tsx`). **Tests a
 ChatGPT**: use mock providers; `e2e/ai-member.spec.ts` saves a placeholder key and only exercises states
 that need no model call (Try it with empty context hands off locally).
 
-**AI models per task** (design `docs/features/ai-models-per-task/design.md`, lasting rules and decision log
+**AI models per task** (archived design `git show 02f8a831:docs/features/ai-models-per-task/design.md`, lasting rules and decision log
 `docs/ai-models.md`: read it before changing which model an AI call uses, and add a decision line when you change a rule).
 Settings → AI → AI models (`admin/AiModelsSection.tsx`, `GET/PUT /api/ai/task-models`, admins, 30 saves a minute; shared
 `ai-models.ts`): five rows `agentReplies` (live replies, Try it, scheduled tasks, every preview), `askEzy` (normal

@@ -342,6 +342,25 @@ rule. Code: `apps/web/src/nav/AppNav.tsx`.
   the rail on phones or the tabs on desktop, add an "Admin" button to a header, or use the dot for anything but
   something an admin must fix.
 
+**Proposal, waits for the owner (agents-page, 2026-12-04; not built, not confirmed).** Owner decisions of
+2026-12-04: AI agents get their own place; where it is on a phone is still open. Until the owner confirms the mock, the rules above stay in force.
+Mock: `features/agents-page/mock` (`/admin/agents`), screens `features/agents-page/screenshots/`
+`desktop-light-agents-five`, `mobile-light-tab-agents-list`, `mobile-light-settings-list`.
+
+- **Do (proposed)** put **Agents** in the rail as the 5th item, after Members: Chats, Reports, Ask Ezy, Members,
+  Agents; Settings and the account photo stay at the bottom. Admins only. One item for every AI agent, current on
+  the list (`/admin/agents`) and on every agent page. Its icon is `Headset`: Ask Ezy keeps the robot.
+- **Phone: depends on open question 1 of `features/agents-page/design.md` (not decided).** Today an admin has 4
+  tabs. Outcome A, **Agents tab**: the tabs are Chats · Reports · Ask Ezy · Agents · Settings (admins; 70.4 px a tab
+  at 360 px, measured, no label cut); Agents is current on the list and on every agent page; the Settings list has
+  no AI agents row; the list has no back arrow. The bar is then full (no sixth tab). Outcome B, **under Settings**:
+  the tabs stay as they are; Agents is the row **AI agents** of the Settings list (Team: Members, AI agents, Quick
+  replies), and Settings is the current tab. In both, the phone bar of an agent page goes back to AI agents.
+  — `mobile-light-tab-agents-list` (A), `mobile-light-settings-list` (B)
+- **Do (proposed)** list people on Members and AI agents on AI agents; "Add AI agent" lives on the AI agents page.
+- **Don't (proposed)** add a rail item or an icon per agent, show the Settings side menu on an Agents page, list an
+  AI agent on Members, or give Agents two ways in on a phone (a tab and a Settings row).
+
 ### Empty states
 
 - **Do** use `EmptyState` per filter with a reason and the way out ("All caught up — No chat has unread

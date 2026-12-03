@@ -1,0 +1,577 @@
+{
+  "shots": [
+    "desktop-light-agents-two.png",
+    "desktop-light-agents-five.png",
+    "desktop-light-agent-page.png",
+    "desktop-light-old-link-agent.png",
+    "desktop-light-new-agent.png",
+    "desktop-light-agents-limit.png",
+    "desktop-light-agents-none.png",
+    "desktop-light-agents-lite-one.png",
+    "desktop-light-agents-lite-none.png",
+    "desktop-light-members-team.png",
+    "desktop-light-members-you.png",
+    "desktop-dark-agents-five.png",
+    "desktop-dark-agent-page.png",
+    "desktop-dark-old-link-agent.png",
+    "desktop-dark-agents-none.png",
+    "desktop-dark-agents-lite-one.png",
+    "desktop-dark-members-team.png",
+    "mobile-light-agents-two.png",
+    "mobile-light-agents-two-rows.png",
+    "mobile-light-agents-five.png",
+    "mobile-light-agents-five-rows.png",
+    "mobile-light-agent-page.png",
+    "mobile-light-settings-list.png",
+    "mobile-light-old-link-agent.png",
+    "mobile-light-new-agent.png",
+    "mobile-light-agents-limit.png",
+    "mobile-light-agents-limit-rows.png",
+    "mobile-light-agents-none.png",
+    "mobile-light-agents-none-rows.png",
+    "mobile-light-agents-lite-one.png",
+    "mobile-light-agents-lite-one-rows.png",
+    "mobile-light-agents-lite-none.png",
+    "mobile-light-agents-lite-none-rows.png",
+    "mobile-light-members-team.png",
+    "mobile-light-members-team-rows.png",
+    "mobile-light-members-you.png",
+    "mobile-light-members-you-rows.png",
+    "mobile-dark-agents-five.png",
+    "mobile-dark-agents-five-rows.png",
+    "mobile-dark-agent-page.png",
+    "mobile-dark-settings-list.png",
+    "mobile-dark-old-link-agent.png",
+    "mobile-dark-agents-none.png",
+    "mobile-dark-agents-none-rows.png",
+    "mobile-dark-agents-lite-one.png",
+    "mobile-dark-agents-lite-one-rows.png",
+    "mobile-dark-members-team.png",
+    "mobile-dark-members-team-rows.png",
+    "desktop-light-team-member-rail.png",
+    "mobile-light-tab-agents-list.png",
+    "mobile-light-tab-agents-list-rows.png",
+    "mobile-light-tab-agent-page.png",
+    "mobile-light-tab-settings-list.png",
+    "mobile-light-tab-team-member.png",
+    "mobile-dark-tab-agents-list.png",
+    "mobile-dark-tab-agents-list-rows.png",
+    "mobile-dark-tab-agent-page.png",
+    "mobile-dark-tab-settings-list.png",
+    "mobile-dark-tab-team-member.png"
+  ],
+  "problems": [],
+  "redirects": [
+    {
+      "from": "/admin/members/ai/a1",
+      "to": "/admin/agents/a1",
+      "landed": "/admin/agents/a1",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai",
+      "to": "/admin/agents",
+      "landed": "/admin/agents",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai/new?preset=faq",
+      "to": "/admin/agents/new?preset=faq",
+      "landed": "/admin/agents/new?preset=faq",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai",
+      "to": "/admin/agents/a1",
+      "landed": "/admin/agents/a1",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai/a1",
+      "to": "/admin/agents/a1",
+      "landed": "/admin/agents/a1",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai",
+      "to": "/admin/agents",
+      "landed": "/admin/agents",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai/a1",
+      "to": "/admin/agents/a1",
+      "landed": "/admin/agents/a1",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai",
+      "to": "/admin/agents",
+      "landed": "/admin/agents",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai/new?preset=faq",
+      "to": "/admin/agents/new?preset=faq",
+      "landed": "/admin/agents/new?preset=faq",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai",
+      "to": "/admin/agents/a1",
+      "landed": "/admin/agents/a1",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai/a1",
+      "to": "/admin/agents/a1",
+      "landed": "/admin/agents/a1",
+      "ok": true
+    },
+    {
+      "from": "/admin/members/ai",
+      "to": "/admin/agents",
+      "landed": "/admin/agents",
+      "ok": true
+    }
+  ],
+  "tabs": [
+    {
+      "name": "mobile-light-tab-agents-list",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Chats",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 33.3,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "Reports",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 44.6,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Ask Ezy",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 45.7,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-agents",
+          "label": "Agents",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 41.2,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "Settings",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 47.1,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "mobile-light-tab-team-member",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Chats",
+          "width": 117.3,
+          "height": 61,
+          "labelWidth": 33.8,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Ask Ezy",
+          "width": 117.3,
+          "height": 61,
+          "labelWidth": 45.7,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-account",
+          "label": "Account",
+          "width": 117.3,
+          "height": 61,
+          "labelWidth": 48,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "mobile-dark-tab-agents-list",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Chats",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 33.3,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "Reports",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 44.6,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Ask Ezy",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 45.7,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-agents",
+          "label": "Agents",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 41.2,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "Settings",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 47.1,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "mobile-dark-tab-team-member",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Chats",
+          "width": 117.3,
+          "height": 61,
+          "labelWidth": 33.8,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Ask Ezy",
+          "width": 117.3,
+          "height": 61,
+          "labelWidth": 45.7,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-account",
+          "label": "Account",
+          "width": 117.3,
+          "height": 61,
+          "labelWidth": 48,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "fit-en-tab",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Chats",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 33.3,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "Reports",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 44.6,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Ask Ezy",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 45.7,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-agents",
+          "label": "Agents",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 41.2,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "Settings",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 47.1,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "fit-en-settings",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Chats",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 33.3,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "Reports",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 44.6,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Ask Ezy",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 45.7,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "Settings",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 47.9,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "fit-ms-tab",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Sembang",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 54.5,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "Laporan",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 46.9,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Tanya Ezy",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 58.5,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-agents",
+          "label": "Ejen",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 24.8,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "Tetapan",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 46.5,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "fit-ms-settings",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "Sembang",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 54.5,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "Laporan",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 46.9,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "Tanya Ezy",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 58.5,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "Tetapan",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 47.1,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "fit-zh-CN-tab",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "聊天",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 24,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "报告",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 24,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "问 Ezy",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 36,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-agents",
+          "label": "智能体",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 36,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "设置",
+          "width": 70.4,
+          "height": 61,
+          "labelWidth": 24,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "name": "fit-zh-CN-settings",
+      "tabs": [
+        {
+          "tab": "tab-chats",
+          "label": "聊天",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 24,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-reports",
+          "label": "报告",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 24,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-ask-ezy",
+          "label": "问 Ezy",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 36,
+          "clipped": false,
+          "lines": 1
+        },
+        {
+          "tab": "tab-settings",
+          "label": "设置",
+          "width": 88,
+          "height": 61,
+          "labelWidth": 24,
+          "clipped": false,
+          "lines": 1
+        }
+      ]
+    }
+  ]
+}
