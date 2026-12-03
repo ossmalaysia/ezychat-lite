@@ -1,11 +1,17 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import type { AskEzyAnswer, AskEzyBlock, AskEzyEvent } from '@ezychat/shared';
-import { Button } from '@/components/ui/button';
-import { AskEzyProvider, useAskEzy } from './AskEzyContext';
-import { AskEzyPanel } from './AskEzyPanel';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import type { AskEzyBlock } from '@ezychat/shared';
+import {
+  answerWith,
+  openPanel,
+  replies,
+  sent,
+  startQuestion,
+  stubAskEzyFetch,
+  stubBrowser,
+  unmountPanel,
+  type Reply,
+} from '@/test/ask-ezy-panel';
 
 /**
  * The Group agent card of Ask Ezy (design docs/features/ask-ezy-group-agent/design.md §3): proposed, applying,
@@ -16,89 +22,25 @@ const auth = vi.hoisted(() => ({
   user: { id: 1, username: 'aisyah', displayName: 'Aisyah Rahman', role: 'admin' },
   isAdmin: true,
 }));
-/** Opens the panel, as the rail and tab button do (nav/AppNav.tsx). */
-function OpenAskEzy() {
-  const { openPanel } = useAskEzy();
-  return <Button onClick={() => openPanel()}>Ask Ezy</Button>;
-}
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => auth }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-beforeAll(() => {
-  Element.prototype.scrollIntoView ??= function () {};
-  window.matchMedia ??= ((q: string) => ({
-    matches: q.includes('min-width'),
-    media: q,
-    addEventListener() {},
-    removeEventListener() {},
-  })) as unknown as typeof window.matchMedia;
-});
-
-type Reply = { status?: number; events?: AskEzyEvent[]; json?: unknown; wait?: Promise<void> };
-let replies: Reply[];
-const sent: Array<{ url: string; body: unknown }> = [];
-
+beforeAll(stubBrowser);
 beforeEach(() => {
-  replies = [];
-  sent.length = 0;
+  stubAskEzyFetch();
   auth.isAdmin = true;
   auth.user.role = 'admin';
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      sent.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
-      if (url === '/api/ask-ezy/status')
-        return new Response(JSON.stringify({ connected: true }), {
-          headers: { 'content-type': 'application/json' },
-        });
-      const next = replies.shift() ?? { events: [] };
-      await next.wait;
-      if (next.json !== undefined)
-        return new Response(JSON.stringify(next.json), {
-          status: next.status ?? 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      return new Response((next.events ?? []).map((e) => JSON.stringify(e)).join('\n') + '\n', {
-        headers: { 'content-type': 'application/x-ndjson' },
-      });
-    }),
-  );
 });
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(unmountPanel);
 
-const answer = (a: Partial<AskEzyAnswer>): AskEzyEvent => ({
-  type: 'answer',
-  answer: { text: 'Here is the new group agent.', blocks: [], steps: [], followUps: [], ...a },
-});
+const answer = answerWith('Here is the new group agent.');
 const refusal = (status: number, code: string): Reply => ({
   status,
   json: { error: { code, message: `server says ${code}` } },
 });
 
-async function openPanel() {
-  render(
-    <MemoryRouter>
-      <AskEzyProvider>
-        <OpenAskEzy />
-        <AskEzyPanel />
-      </AskEzyProvider>
-    </MemoryRouter>,
-  );
-  const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: /ask ezy/i }));
-  await screen.findByRole('textbox');
-  return user;
-}
-async function start(question = 'Set up an agent for Resellers KL') {
-  const user = await openPanel();
-  await user.type(screen.getByRole('textbox'), `${question}{Enter}`);
-  return user;
-}
+const start = (question = 'Set up an agent for Resellers KL') => startQuestion(question);
 
 type Card = Extract<AskEzyBlock, { type: 'group_agent_proposal' }>;
 const INSTRUCTIONS = 'Answer resellers from the price list.';
