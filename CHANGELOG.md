@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A connected system that is slow to open (5 to 10 seconds) is no longer left out of the AI's reply: the AI now waits up to 25 seconds for it.
+
 - The AI no longer hands a chat to the team with "A team member will reply soon." after its tools already did the work: the last step of a reply is kept for the answer.
 
 ## [0.1.97] - 2026-12-03

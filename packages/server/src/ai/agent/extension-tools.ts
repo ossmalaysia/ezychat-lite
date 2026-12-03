@@ -118,8 +118,13 @@ export const CORE_AGENT_TOOL_NAMES: readonly string[] = [
   'github_read_issue',
   'github_search_pull_requests',
 ];
-/** An extension that has not handed over its tools by then is left out of the turn. */
-export const AGENT_TOOLS_SETUP_MS = 10_000;
+/**
+ * An extension that has not handed over its tools by then is left out of the turn. 25 s (was 10 s,
+ * owner decision 2026-12-03): a partner that needs 5 to 10 s to open and list its tools was left
+ * out, and the agent answered that it had no tools. An extension keeps its own per-system limit
+ * below this one (Enterprise connectors: this minus 5 s), so one slow system never drops the others.
+ */
+export const AGENT_TOOLS_SETUP_MS = 25_000;
 
 /** One finished tool call (Try it shows them). `notRun`: Try it reported it without changing data. */
 export type ExtensionToolCall = AgentToolInfo & {
