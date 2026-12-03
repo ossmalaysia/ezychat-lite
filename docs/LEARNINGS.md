@@ -435,6 +435,10 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
+  one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
+  `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.
+
 - Never run a bare `git stash pop`. Check that `git stash push` printed "Saved working directory" (it saves nothing
   when the paths have no change it can stash, and a hidden error looks the same), then restore by name
   (`git stash pop "stash^{/<your message>}"`). The top stash can be weeks old and belong to other work.
