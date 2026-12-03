@@ -34,7 +34,9 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { Textarea } from '@/components/ui/textarea';
 import { Banner } from '@/components/app';
 import { cn } from '@/lib/utils';
+import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, errorMessage } from '@/api/client';
+import { refreshAiSetup } from '@/api/ai';
 import { useAuth } from '../auth/AuthProvider';
 import type {
   AskEzyAnswer as AskAnswer,
@@ -336,6 +338,7 @@ export function AskEzyPanel() {
         ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
     );
 
+  const queryClient = useQueryClient();
   const onChange = async (id: string, action: 'apply' | 'discard' | 'undo') => {
     setChanges((c) => ({
       ...c,
@@ -364,6 +367,8 @@ export function AskEzyPanel() {
           };
         return next;
       });
+      // An open agent page (or list) shows the saved setup at once, not the texts from before.
+      if (action !== 'discard') refreshAiSetup(queryClient);
       if (action === 'apply')
         setStatus(r.failed ? r.failed.message : t('askEzy.change.appliedStatus'));
     } catch (e) {
