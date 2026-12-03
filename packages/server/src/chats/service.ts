@@ -273,6 +273,7 @@ export function createChatService(ctx: AppContext, deps?: { now?: () => number }
             payload: {
               title: lookup.title,
               sourceLabel: lookup.sourceLabel,
+              ...(lookup.change ? { change: true } : {}),
               ...(lookup.calendar ? { calendar: lookup.calendar } : {}),
               ...(lookup.group ? { group: lookup.group } : {}),
               ...(lookup.sheet ? { sheet: lookup.sheet } : {}),

@@ -106,7 +106,7 @@ export const stock: ServerExtension = {
 What the core guarantees:
 
 - Extension tools share the turn's `AGENT_MAX_STEPS` and its abort/timeout (`signal`). An extension
-  that has not returned its tools within 10 s is left out of that turn.
+  that has not returned its tools within 25 s (`AGENT_TOOLS_SETUP_MS`, exported) is left out of that turn.
 - Names must match `AGENT_TOOL_NAME` (`/^[A-Za-z0-9_-]{1,64}$/`). `CORE_AGENT_TOOL_NAMES` are
   reserved; for a duplicate name the first extension in the list wins and the rest are dropped.
 - A tool that throws (`ToolHandoverError` or any other error) aborts the turn and hands the chat to

@@ -1,22 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
 import type { AskEzyAnswer, AskEzyEvent } from '@ezychat/shared';
-import { Button } from '@/components/ui/button';
-import { AskEzyProvider, useAskEzy } from './AskEzyContext';
-import { AskEzyPanel } from './AskEzyPanel';
+import { queryClient, renderAskEzyPanel } from './test-panel';
 
 const auth = vi.hoisted(() => ({
   user: { id: 1, username: 'aisyah', displayName: 'Aisyah Rahman', role: 'admin' },
   isAdmin: true,
 }));
-/** Opens the panel, as the rail and tab button do (nav/AppNav.tsx). */
-function OpenAskEzy() {
-  const { openPanel } = useAskEzy();
-  return <Button onClick={() => openPanel()}>Ask Ezy</Button>;
-}
-
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => auth }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
@@ -87,14 +78,7 @@ const answer = (a: Partial<AskEzyAnswer>): AskEzyEvent => ({
 });
 
 function renderPanel() {
-  render(
-    <MemoryRouter>
-      <AskEzyProvider>
-        <OpenAskEzy />
-        <AskEzyPanel />
-      </AskEzyProvider>
-    </MemoryRouter>,
-  );
+  renderAskEzyPanel();
   return userEvent.setup();
 }
 async function openAndAsk(user: ReturnType<typeof userEvent.setup>, question: string) {
@@ -297,6 +281,8 @@ describe('AskEzyPanel', () => {
       { events: [answer({ text: 'Asked again.' })] },
     );
     const user = renderPanel();
+    queryClient.setQueryData(['ai-agent', 3], { open: true });
+    queryClient.setQueryData(['ai-document', 3, 9], { open: true });
     await openAndAsk(user, 'Fix my knowledge');
     const card = await screen.findByTestId('ask-block-change-c1');
     expect(card.textContent).toContain('Adds 1 line · Business context · Delivery areas · Aina');
@@ -310,8 +296,14 @@ describe('AskEzyPanel', () => {
     // The Apply button is gone: focus stays on this card's title, not the top of the page.
     expect(document.activeElement).toBe(within(card).getByRole('heading', { level: 3 }));
     expect(sent.at(-1)!.url).toBe('/api/ask-ezy/changes/c1/apply');
+    // An open agent page reads the saved setup again (it showed the old text before).
+    expect(queryClient.getQueryState(['ai-agent', 3])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(['ai-document', 3, 9])?.isInvalidated).toBe(true);
+    queryClient.setQueryData(['ai-agent', 3], { stale: false });
     await user.click(within(card).getByRole('button', { name: 'Undo' }));
     await within(card).findByRole('button', { name: 'Apply' });
+    // Undo also changes the saved setup.
+    expect(queryClient.getQueryState(['ai-agent', 3])?.isInvalidated).toBe(true);
     await user.click(within(card).getByRole('button', { name: 'Apply' }));
     expect(await within(card).findByText('Not applied')).toBeTruthy();
     expect(within(card).queryByRole('button', { name: 'Apply' })).toBeNull();

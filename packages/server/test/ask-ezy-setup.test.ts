@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import pino from 'pino';
 import type { ToolSet } from 'ai';
 import type { AskEzyAnswer, AskEzyBlock, AskEzyEvent, User } from '@ezychat/shared';
-import type { AiAssistCall, AiProvider } from '../src/ai/provider-types.js';
-import type { AssistOutput } from '../src/ai/agent/assist.js';
-import { createAiService } from '../src/ai/service.js';
+import type { AiAssistCall } from '../src/ai/provider-types.js';
 import { agentById, listAgents } from '../src/ai/agents.js';
 import { getChats, getMessages } from '../src/wa-bridge/index.js';
 import { HttpError } from '../src/http/errors.js';
@@ -12,8 +9,9 @@ import { ASK_EZY_PREVIEWS_PER_MINUTE, chatEnding, createSetupStore } from '../sr
 import { ProposeError } from '../src/ask-ezy/changes.js';
 import { AskEzyRequest, ScheduledTaskBody, presetTexts } from '@ezychat/shared';
 import { createAskEzyService } from '../src/ask-ezy/service.js';
-import { makeTestApp, type TestApp } from './helpers.js';
+import type { TestApp } from './helpers.js';
 import { authHeaders } from './auth-helpers.js';
+import { act, askEzy, askEzyApp, closeAskEzyApps, exec } from './ask-ezy-kit.js';
 
 const JEE = '60123450084@s.whatsapp.net';
 const JEE_LIM = '60198765521@s.whatsapp.net';
@@ -21,23 +19,7 @@ const SUPPLIER = '120363000000000001@g.us';
 const INSTRUCTION = 'Greet Jee Fong warmly and wish a good day. One or two short sentences.';
 const PREVIEW = 'Good morning Jee Fong! Wishing you a great day ahead.';
 
-type Script = (tools: ToolSet) => Promise<AssistOutput>;
-
-const open: TestApp[] = [];
-afterEach(async () => {
-  vi.restoreAllMocks();
-  for (const t of open.splice(0)) await t.close();
-});
-
-const exec = async (tools: ToolSet, name: string, args: object) => {
-  const fn = tools[name]?.execute;
-  if (!fn) throw new Error(`no tool ${name}`);
-  return (await (fn as (input: object, options: object) => Promise<unknown>)(args, {
-    toolCallId: name,
-    messages: [],
-    context: {},
-  })) as Record<string, unknown>;
-};
+afterEach(closeAskEzyApps);
 
 /**
  * Lite: one inbox, one agent ("Aina"). `several`: 3 inboxes allowed (so 3 agents), 2 exist. The fake model's
@@ -45,61 +27,9 @@ const exec = async (tools: ToolSet, name: string, args: object) => {
  * runs on the main-model setup turn; `fastOnly` keeps every script on the fast turn.
  */
 async function setup(opts: { several?: boolean; noAgent?: boolean; fastOnly?: boolean } = {}) {
-  let script: Script = async () => ({ text: 'Hello', blocks: [], followUps: [] });
-  const logLines: string[] = [];
-  const calls: AiAssistCall[] = [];
-  const provider: AiProvider = {
-    generate: vi.fn(),
-    assist: vi.fn(async (_settings, _key, call: AiAssistCall) => {
-      calls.push(call);
-      if (!opts.fastOnly && !call.main && call.tools.start_setup) {
-        await exec(call.tools, 'start_setup', {});
-        return {
-          output: { text: 'Setting up…', blocks: [], followUps: [] },
-          toolCalls: ['start_setup'],
-          steps: 1,
-          model: 'gpt-fast',
-        };
-      }
-      const output = await script(call.tools);
-      return { output, toolCalls: [], steps: 1, model: call.main ? 'gpt-main' : 'gpt-fast' };
-    }),
-    connection: () => ({ state: 'connected', loginUrl: null, error: null }),
-    login: vi.fn(),
-    logout: vi.fn(),
-    shutdown: vi.fn(async () => {}),
-  };
-  const t = await makeTestApp({
-    ...(opts.several ? { maxInboxes: 3, inboxes: 2 } : {}),
-    beforeBuild: async (ctx) => {
-      await ctx.services.ai!.shutdown();
-      ctx.services.ai = createAiService(ctx, { provider, isOnline: () => true });
-      const capture = pino({ level: 'debug' }, { write: (line: string) => logLines.push(line) });
-      const child = ctx.log.child.bind(ctx.log);
-      vi.spyOn(ctx.log, 'child').mockImplementation(((bindings: Record<string, unknown>) =>
-        bindings.mod === 'ask-ezy' ? capture.child(bindings) : child(bindings)) as never);
-    },
-  });
-  open.push(t);
-  const auth = t.ctx.services.auth!;
-  const makeUser = (username: string, role: 'admin' | 'agent') =>
-    auth.createUser({
-      username,
-      displayName: username,
-      role,
-      password: 'password123',
-      mustChangePassword: false,
-    });
-  const admin = makeUser('admin', 'admin');
-  const member = makeUser('member', 'agent');
-  const cookie = (id: number) =>
-    `sid=${auth.createSession(id, { ip: '127.0.0.1', userAgent: 't' })}`;
-  const ai = t.ctx.services.ai!;
-  const actor = { userId: admin.id, ip: null };
-  ai.saveConnection({ mode: 'chatgpt', model: '' }, actor);
-  if (!opts.noAgent)
-    ai.saveMember({ displayName: 'Aina', enabled: false, instructions: 'Be kind.' }, actor);
-  const scheduledTurn = vi.spyOn(ai, 'scheduledTurn').mockResolvedValue({
+  const base = await askEzyApp(opts);
+  const { t } = base;
+  const scheduledTurn = vi.spyOn(base.ai, 'scheduledTurn').mockResolvedValue({
     outcome: 'send',
     text: PREVIEW,
     reason: null,
@@ -113,44 +43,11 @@ async function setup(opts: { several?: boolean; noAgent?: boolean; fastOnly?: bo
     chats.upsertFromWa({ jid: SUPPLIER, type: 'group', name: 'Supplier KL' }, 2);
   }
   const agentId = opts.noAgent ? 0 : listAgents(t.ctx.db)[0]!.id;
-  return {
-    t,
-    admin,
-    member,
-    actor,
-    agentId,
-    logLines,
-    calls,
-    provider,
-    scheduledTurn,
-    adminCookie: cookie(admin.id),
-    memberCookie: cookie(member.id),
-    setScript: (s: Script) => (script = s),
-  };
+  return { ...base, agentId, scheduledTurn };
 }
 
-const ask = async (t: TestApp, cookie: string, question = 'Greet Jee Fong at 9am every day') => {
-  const res = await t.app.inject({
-    method: 'POST',
-    url: '/api/ask-ezy',
-    headers: authHeaders(cookie),
-    payload: { question },
-  });
-  expect(res.statusCode, res.body).toBe(200);
-  const events = res.payload
-    .split('\n')
-    .filter(Boolean)
-    .map((l) => JSON.parse(l) as AskEzyEvent);
-  const last = events.at(-1);
-  if (last?.type !== 'answer') throw new Error(`no answer: ${JSON.stringify(last)}`);
-  return last.answer;
-};
-const act = (t: TestApp, cookie: string, id: string, action: string) =>
-  t.app.inject({
-    method: 'POST',
-    url: `/api/ask-ezy/changes/${id}/${action}`,
-    headers: authHeaders(cookie),
-  });
+const ask = (t: TestApp, cookie: string, question = 'Greet Jee Fong at 9am every day') =>
+  askEzy(t, cookie, question);
 const blockOf = <T extends AskEzyBlock['type']>(answer: AskEzyAnswer, type: T) =>
   answer.blocks.find((b) => b.type === type) as Extract<AskEzyBlock, { type: T }> | undefined;
 const json = (value: object) => JSON.stringify(value);

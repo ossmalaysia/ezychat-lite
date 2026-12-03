@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Nightly updates: an admin can let EzyChat install the newest version by itself at night (Settings → General → App updates, or Status & Service in the tray). Off by default. It runs from the Windows background service, waits until no message is being sent, checks the download and its publisher signature, restarts, and goes back to the old version if the new one does not start. Windows only for now.
+- **Ask Ezy sets up an AI agent for a WhatsApp group.** An admin tells Ezy the group and what the agent should do there, in their own words (a long message with instructions and knowledge is fine), and gets one card to check. Apply creates the agent switched off, for that group only; you turn it on, on its page.
+
+### Changed
+
+- An AI agent can do more in one reply: up to 8 steps instead of 4, so one request through a connector (for example find the customer, create the deal, draft the quotation) fits in one answer.
+- An AI reply may now take up to 2 minutes when it uses several steps (was 1 minute).
+- When the AI changes something in a connected system, the chat line now says "AI did: …" instead of "AI looked up …", and Audit keeps a row for each such change (which tool, which chat, worked or failed; never the content).
+
+### Fixed
+
+- When Ask Ezy applies or undoes a change, an open AI agent page now shows the saved texts at once. Before, it kept the old texts until you reloaded the page. A box you are editing keeps your own text.
+- When the AI's answer came back in a wrong format after it had already changed something in a connected system, the app asked again and the change could happen twice. Now only the answer is asked again.
+- A connected system that is slow to open (5 to 10 seconds) is no longer left out of the AI's reply: the AI now waits up to 25 seconds for it.
+
+- The AI no longer hands a chat to the team with "A team member will reply soon." after its tools already did the work: the last step of a reply is kept for the answer.
 
 ## [0.1.97] - 2026-12-03
 

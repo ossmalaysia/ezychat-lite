@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
+  AI_CONTEXT_ITEMS,
+  AI_HANDOFF_RULES_CHARACTERS,
   AI_INSTRUCTIONS_CHARACTERS,
   AiAgentBody,
+  AiContextTextBody,
   SCHEDULED_TASKS_MAX,
   ScheduledTaskBody,
   ScheduledTaskPatch,
@@ -18,7 +21,8 @@ import type { AppContext } from '../context.js';
 import { HttpError } from '../http/errors.js';
 import { agentById, listAgents, type AgentRow } from '../ai/agents.js';
 import { AI_TIMEZONE_SETTING, resolveAiTimeZone } from '../ai/prompt.js';
-import { setAgentDirect } from '../ai/groups.js';
+import { inboxHasGroups } from '../ai/direct.js';
+import { groupAgentOf, setAgentDirect, setAgentGroupChats, setAgentGroups } from '../ai/groups.js';
 import { canOpenChat } from '../inboxes/access.js';
 import { replyWindowOpen } from '../inboxes/reply-window.js';
 import { ScheduledRepo, type TaskRow } from '../scheduled/repo.js';
@@ -27,7 +31,7 @@ import { getChats } from '../wa-bridge/index.js';
 import { CHANGE_TTL_MS, CHANGES_PER_USER, ProposeError } from './changes.js';
 
 /**
- * Ask Ezy sets up agents and scheduled tasks (design docs/features/ask-ezy-setup/design.md). Like a setup change
+ * Ask Ezy sets up agents, group agents and scheduled tasks (decisions docs/ask-ezy.md §5). Like a setup change
  * (`changes.ts`), a proposal is held in memory per admin (30 minutes, 20 per admin, server-made ids) and writes
  * nothing until the admin presses Apply; Apply goes through the normal services (agent create, scheduled-task
  * create/update) with their limits and errors. Logs carry ids, kinds and outcomes only.
@@ -97,7 +101,45 @@ export interface TaskProposal extends Base {
   appliedAt?: number;
 }
 
-export type SetupProposal = AgentProposal | TaskProposal;
+/**
+ * A new AI agent for one WhatsApp group (design docs/features/ask-ezy-group-agent/design.md): the admin's own
+ * texts, held until Apply. Apply creates the agent switched off, with "Answer direct chats" off, adds the
+ * Business context texts and gives it the group.
+ */
+export interface GroupAgentProposal extends Base {
+  kind: 'group_agent';
+  name: string;
+  inboxId: number;
+  inboxName: string;
+  chatJid: string;
+  group: ChatInfo;
+  /** Word for word as the admin wrote them. */
+  instructions: string;
+  handoffRules: string | null;
+  items: Array<{ name: string; text: string }>;
+  /** "Reads every message". */
+  listen: boolean;
+  agentId?: number;
+  /** The agent's setup right after Apply: Undo refuses once the admin changed anything of it. */
+  snapshot?: string;
+}
+
+export type SetupProposal = AgentProposal | TaskProposal | GroupAgentProposal;
+
+export interface ProposeGroupAgentInput {
+  /** An earlier card of this admin to change (a rename, "Reads every message"): its values fill what is left out. */
+  fromProposalId?: string;
+  name?: string;
+  inboxId?: number;
+  chatJid?: string;
+  instructions?: string;
+  handoffRules?: string;
+  items?: Array<{ name: string; text: string }>;
+  listen?: boolean;
+}
+
+/** Spacing never decides whether a text is the admin's own (a pasted text is re-wrapped on the way). */
+const squash = (text: string) => text.replace(/\s+/g, '');
 
 export interface ProposeAgentInput {
   name: string;
@@ -253,8 +295,20 @@ export function createSetupStore(
         action,
         ok,
         ...(code ? { code } : {}),
-        agentId: p.kind === 'agent' ? (p.agentId ?? null) : p.agentId,
+        agentId: p.agentId ?? null,
         ...(p.kind === 'task' ? { taskId: p.taskId ?? p.edit?.taskId ?? null } : {}),
+        // Ids and sizes only: never the name, the texts or the group.
+        ...(p.kind === 'group_agent'
+          ? {
+              proposalId: p.id,
+              inboxId: p.inboxId,
+              items: p.items.length,
+              characters:
+                [...p.instructions].length +
+                [...(p.handoffRules ?? '')].length +
+                p.items.reduce((n, item) => n + [...item.text].length, 0),
+            }
+          : {}),
       },
       'Ask Ezy setup proposal',
     );
@@ -392,18 +446,22 @@ export function createSetupStore(
   };
 
   /** What to tell the person at the agent limit: Lite's own sentence, else the real limit. */
-  const limitText = (max: number) => {
+  const limitText = (max: number, groupAgent = false) => {
     const sentence =
       ctx.edition === 'lite' && max === 1
         ? "EzyChat Lite has one AI agent, so I can't add a new one."
         : `This EzyChat allows ${max} AI agent${max === 1 ? '' : 's'} and all are in use, so I can't add a new one.`;
     return (
       `agent_limit: no room for a new AI agent. Tell the person, in their language: "${sentence}" ` +
-      'Say it in a question block note (tone "warning") and offer an existing agent instead.'
+      (groupAgent
+        ? // Owner 2026-12-04: Ezy only points to the agent page; it never gives a group to an existing agent.
+          'Nothing was proposed. You cannot give a group to an existing agent from here: say that they can do it on ' +
+          "that agent's page (Admin → Members → the agent → Groups → Add groups). No question block, no card."
+        : 'Say it in a question block note (tone "warning") and offer an existing agent instead.')
     );
   };
 
-  const agentRow = (p: AgentProposal) => (p.agentId ? agentById(ctx.db, p.agentId) : null);
+  const agentRow = (p: { agentId?: number }) => (p.agentId ? agentById(ctx.db, p.agentId) : null);
   const agentInUse = (agent: AgentRow) =>
     agent.enabled ||
     repo.count(agent.id) > 0 ||
@@ -442,6 +500,12 @@ export function createSetupStore(
       handoffRules: status.settings.handoffRules,
       documents: status.documents.map((d) => [d.id, d.name]),
       rows,
+      // The groups it holds and their "Reads every message" (a count alone misses a switch).
+      groups: ctx.db
+        .prepare(
+          'SELECT chat_jid AS jid, enabled, listen FROM ai_group_chats WHERE agent_id = ? ORDER BY chat_jid',
+        )
+        .all(agentId),
     });
   };
 
@@ -482,7 +546,11 @@ export function createSetupStore(
    * chats or scheduled tasks, and nothing of it changed since Apply. Task proposals that still wait for it
    * (other than `except`) are discarded; returns them.
    */
-  const undoAgent = (p: AgentProposal, user: User, ip: string | null, except?: string) => {
+  const removeCreated = (
+    p: { agentId?: number; snapshot?: string },
+    user: User,
+    ip: string | null,
+  ) => {
     const agent = agentRow(p);
     if (agent) {
       if (!removable())
@@ -505,6 +573,9 @@ export function createSetupStore(
         );
       ai().deleteAgent(agent.id, actor(user, ip, 'undo new agent'));
     }
+  };
+  const undoAgent = (p: AgentProposal, user: User, ip: string | null, except?: string) => {
+    removeCreated(p, user, ip);
     const gone = p.agentId;
     p.status = 'proposed';
     p.agentId = undefined;
@@ -523,6 +594,102 @@ export function createSetupStore(
         discarded.push({ id: x.id, status: 'discarded' });
       }
     return discarded;
+  };
+
+  /** Active WhatsApp numbers whose connection has groups (a Business API number has none). */
+  const groupNumbers = () =>
+    ctx.inboxes.repo
+      .active()
+      .filter((inbox) => inboxHasGroups(ctx, inbox.id))
+      .map((inbox) => ({ id: inbox.id, name: inbox.name }));
+
+  const groupAgentResult = (p: GroupAgentProposal): AskEzyChangeResult => ({
+    status: p.status,
+    related: [],
+    ...(p.agentId ? { agentId: p.agentId, agentOn: agentRow(p)?.enabled ?? false } : {}),
+  });
+
+  /**
+   * Creates the group agent in one unit: the agent (off, custom, the admin's texts), its Business context texts,
+   * "Answer direct chats" off, "Answer in groups" on and the group. Every step is the app's own service (limits,
+   * audit rows, refusals); when one fails, the transaction takes all of it back, so nothing is half done.
+   */
+  const applyGroupAgent = (
+    p: GroupAgentProposal,
+    user: User,
+    ip: string | null,
+  ): AskEzyChangeResult => {
+    if (p.status === 'applied' && p.agentId) {
+      if (!agentRow(p))
+        throw new HttpError(409, 'agent_gone', 'The new agent was removed. Ask Ezy again.');
+      return groupAgentResult(p);
+    }
+    // A card the admin discarded, or that a newer card replaced, still shows Apply on a screen that has not
+    // heard of it: never create a second agent from its older texts.
+    if (p.status === 'discarded')
+      throw new HttpError(404, 'change_not_found', 'This card was replaced. Ask Ezy again.');
+    try {
+      const who = actor(user, ip, 'new group agent');
+      const chat = chats.get(p.chatJid);
+      if (
+        !chat ||
+        chat.type !== 'group' ||
+        chat.inboxId !== p.inboxId ||
+        !canOpenChat(ctx, user, { jid: chat.jid, inbox_id: chat.inboxId })
+      )
+        throw new HttpError(
+          409,
+          'chat_not_in_inbox',
+          'The group is no longer on this WhatsApp number',
+        );
+      const agentId = ctx.db.transaction(() => {
+        const status = ai().createAgent(
+          {
+            displayName: p.name,
+            enabled: false,
+            preset: 'custom',
+            instructions: p.instructions,
+            ...(p.handoffRules !== null ? { handoffRules: p.handoffRules } : {}),
+            inboxId: p.inboxId,
+          },
+          who,
+        );
+        const id = status.agent.id;
+        for (const item of p.items) ai().addText(id, { name: item.name, text: item.text }, who);
+        // It works only in its group: never in direct chats.
+        if (status.agent.answerDirect) setAgentDirect(ctx, id, false, who);
+        setAgentGroups(ctx, id, true, who);
+        setAgentGroupChats(ctx, id, { jids: [p.chatJid], enabled: true, listen: p.listen }, who);
+        return id;
+      })();
+      p.agentId = agentId;
+      p.status = 'applied';
+      p.snapshot = fingerprint(agentId);
+      logApply(p, 'apply', true);
+      return groupAgentResult(p);
+    } catch (error) {
+      logApply(p, 'apply', false, error instanceof HttpError ? error.code : 'error');
+      throw error;
+    }
+  };
+
+  /** Removes the group agent Apply made (its texts and its group link go with it): the rules of a new agent. */
+  const undoGroupAgent = (
+    p: GroupAgentProposal,
+    user: User,
+    ip: string | null,
+  ): AskEzyChangeResult => {
+    try {
+      removeCreated(p, user, ip);
+    } catch (error) {
+      logApply(p, 'undo', false, error instanceof HttpError ? error.code : 'error');
+      throw error;
+    }
+    p.status = 'proposed';
+    p.agentId = undefined;
+    p.snapshot = undefined;
+    logApply(p, 'undo', true);
+    return groupAgentResult(p);
   };
 
   const taskResult = (p: TaskProposal, related: AskEzyChangeResult['related']) => {
@@ -699,6 +866,179 @@ export function createSetupStore(
       });
     },
 
+    /**
+     * Records a new AI agent for one WhatsApp group for the admin's Apply. `adminTexts` are the admin's own
+     * messages of this conversation: the instructions, hand-off rules and Business context texts must be found
+     * in them (spacing ignored), so Ezy never writes or rewrites them. A change to an earlier card
+     * (`fromProposalId`) keeps that card's texts. A newer card replaces this admin's older open ones.
+     */
+    proposeGroupAgent(
+      user: User,
+      input: ProposeGroupAgentInput,
+      seen: ReadonlySet<string>,
+      adminTexts: readonly string[],
+    ): GroupAgentProposal {
+      const service = ai();
+      const max = service.maxAgents();
+      if (listAgents(ctx.db).length >= max) throw new ProposeError(limitText(max, true));
+      prune();
+      let base: GroupAgentProposal | null = null;
+      if (input.fromProposalId !== undefined) {
+        const found = proposals.get(input.fromProposalId);
+        if (!found || found.userId !== user.id || found.kind !== 'group_agent')
+          throw new ProposeError(
+            'Unknown fromProposalId: that card expired. Propose the group agent again with all its details.',
+          );
+        if (found.status === 'applied')
+          throw new ProposeError(
+            'That agent is already created: it is changed on its page (Admin → Members), not here',
+          );
+        base = found;
+      }
+      const name = AiAgentBody.shape.displayName.safeParse(input.name ?? base?.name ?? '');
+      const nameHelp =
+        'Name it from its job or its group, e.g. "Reseller helper": never a generic name like "Assistant" or "AI agent", nor the name of an existing agent.';
+      if (!name.success) throw new ProposeError(`name: ${firstIssue(name.error)}. ${nameHelp}`);
+      const shown = JSON.stringify(name.data);
+      if (GENERIC_NAME.test(name.data.trim()))
+        throw new ProposeError(
+          `name_generic: ${shown} does not say what the agent does. Nothing was proposed. Say so in a question block note (tone "warning") and ask for another name. ${nameHelp}`,
+        );
+      if (
+        listAgents(ctx.db).some(
+          (a) => displayName(a).trim().toLowerCase() === name.data.trim().toLowerCase(),
+        )
+      )
+        throw new ProposeError(
+          `name_taken: ${shown} is already the name of an AI agent. Nothing was proposed. Say so in a question block note (tone "warning") and ask for another name. ${nameHelp}`,
+        );
+      const numbers = groupNumbers();
+      const list = numbers.map((n) => `${n.id} (${n.name})`).join(', ');
+      if (numbers.length === 0)
+        throw new ProposeError(
+          'no_group_number: no WhatsApp number here has groups (a WhatsApp Business API number has none). Nothing was proposed: say so.',
+        );
+      // One agent or one number: every agent serves inbox 1 (as the agent service decides).
+      const single = max <= 1 || ctx.inboxes.connections.maxInboxes() <= 1;
+      const inboxId = single
+        ? 1
+        : (input.inboxId ?? base?.inboxId ?? (numbers.length === 1 ? numbers[0]!.id : null));
+      if (inboxId === null)
+        throw new ProposeError(
+          `Give inboxId, the WhatsApp number the group is on (ask which one when it is not clear): ${list}`,
+        );
+      if (!numbers.some((n) => n.id === inboxId))
+        throw new ProposeError(
+          ctx.inboxes.repo.active().some((i) => i.id === inboxId)
+            ? `no_groups: ${JSON.stringify(inboxName(inboxId))} has no WhatsApp groups (a WhatsApp Business API number has none). Nothing was proposed. Say so and ask for a number with groups: ${list}`
+            : `No WhatsApp number ${inboxId}. Numbers with groups: ${list}`,
+        );
+      const jid = input.chatJid ?? base?.chatJid;
+      if (jid === undefined)
+        throw new ProposeError('Give chatJid, the group: look it up with list_chats first');
+      // A group of an earlier card needs no new look-up; any other id must come from this answer.
+      if (jid !== base?.chatJid && !seen.has(jid))
+        throw new ProposeError(
+          'Use a chat id that list_chats returned in this answer: look the group up first',
+        );
+      const chat = chats.get(jid);
+      if (!chat || !canOpenChat(ctx, user, { jid: chat.jid, inbox_id: chat.inboxId }))
+        throw new ProposeError(`No chat found for ${jid}`);
+      const group = infoOf(chat);
+      const groupLabel = JSON.stringify(chatLabel(group));
+      if (chat.type !== 'group')
+        throw new ProposeError(
+          `not_a_group: ${groupLabel} is a direct chat. A group agent needs a WhatsApp group: ask which group.`,
+        );
+      if (chat.inboxId !== inboxId)
+        throw new ProposeError(
+          `chat_not_in_inbox: ${groupLabel} is on ${JSON.stringify(inboxName(chat.inboxId))}, not on ${JSON.stringify(inboxName(inboxId))}. ` +
+            'Nothing was proposed. Say so in a question block note (tone "error") and ask for a group of that number, or the other number.',
+        );
+      const holder = groupAgentOf(ctx, chat.jid);
+      if (holder)
+        throw new ProposeError(
+          `group_has_agent: ${groupLabel} already has the AI agent ${JSON.stringify(displayName(holder))}. A group can have one AI agent. ` +
+            'Nothing was proposed. Say so in a question block note (tone "warning") and ask for another group.',
+        );
+      // The admin's own words: found in their messages, or kept from the card this one changes.
+      const written = adminTexts.map(squash);
+      const kept = new Set(
+        base
+          ? [base.instructions, base.handoffRules ?? '', ...base.items.map((i) => i.text)].map(
+              squash,
+            )
+          : [],
+      );
+      const own = (what: string, text: string) => {
+        const needle = squash(text);
+        if (needle === '') throw new ProposeError(`${what}: it is empty. Ask the admin for it.`);
+        if (kept.has(needle) || written.some((message) => message.includes(needle))) return;
+        throw new ProposeError(
+          `text_not_from_admin: ${what} must be the admin's own words, copied exactly from their messages in this conversation (never written, shortened, translated or tidied by you). ` +
+            'Nothing was proposed. Copy it exactly, or ask the admin to write it.',
+        );
+      };
+      const tooLong = (what: string, text: string, most: number) => {
+        if ([...text].length > most)
+          throw new ProposeError(
+            `${what} can be at most ${most.toLocaleString('en')} characters (this one has ${[...text].length.toLocaleString('en')}). Nothing was proposed: say so and ask for a shorter text.`,
+          );
+      };
+      const instructions = (input.instructions ?? base?.instructions ?? '').trim();
+      if (instructions === '')
+        throw new ProposeError(
+          'instructions: ask what the agent should do in the group (the job); the answer becomes its instructions, word for word',
+        );
+      own('instructions', instructions);
+      tooLong('The instructions', instructions, AI_INSTRUCTIONS_CHARACTERS);
+      const rules = (
+        input.handoffRules !== undefined ? input.handoffRules : (base?.handoffRules ?? '')
+      ).trim();
+      const handoffRules = rules === '' ? null : rules;
+      if (handoffRules !== null) {
+        own('handoffRules', handoffRules);
+        tooLong('The hand-off rules', handoffRules, AI_HANDOFF_RULES_CHARACTERS);
+      }
+      const items = (input.items ?? base?.items ?? []).map((item, i) => {
+        const parsed = AiContextTextBody.safeParse({ name: item.name, text: item.text });
+        if (!parsed.success)
+          throw new ProposeError(`items[${i}]: ${firstIssue(parsed.error)}. Nothing was proposed.`);
+        own(`items[${i}].text`, parsed.data.text);
+        return { name: parsed.data.name, text: parsed.data.text };
+      });
+      if (items.length > AI_CONTEXT_ITEMS)
+        throw new ProposeError(
+          `An agent can have at most ${AI_CONTEXT_ITEMS} Business context items. Nothing was proposed.`,
+        );
+      // A newer card replaces the open ones before it (one group agent is set up at a time).
+      for (const x of proposals.values())
+        if (x.kind === 'group_agent' && x.userId === user.id && x.status === 'proposed')
+          x.status = 'discarded';
+      const p = keep<GroupAgentProposal>(user, {
+        kind: 'group_agent',
+        id: randomUUID(),
+        userId: user.id,
+        status: 'proposed',
+        createdAt: now(),
+        name: name.data,
+        inboxId,
+        inboxName: inboxName(inboxId),
+        chatJid: chat.jid,
+        group,
+        instructions,
+        handoffRules,
+        items,
+        // Owner 2026-12-04: "Reads every message" starts on; the admin changes it with one tap.
+        listen: input.listen ?? base?.listen ?? true,
+      });
+      logApply(p, 'propose', true);
+      return p;
+    },
+
+    /** The numbers a group agent can work on (the setup prompt lists them, so Ezy asks only among these). */
+    groupNumbers,
+
     /** Records a new scheduled task (with a preview: nothing sent) for the admin's Apply. */
     async proposeTask(
       user: User,
@@ -856,6 +1196,7 @@ export function createSetupStore(
     apply(id: string, user: User, ip: string | null): AskEzyChangeResult {
       const p = own(id, user);
       if (p.kind === 'task') return applyTask(p, user, ip);
+      if (p.kind === 'group_agent') return applyGroupAgent(p, user, ip);
       // A new agent is created only with its scheduled task ("Apply both" applies the task).
       if (p.status !== 'applied' || !p.agentId)
         throw new HttpError(
@@ -889,6 +1230,7 @@ export function createSetupStore(
       }
       if (p.status !== 'applied') return { status: p.status, related: [] };
       if (p.kind === 'task') return undoTask(p, user, ip);
+      if (p.kind === 'group_agent') return undoGroupAgent(p, user, ip);
       return { status: 'proposed', related: undoAgent(p, user, ip) };
     },
 

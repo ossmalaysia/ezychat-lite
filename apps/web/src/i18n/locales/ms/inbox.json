@@ -300,6 +300,7 @@
     "resolved": "{{actor}} menyelesaikan sembang ini",
     "reopenedByMessage": "Sembang dibuka semula oleh mesej baharu",
     "reopened": "{{actor}} membuka semula sembang ini",
+    "aiToolChanged": "AI melakukan: {{title}} · {{source}}",
     "aiToolUsed": "AI menyemak {{title}} · {{source}}",
     "internalNote": "Nota dalaman",
     "sheetRowAdded": "AI menambah satu baris ke {{tab}} · {{source}}",
@@ -757,7 +758,8 @@
       "handoffs": "Kenapa AI serahkan chat kepada pasukan?",
       "fix": "Perbaiki pengetahuan dan peraturan serahan saya",
       "busy": "Bila pelanggan baharu menghantar mesej?",
-      "latest": "Ringkaskan chat terbaru saya"
+      "latest": "Ringkaskan chat terbaru saya",
+      "groupAgent": "Sediakan ejen AI untuk kumpulan WhatsApp"
     },
     "errors": {
       "noConnectionAdmin": "Tanya Ezy memerlukan sambungan AI. Sambungkan di Tetapan → AI.",
@@ -884,7 +886,8 @@
       "propose_scheduled_task": "pratonton mesej",
       "propose_scheduled_task_edit": "perubahan pada tugasan berjadual",
       "pictures_one": "gambar anda",
-      "pictures_other": "{{count}} gambar anda"
+      "pictures_other": "{{count}} gambar anda",
+      "propose_group_agent": "ejen kumpulan baharu"
     },
     "summariseButton": "Ringkaskan dengan Ezy",
     "readyWith": "Jawapan sedia: {{first}}",
@@ -954,6 +957,46 @@
       "openModels": "Buka Model AI",
       "gotIt": "OK",
       "defaultQuestion": "Apa yang ditunjukkan ini?"
+    },
+    "groupAgent": {
+      "tag": "Ejen kumpulan baharu",
+      "number": "Nombor",
+      "group": "Kumpulan",
+      "members_one": "{{count}} ahli",
+      "members_other": "{{count}} ahli",
+      "listen": "Membaca setiap mesej",
+      "listenOn": "Hidup. Ia melihat setiap mesej ahli.",
+      "listenOff": "Mati. Ia menjawab hanya apabila ditag atau dipetik.",
+      "direct": "Sembang terus",
+      "directOff": "Mati. Ia bekerja dalam kumpulan ini sahaja.",
+      "instructions": "Arahan, seperti yang anda tulis",
+      "handoff": "Peraturan serahan",
+      "context": "Konteks perniagaan untuk ditambah",
+      "items_one": "{{count}} teks",
+      "items_other": "{{count}} teks",
+      "noItems": "Tiada. Anda boleh menambahnya di halaman ejen.",
+      "characters_one": "{{formatted}} aksara",
+      "characters_other": "{{formatted}} aksara",
+      "showMore": "Tunjuk lagi",
+      "showLess": "Tunjuk kurang",
+      "showMoreOf": "Tunjuk lagi {{what}}",
+      "showLessOf": "Tunjuk kurang {{what}}",
+      "tools": "Alat daripada sistem yang disambungkan dipilih di halaman Penyambung.",
+      "startsOff": "Ejen ini bermula dalam keadaan dimatikan. Anda menghidupkannya di halamannya.",
+      "startsOffKept": "Ejen ini bermula dalam keadaan dimatikan. {{product}} mengekalkan satu ejen AI, jadi ini tidak boleh dibuat asal di sini.",
+      "applying": "Sedang menyediakan…",
+      "created": "Dicipta, dimatikan. Buka ejen untuk menyemaknya dan menghidupkannya.",
+      "createdKept": "Dicipta. Ejen ini kekal, dimatikan: ubah dan hidupkannya di halamannya.",
+      "openAgent": "Buka ejen",
+      "undone": "Dibuat asal. Ejen, teksnya dan pautan kumpulannya telah dibuang.",
+      "notUndone": "Tidak dibuat asal",
+      "errors": {
+        "groupTaken": "{{group}} kini mempunyai ejen AI lain. Satu kumpulan boleh ada satu ejen AI. Tanya Ezy semula untuk memilih kumpulan lain.",
+        "groupGone": "{{group}} bukan lagi kumpulan {{number}}. Tanya Ezy semula untuk memilih kumpulan.",
+        "limit": "Semua ejen AI aplikasi ini sedang digunakan, jadi ejen baharu tidak boleh ditambah.",
+        "changed": "Ejen ini telah berubah selepas dicipta. Ubah atau padamnya di halamannya.",
+        "inUse": "Ejen ini hidup, atau mempunyai chat atau tugas berjadual. Matikannya di halamannya dahulu, atau ubah di sana."
+      }
     }
   },
   "safety": {

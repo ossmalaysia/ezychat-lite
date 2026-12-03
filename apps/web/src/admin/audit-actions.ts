@@ -42,6 +42,7 @@ const LABEL_KEYS = {
   'ai.document_update': 'audit.actions.aiDocumentUpdate',
   'ai.document_remove': 'audit.actions.aiDocumentRemove',
   'ai.handoff': 'audit.actions.aiHandoff',
+  'ai.tool_change': 'audit.actions.aiToolChange',
   'safety.settings': 'audit.actions.safetySettings',
   'safety.safe': 'audit.actions.safetySafe',
   'safety.release': 'audit.actions.safetyRelease',

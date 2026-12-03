@@ -183,6 +183,7 @@
       "aiDocumentUpdate": "已编辑业务资料",
       "aiDocumentRemove": "已删除业务资料",
       "aiHandoff": "AI 已将对话转交团队",
+      "aiToolChange": "AI 在已连接的系统中更改了数据",
       "aiResolve": "AI 已解决对话",
       "aiVoiceUpdate": "已更改语音消息设置",
       "aiVoiceModelDownload": "已开始下载语音模型",

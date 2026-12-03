@@ -28,6 +28,8 @@ let inputs: AgentToolsInput[];
 let disposed: number;
 let lookup: (args: { orderId: string }) => Promise<string>;
 let extraTools: ToolSet;
+/** The extension marks its tool as one that changes data (chat line "AI did", audit row). */
+let changesData = false;
 const jid = 'customer@s.whatsapp.net';
 const body: AiMemberBody = { displayName: 'Sales Agent', enabled: true, instructions: '' };
 
@@ -44,7 +46,13 @@ const orders: ServerExtension = {
         }),
         ...extraTools,
       },
-      info: { get_order_status: { title: 'Get order status', sourceLabel: 'Demo catalogue' } },
+      info: {
+        get_order_status: {
+          title: 'Get order status',
+          sourceLabel: 'Demo catalogue',
+          ...(changesData ? { change: true } : {}),
+        },
+      },
       dispose: async () => {
         disposed++;
       },
@@ -195,6 +203,35 @@ it('records an "AI looked up" chat event above the AI reply, title and source on
   expect(used[0]!.at).toBeLessThanOrEqual(reply.timestamp);
   // The chat stays with the AI: the event is not an assignment change.
   expect(getChats(t.ctx).get(jid)?.assignedTo).toBe(t.ctx.services.ai!.status().member!.id);
+});
+
+it('stores a change tool as "AI did" (change: true) and audits the call with ids only', async () => {
+  changesData = true;
+  try {
+    await setUp([orders]);
+    await answerLive();
+  } finally {
+    changesData = false;
+  }
+  const used = getChats(t.ctx)
+    .events(jid)
+    .filter((event) => event.type === 'ai_tool_used');
+  expect(used.map((event) => event.payload)).toEqual([
+    { title: 'Get order status', sourceLabel: 'Demo catalogue', change: true },
+  ]);
+  const rows = t.ctx.db
+    .prepare("SELECT user_id, meta FROM audit_log WHERE action = 'ai.tool_change'")
+    .all() as Array<{ user_id: number | null; meta: string }>;
+  expect(rows).toHaveLength(1);
+  const meta = JSON.parse(rows[0]!.meta) as Record<string, unknown>;
+  expect(meta).toMatchObject({
+    chatJid: jid,
+    tool: 'get_order_status',
+    source: 'connectors',
+    ok: true,
+  });
+  // Never the tool's input or output.
+  expect(Object.keys(meta).sort()).toEqual(['agentId', 'chatJid', 'ms', 'ok', 'source', 'tool']);
 });
 
 it('hands the chat over with lookup_failed when an extension tool throws', async () => {

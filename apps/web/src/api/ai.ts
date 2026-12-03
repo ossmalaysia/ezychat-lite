@@ -344,6 +344,17 @@ export function refreshAgents(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: qk.inboxes });
 }
 
+/**
+ * A change made outside the open pages (Ask Ezy's Apply or Undo): everything an agent page shows is
+ * read again: the agents, their Business context items, scheduled tasks and groups.
+ */
+export function refreshAiSetup(qc: QueryClient) {
+  refreshAgents(qc);
+  void qc.invalidateQueries({ queryKey: ['ai-document'] });
+  void qc.invalidateQueries({ queryKey: ['scheduled-tasks'] });
+  void qc.invalidateQueries({ queryKey: ['ai-groups'] });
+}
+
 /** Changes one agent (or creates one with `agentId` null) and its Business context items. */
 export function useAiAgentAction(agentId: number | null) {
   const qc = useQueryClient();

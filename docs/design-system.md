@@ -217,6 +217,20 @@ text-danger` line with the alert icon under them, in plain words with what to do
   button stays and shows an info `Banner` in the composer (admin: Open AI models). Don't disable or hide the button
   as a status, show file types before something goes wrong, or put pictures inside the text bubble. —
   `docs/features/ask-ezy-image/screenshots/02-pasted-*`, `03-two-pictures-*`, `04-wrong-type-*`, `05-unavailable-*`
+- **Setup card with the person's own long text** (ask-ezy-group-agent, confirmed 2026-12-04; Ask Ezy, `apps/web/src/askezy/AskEzyGroupAgentBlock.tsx`):
+  a setup card (`rounded-lg border bg-card p-3`, title + upper-case secondary `Badge` tag, the same frame as the New
+  agent and Scheduled task cards) that shows what will be saved before Apply. Short facts are `dl` rows (muted
+  label, value that wraps). A text the person wrote (instructions, hand-off rules) is a part with a small muted
+  title, its size on the right ("742 characters") and the text **as written** in a `bg-muted rounded-md` box:
+  5 lines (`line-clamp-5`), then a `link` Button **Show more** / **Show less** (`aria-expanded`, named "Show more of
+  Instructions"). Items to add are a bordered list: name, size, the first 2 lines muted. Notes that end the card are
+  `text-xs text-muted-foreground`, one sentence each. After Apply the long parts fold away: the rows stay, then one
+  `text-success` line, the primary link button (**Open agent**) and outline **Undo**. A refusal at Apply or Undo is a
+  warning `Banner` in the card ("Not applied" / "Not undone") with what to do. Don't shorten or rewrite the person's
+  text, show a text without its Show more when it is cut, put a switch in the card (a follow-up chip changes a
+  choice), or turn something on from the card. —
+  `docs/features/ask-ezy-group-agent/screenshots/06-card-proposed-*`, `20-long-card-*`, `11-applied-*`,
+  `15-not-undone-*`
 - **Small screens:** Dialog → Drawer (bottom sheet) below `sm` (`ResponsiveDialog`); tables → stacked cards below
   `lg`; admin side nav → top Tabs/Sheet below `md`; the inbox switches to its phone layout below `md` (768px, see
   [Mobile patterns](#mobile-patterns)). Filters that are segmented tabs on desktop are chips on phones.

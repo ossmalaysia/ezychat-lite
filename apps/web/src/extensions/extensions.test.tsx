@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from '../App';
 import { ADMIN_NAV } from '../admin/AdminLayout';
 import { i18n } from '@/i18n';
@@ -96,13 +97,17 @@ function Location() {
 }
 
 function renderApp(path: string, extensions: readonly WebExtension[] = [demo]) {
+  // The app always runs inside a query client (create-app.tsx); the Ask Ezy panel in the shell needs it.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <WebExtensionsProvider extensions={validateWebExtensions(extensions)}>
-        <App />
-      </WebExtensionsProvider>
-      <Location />
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <WebExtensionsProvider extensions={validateWebExtensions(extensions)}>
+          <App />
+        </WebExtensionsProvider>
+        <Location />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

@@ -10,6 +10,9 @@ into AGENTS.md.
 
 ## Working method
 
+- Write a check's result in the log only after the tool call that verifies it has returned. Never send the
+  verification and the log line in the same batch: the line then holds a figure nobody read.
+
 - The owner's test environment `start.ps1` serves the main folder's branch only. To hand over a branch that lives in
   a worktree, run the same server command from the worktree (`--data D:\dev\test-env\lite\data --port 7491 --fake-wa
 --mode dev`, plus `--max-agents 2` for a multi-agent path) after checking the branch adds no migration to that kept
@@ -350,6 +353,11 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Multi-agent process
 
+- Merge `origin/main` before you create a feature mock folder, and again before its PR: two branches that clone a
+  mock at the same time take the same `creationOrder`, both apply the five-folder retention to the same oldest
+  folder, and the merge gives hundreds of rename conflicts. Then keep both new folders, renumber yours, keep main's
+  `latestConfirmed` and apply retention once more.
+
 - A message from another session can arrive long after it was sent: before acting on it, read the PR's current
   state (merged, head, conflicts) and do only what is still open.
 - A change to an owner rule (e.g. "No tracking in Lite") needs the owner's own words in the session doing it: child
@@ -431,6 +439,14 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 - The Stop hook commits on every stop while subagents write: snapshot commits during parallel work carry `[skip ci]` so CI and its failure notices don't fire on half-written code; SonarCloud still runs on them, so read its issue list only on the integrated head.
 
 ## Git, GitHub and CI
+
+- A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
+  one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
+  `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.
+
+- Never run a bare `git stash pop`. Check that `git stash push` printed "Saved working directory" (it saves nothing
+  when the paths have no change it can stash, and a hidden error looks the same), then restore by name
+  (`git stash pop "stash^{/<your message>}"`). The top stash can be weeks old and belong to other work.
 
 - The merge rule is enforced twice: AGENTS.md text and the PreToolUse hook `.claude/hooks/merge-gate.mjs` (denies the CLI
   merge command, GitHub auto-merge and pushes to main; allows the MCP merge only on the owner's newest-message merge word
@@ -644,7 +660,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 - `main` requires an up-to-date branch: after one PR merges, the next one waits a full CI round (about 11
   min, Windows the slowest). Merging several PRs, merge the one with the longest CI first and update the
-  others once, never push to a PR whose merge is waiting.
+  others once, never push to a PR whose merge is waiting. Run the others' e2e and Dev Build checks only after
+  that update: a check from before it does not cover the merged code and must run again.
 - The Lite updater shows the GitHub release body as the notes: `release.yml` writes it from the
   version's `CHANGELOG.md` section (`scripts/release-notes.mjs`) and stops before the build when that
   section is missing. A draft published without it gives an empty update dialog.
@@ -707,8 +724,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   plugin-injected CLAUDE.md block out of commits. One path that no longer exists (e.g. a folder whose deletion
   is already staged) makes `git add` stage nothing: chain `git add … && git commit`, never with `;`, and read
   `git show --stat HEAD` after the commit.
-- A release PR opened before later merges is rebuilt on a fresh `origin/main` (bump, `version:sync`, lockfile,
-  changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
+- Before a merge into `main`, list the open release PRs (another session may have one): a merge after a release
+  PR is opened ships in that release without its notes. A release PR opened before later merges is rebuilt on a
+  fresh `origin/main` (bump, `version:sync`, lockfile, changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
   of a table row garbled the whole file. Before a release, check `main`'s own CI and run e2e + links on it.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
   `gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs` (job id from `gh run view <id> --json jobs`).
@@ -875,7 +893,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `it.each` tables. A moved or reformatted file is new code too: old copy-paste between files (e.g. the
   fetch scripts' `download()`) then fails the gate, so extract the shared helper in the same change. A new
   test file modelled on a sibling (`mcp-send-file` on `mcp-send-image`) copies its setup: put that setup in one
-  helper from the start and move the sibling onto it too, or the helper is the duplicate.
+  helper from the start and move the sibling onto it too, or the helper is the duplicate. Write this into the
+  brief of a subagent that adds such a test file, and compare its set-up with the sibling before the push.
 - `file-type` reports `.docx` only when `[Content_Types].xml` names the main part
   (`…wordprocessingml.document.main+xml`, as Word writes it); a bare test ZIP with `word/document.xml` reads
   as `application/zip`. Byte-checked upload tests need that realistic fixture.
@@ -895,6 +914,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   executable lines" and proves nothing. Commit, then run it. A fresh cloud checkout also needs `npm ci` before any vitest run.
 
 ## Build, tooling and Windows
+
+- To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
+  with `--mode dev --fake-wa --max-inboxes 3 --max-agents 3`; Lite's limit of 1 hides every "new agent" path.
 
 - The partner-connector scripts (`e2e/devbuild-partner-check.mjs`, `e2e/partner-screens.mjs`) call the HTTPS test partner from Node, so run them with `NODE_EXTRA_CA_CERTS` set to the test server's `cert.pem` (the cli prints it) or they die with `DEPTH_ZERO_SELF_SIGNED_CERT`; the check is not re-runnable on the same data (its "off by default" steps see the earlier run's switches), so start a fresh dev server per run.
 - `npm run test:coverage` on a busy Windows PC can fail a few server tests with `EPERM … wati-test-*` (a temp data
@@ -984,7 +1006,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   report states only what was checked: no "McAfee blocks" for a file nobody saw blocked, no signature claim for a Mac file.
 - The releasing session submits the new installers to McAfee on the same "release" word; a session that stops after the
   `--dry-run` leaves the version "Not submitted" and its promote blocked for days. Check `results.json`, never the
-  dry-run screenshots, before saying a file went out.
+  dry-run screenshots, before saying a file went out. `--edition all` sends only the newest release of each edition:
+  compare the record with `gh release list` first and give each skipped Lite draft its own `--version` run.
 - A script that starts Windows `powershell` removes `PSModulePath` from the child's environment: PowerShell 7 passes on
   its own value, and then `Get-AuthenticodeSignature` and `Compress-Archive` do not load. Test such a script from the
   shell that its instructions name, not only from Bash.
@@ -1079,7 +1102,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `WIN_SIGN_MODE=command WIN_SIGN_COMMAND="node <script that appends {file} to a list> {file}"` and
   `npx electron-builder --config electron-builder.yml --dir` in `apps/desktop`; expect WinSW, cloudflared
   and the app exe.
-- `npm run e2e:electron-links` in a fresh worktree needs `npm run build -w @ezychat/desktop` first (the shell
+- `npm run e2e:electron-links` in a fresh worktree needs `npm run build -w @ezychat/desktop` first; without it the
+  run ends with "Timeout 30000ms exceeded while waiting for event window", which looks like a slow PC (the shell
   loads `apps/desktop/dist/window.js`): without it the window never opens (`firstWindow` timeout, no other error).
   If `node_modules/electron/path.txt` is empty, run `node node_modules/electron/install.js`.
 - Never name a source folder `release-*` or `release`: ESLint ignores `**/release-*/**` (installer output)
@@ -1339,6 +1363,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   when a folder must stay byte-identical (Lite's data during an import).
 - One-shot CLI commands that exit right away log through a synchronous pino destination; the rotating server logger
   opens its file asynchronously and loses the last lines.
+- A patch script sent through a shell heredoc on Windows (Git Bash, `python - <<'EOF'`) can lose backslashes: `\\n`
+  arrived as a real line break and `\'` as `'`, which broke string literals in the patched TypeScript. Write code that
+  holds backslashes (regexes, `\n`, escaped quotes) with the editor tools, and typecheck right after a scripted patch.
 - A migration that rebuilds a table other tables reference with ON DELETE CASCADE must copy and restore those rows (`INSERT OR IGNORE`): migrations run with foreign keys on. Tests that rewind `user_version` must also undo the later migrations' columns and indexes.
 - PowerShell built inside a TS template literal loses every lone backslash (`\s` becomes `s`, `'\'` becomes `''`):
   write `\\` in the source, and test the exact generated line (`toContain` the whole fragment), not just a keyword.
@@ -1677,6 +1704,38 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- "The AI says it has no tools" is a set-up timeout, not a model fault: the log has "connector too slow, left out of
+  turn" (Enterprise 7 s) or `ai_tools_setup_timeout` (core `AGENT_TOOLS_SETUP_MS`). Measure the partner's open +
+  tool list time (connector Check now) before changing the prompt; an expired sign-in adds a refresh on top.
+- Two set-up limits nest: an extension's per-system limit must stay below the core's `AGENT_TOOLS_SETUP_MS`, or the
+  core drops every system of that extension together. Derive the inner limit from the exported core value, never
+  from a second fixed number.
+- A limit never stands alone. When you raise a step count or a wait, list every time bound around it (the turn's
+  bound in each provider mode, Try it, scheduled turn, previews) and raise or check each in the same change.
+- A new audit action needs its Activity label in the same change: `LABEL_KEYS` in `apps/web/src/admin/audit-actions.ts`,
+  the three `admin` catalogs and `SERVER_ACTIONS` in its test. Else Activity shows an English fallback.
+- A record written beside a tool call (audit, chat line) gets its own try/catch: its failure must never change
+  whether the tool counts as ok. Do not write it for a turn without a chat (Try it reports a change as not run).
+- An Ask Ezy complaint cannot be read back: the panel keeps no conversation after a reload. Read what was saved
+  (Activity rows with `via` and reason, the agent's preset and texts), then send the same request to `POST /api/ask-ezy`
+  on a Dev Build with the real model and read the answer. A refusal there is usually a rule in `docs/ask-ezy.md`.
+- A retry of a model turn must not repeat its tools once one of them can change data. Keep the attempt's messages
+  (`step.response.messages`) and ask only for the decision again with `toolChoice: 'none'`; a whole-turn retry is safe
+  only while no tool ran.
+- A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
+  connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
+  "last step has no answer" hand-over show only there.
+- A turn's last step must not offer tools. A tool call there leaves no decision (`AI_NoOutputGeneratedError`), and the
+  chat is handed over although the tools before it changed data. When a failed turn is logged, log the tools that ran.
+- A new optional field on `AiToolUsedPayload` is lost unless `ChatService.addAiToolUsed` copies it: that function
+  builds the stored payload field by field. Check the stored event, not only the tool wrapper.
+
+- When you raise an input limit, raise every copy of that text on its way back: Ask Ezy's 12,000-character admin
+  question was cut to 4,000 in the history of the next turn, so the texts were gone after one question. Search for
+  the old number in the schema, the route and the client.
+- An in-memory proposal that another one replaces is still on a screen with its Apply button. Apply must refuse a
+  discarded or replaced proposal (404 `change_not_found`), never run it.
+
 - A model never carries file bytes: give it opaque per-turn handles (`ai/agent/turn-files.ts`), keep the bytes in a store made per `agentTurnTools` call, and check chat, size and sniffed type when a handle comes back. Never fetch a URL a tool returns, and fill a file's type only from schema markers (`contentEncoding`, `contentMediaType`, sibling `content_type`/`mime_type`), never from property-name guesses.
 - A name the model must pass back (a file handle) has to be shown to it in the tool's own description (`Images in this chat: file_1 (image/png, 84 KB), …`, as Drive does with its labels), for extension tools too (`describedWithFiles`): the conversation only says `[image]`, and a real model otherwise says it "cannot access the attachment" and hands over. Test it with the real model and no hint in the agent's role text; a mock that passes the handle proves nothing here.
 - A new per-tool field on connector agent settings must be kept by the writer that rebuilds `tools_json` (`putAgentSettings`), or the next save of another field silently drops it; and an input-typed zod default (`groupTools`) makes older callers' types fail, so type the writer's body with the optional field.
@@ -1835,6 +1894,14 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   in history are hints only: the server reads proposals from its own store, and chat ids a proposal names come from
   the look-ups of the same answer, never from history. An eval or script that drives `/api/ask-ezy` must build
   history the same way (`answerForHistory`), or it tests a harder case than the app and reports false failures.
+- A text that must stay "the person's own words" (Ask Ezy group agent: instructions, knowledge) is checked on the
+  server against the person's messages (spacing ignored), never trusted from the model. A later change to the card
+  (a rename) must reuse the text the server already holds (`fromProposalId`): history turns are cut (4,000) and a
+  model that writes 8,000 characters again costs time and may change them.
+- A setup that makes several things through several services (agent, texts, switches, group) runs in ONE
+  `ctx.db.transaction`: better-sqlite3 nests the services' own transactions as savepoints, so a failed step takes back
+  the rows and their audit lines. "Delete it again on failure" does not work where the delete is refused (Lite keeps
+  its only agent).
 - An AI SDK turn with `stopWhen: stepCountIs(n)` and a structured `output` must forbid tools on step n
   (`prepareStep` → `toolChoice: 'none'`): a tool call on the last step leaves no answer
   (`AI_NoOutputGeneratedError`), which the person sees as "the provider did not respond". Size n from a real
@@ -2092,6 +2159,22 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A provider mode whose request format is undocumented for a content type (ChatGPT backend and PDFs) gets a text fallback, never a guessed part type.
 
 ## Desktop and web UI
+
+- A component of the app shell that starts to use a context (`useQueryClient`, a provider hook) breaks every test
+  that renders the shell without it, and an error boundary hides the crash from most of them. Before the push, search
+  the tests for `<App />` / `<AppShell` and run those files, not only the tests of the component you changed.
+
+- A change made outside a page (Ask Ezy's Apply, MCP, another admin) needs two things to show on an open page: the
+  writer invalidates the queries (`refreshAiSetup`), and a page that copies query data into its own form state follows
+  the server for every box the user did not edit. Query invalidation alone does not change a `useState` draft.
+
+- A screen review of the real app at 360 px cannot use a Chrome window (it stops near 500 px). Run a Playwright
+  script against the Dev Build with `viewport` and `colorScheme` per view, read `scrollWidth - innerWidth` and page
+  errors, then open the PNG files and look at them: the numbers are not the review. When the state needs a model
+  (an Ask Ezy card), ask one real question per view and end each run with Undo, then assert the data is as before.
+- Screenshots taken on the owner test data are review evidence only: they hold names from real tests. Never copy
+  them to `docs/screenshots/` (demo data only, `e2e/marketing-screenshots.mjs`); say in the workbook that the
+  library was not refreshed.
 
 - A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
 - A length rule on a form that another service also checks (Send feedback → licence portal `/v1/feedback`) is relaxed in the receiver first, deployed, then in the apps; otherwise the app accepts what the receiver still answers 400 to.

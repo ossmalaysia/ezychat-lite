@@ -300,6 +300,7 @@
     "resolved": "{{actor}} 解决了此聊天",
     "reopenedByMessage": "新消息重新打开了此聊天",
     "reopened": "{{actor}} 重新打开了此聊天",
+    "aiToolChanged": "AI 已执行：{{title}} · {{source}}",
     "aiToolUsed": "AI 查询了 {{title}} · {{source}}",
     "internalNote": "内部备注",
     "sheetRowAdded": "AI 已在 {{tab}} 中添加一行 · {{source}}",
@@ -757,7 +758,8 @@
       "handoffs": "为什么 AI 会把聊天转给团队？",
       "fix": "改进我的知识和转交规则",
       "busy": "新客户通常什么时候发消息？",
-      "latest": "总结我最近的聊天"
+      "latest": "总结我最近的聊天",
+      "groupAgent": "为 WhatsApp 群组设置 AI 代理"
     },
     "errors": {
       "noConnectionAdmin": "问 Ezy 需要 AI 连接。请在 设置 → AI 中连接。",
@@ -884,7 +886,8 @@
       "propose_scheduled_task": "消息预览",
       "propose_scheduled_task_edit": "定时任务的修改",
       "pictures_one": "你的图片",
-      "pictures_other": "你的 {{count}} 张图片"
+      "pictures_other": "你的 {{count}} 张图片",
+      "propose_group_agent": "新的群组代理"
     },
     "summariseButton": "用 Ezy 总结聊天",
     "readyWith": "回答已就绪：{{first}}",
@@ -954,6 +957,46 @@
       "openModels": "打开 AI 模型",
       "gotIt": "好",
       "defaultQuestion": "这显示了什么？"
+    },
+    "groupAgent": {
+      "tag": "新群组代理",
+      "number": "号码",
+      "group": "群组",
+      "members_one": "{{count}} 位成员",
+      "members_other": "{{count}} 位成员",
+      "listen": "读取每条消息",
+      "listenOn": "开启。它会看到成员的每条消息。",
+      "listenOff": "关闭。只有被 @ 或被引用时它才回答。",
+      "direct": "私聊",
+      "directOff": "关闭。它只在此群组中工作。",
+      "instructions": "指示（按您写的原文）",
+      "handoff": "转交规则",
+      "context": "要添加的业务资料",
+      "items_one": "{{count}} 段文本",
+      "items_other": "{{count}} 段文本",
+      "noItems": "无。您可以在代理的页面中添加。",
+      "characters_one": "{{formatted}} 个字符",
+      "characters_other": "{{formatted}} 个字符",
+      "showMore": "显示更多",
+      "showLess": "收起",
+      "showMoreOf": "显示更多{{what}}",
+      "showLessOf": "收起{{what}}",
+      "tools": "已连接系统的工具请在“连接器”页面中选择。",
+      "startsOff": "它创建后处于关闭状态。由您在它的页面中开启。",
+      "startsOffKept": "它创建后处于关闭状态。{{product}} 会保留它唯一的 AI 代理，因此无法在这里撤销。",
+      "applying": "正在设置…",
+      "created": "已创建，处于关闭状态。请打开代理检查并开启它。",
+      "createdKept": "已创建。它会保留并处于关闭状态：请在它的页面中修改并开启。",
+      "openAgent": "打开代理",
+      "undone": "已撤销。代理、它的文本和群组关联已移除。",
+      "notUndone": "未撤销",
+      "errors": {
+        "groupTaken": "{{group}} 现在已有另一个 AI 代理。一个群组只能有一个 AI 代理。请再问一次 Ezy 以选择其他群组。",
+        "groupGone": "{{group}} 已不再是 {{number}} 的群组。请再问一次 Ezy 以选择群组。",
+        "limit": "此应用的 AI 代理已全部在使用，无法再添加新的。",
+        "changed": "代理在创建后已被更改。请在它的页面中修改或删除。",
+        "inUse": "代理已开启，或有聊天或定时任务。请先在它的页面中关闭，或在那里修改。"
+      }
     }
   },
   "safety": {
