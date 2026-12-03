@@ -295,6 +295,29 @@ function AgentEditor({
     setDraft((old) => (old.inboxId === saved.inboxId ? { ...old, inboxId: serverInbox } : old));
   }, [serverInbox]); // eslint-disable-line react-hooks/exhaustive-deps -- only a server change
 
+  // The texts follow the server when they change elsewhere (Ask Ezy's Apply, another admin, an AI
+  // assistant over MCP): a box the admin did not edit shows the new text; a box with typed edits is kept.
+  const serverTexts = agent ? fromAgent(agent) : null;
+  const serverTextsKey = serverTexts
+    ? JSON.stringify([serverTexts.displayName, serverTexts.instructions, serverTexts.handoffRules])
+    : null;
+  useEffect(() => {
+    if (!serverTexts) return;
+    const fields = ['displayName', 'instructions', 'handoffRules'] as const;
+    if (fields.every((field) => serverTexts[field] === saved[field])) return;
+    setDraft((old) => {
+      const next = { ...old };
+      for (const field of fields) if (old[field] === saved[field]) next[field] = serverTexts[field];
+      return next;
+    });
+    setSaved((old) => ({
+      ...old,
+      displayName: serverTexts.displayName,
+      instructions: serverTexts.instructions,
+      handoffRules: serverTexts.handoffRules,
+    }));
+  }, [serverTextsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- only a server change
+
   const changed =
     !same(draft, saved) ||
     preset !== (agent?.agent.preset ?? initialPreset) ||

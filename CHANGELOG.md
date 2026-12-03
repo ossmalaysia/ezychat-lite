@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- When Ask Ezy applies or undoes a change, an open AI agent page now shows the saved texts at once. Before, it kept the old texts until you reloaded the page. A box you are editing keeps your own text.
+
 ## [0.1.97] - 2026-12-03
 
 ### Added

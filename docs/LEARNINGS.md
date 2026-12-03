@@ -2087,6 +2087,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A change made outside a page (Ask Ezy's Apply, MCP, another admin) needs two things to show on an open page: the
+  writer invalidates the queries (`refreshAiSetup`), and a page that copies query data into its own form state follows
+  the server for every box the user did not edit. Query invalidation alone does not change a `useState` draft.
+
 - A length rule on a form that another service also checks (Send feedback → licence portal `/v1/feedback`) is relaxed in the receiver first, deployed, then in the apps; otherwise the app accepts what the receiver still answers 400 to.
 
 - A link or label built from a URL id (`&agent=3`, `from=agent:3`) is checked against the same list the page uses
