@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Ask Ezy sets up an AI agent for a WhatsApp group.** An admin tells Ezy the group and what the agent should do there, in their own words (a long message with instructions and knowledge is fine), and gets one card to check. Apply creates the agent switched off, for that group only; you turn it on, on its page.
+
 ## [0.1.97] - 2026-12-03
 
 ### Added

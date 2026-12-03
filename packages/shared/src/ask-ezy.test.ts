@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASK_EZY_ADMIN_QUESTION_CHARACTERS,
   ASK_EZY_PICTURE_BASE64_CHARS,
+  ASK_EZY_QUESTION_CHARACTERS,
   AskEzyAnswer,
   AskEzyBlock,
   AskEzyEvent,
@@ -19,7 +21,7 @@ describe('Ask Ezy contract', () => {
       pictures: [],
     });
     expect(AskEzyRequest.safeParse({ question: '   ' }).success).toBe(false);
-    expect(AskEzyRequest.safeParse({ question: 'x'.repeat(2001) }).success).toBe(false);
+    expect(AskEzyRequest.safeParse({ question: 'x'.repeat(12_001) }).success).toBe(false);
     expect(AskEzyRequest.safeParse({ question: 'hi', extra: 1 }).success).toBe(false);
     const history = Array.from({ length: 13 }, () => ({ role: 'user', text: 'q' }));
     expect(AskEzyRequest.safeParse({ question: 'hi', history }).success).toBe(false);
@@ -143,6 +145,40 @@ describe('Ask Ezy contract', () => {
     };
     expect(AskEzyBlock.safeParse(task).success).toBe(true);
     expect(AskEzyBlock.safeParse({ ...task, chatEnding: '+60123450084' }).success).toBe(false);
+  });
+
+  it("accepts a group agent card with the admin's long texts and refuses a broken one", () => {
+    const card = {
+      type: 'group_agent_proposal',
+      id: 'g1',
+      status: 'proposed',
+      name: 'Reseller helper',
+      instructions: 'Answer resellers.\n'.repeat(400),
+      handoffRules: null,
+      items: [{ name: 'Price list', preview: 'Latte RM 9', characters: 10 }],
+      inboxName: 'Kopi Apong',
+      groupName: 'Resellers KL',
+      listen: true,
+    };
+    const parsed = AskEzyBlock.parse(card);
+    // Older servers send no member count: the card shows the group without it.
+    expect(parsed.type === 'group_agent_proposal' && parsed.groupMembers).toBeNull();
+    expect(AskEzyBlock.safeParse({ ...card, handoffRules: 'Hand over refunds.' }).success).toBe(
+      true,
+    );
+    expect(AskEzyBlock.safeParse({ ...card, instructions: '' }).success).toBe(false);
+    expect(AskEzyBlock.safeParse({ ...card, groupName: '' }).success).toBe(false);
+    expect(
+      AskEzyBlock.safeParse({ ...card, items: Array.from({ length: 21 }, () => card.items[0]) })
+        .success,
+    ).toBe(false);
+  });
+
+  it('takes a question up to the admin limit (the route keeps the shorter limit for others)', () => {
+    expect(ASK_EZY_QUESTION_CHARACTERS).toBe(2000);
+    expect(ASK_EZY_ADMIN_QUESTION_CHARACTERS).toBe(12_000);
+    expect(AskEzyRequest.safeParse({ question: 'x'.repeat(12_000) }).success).toBe(true);
+    expect(AskEzyRequest.safeParse({ question: 'x'.repeat(12_001) }).success).toBe(false);
   });
 
   it('refuses a heatmap that is not 7 × 24 and an unknown block type', () => {

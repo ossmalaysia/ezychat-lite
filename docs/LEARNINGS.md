@@ -1336,6 +1336,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   when a folder must stay byte-identical (Lite's data during an import).
 - One-shot CLI commands that exit right away log through a synchronous pino destination; the rotating server logger
   opens its file asynchronously and loses the last lines.
+- A patch script sent through a shell heredoc on Windows (Git Bash, `python - <<'EOF'`) can lose backslashes: `\\n`
+  arrived as a real line break and `\'` as `'`, which broke string literals in the patched TypeScript. Write code that
+  holds backslashes (regexes, `\n`, escaped quotes) with the editor tools, and typecheck right after a scripted patch.
 - A migration that rebuilds a table other tables reference with ON DELETE CASCADE must copy and restore those rows (`INSERT OR IGNORE`): migrations run with foreign keys on. Tests that rewind `user_version` must also undo the later migrations' columns and indexes.
 
 ## Security
@@ -1671,6 +1674,12 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- When you raise an input limit, raise every copy of that text on its way back: Ask Ezy's 12,000-character admin
+  question was cut to 4,000 in the history of the next turn, so the texts were gone after one question. Search for
+  the old number in the schema, the route and the client.
+- An in-memory proposal that another one replaces is still on a screen with its Apply button. Apply must refuse a
+  discarded or replaced proposal (404 `change_not_found`), never run it.
+
 - A model never carries file bytes: give it opaque per-turn handles (`ai/agent/turn-files.ts`), keep the bytes in a store made per `agentTurnTools` call, and check chat, size and sniffed type when a handle comes back. Never fetch a URL a tool returns, and fill a file's type only from schema markers (`contentEncoding`, `contentMediaType`, sibling `content_type`/`mime_type`), never from property-name guesses.
 - A name the model must pass back (a file handle) has to be shown to it in the tool's own description (`Images in this chat: file_1 (image/png, 84 KB), …`, as Drive does with its labels), for extension tools too (`describedWithFiles`): the conversation only says `[image]`, and a real model otherwise says it "cannot access the attachment" and hands over. Test it with the real model and no hint in the agent's role text; a mock that passes the handle proves nothing here.
 - A new per-tool field on connector agent settings must be kept by the writer that rebuilds `tools_json` (`putAgentSettings`), or the next save of another field silently drops it; and an input-typed zod default (`groupTools`) makes older callers' types fail, so type the writer's body with the optional field.
@@ -1829,6 +1838,14 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   in history are hints only: the server reads proposals from its own store, and chat ids a proposal names come from
   the look-ups of the same answer, never from history. An eval or script that drives `/api/ask-ezy` must build
   history the same way (`answerForHistory`), or it tests a harder case than the app and reports false failures.
+- A text that must stay "the person's own words" (Ask Ezy group agent: instructions, knowledge) is checked on the
+  server against the person's messages (spacing ignored), never trusted from the model. A later change to the card
+  (a rename) must reuse the text the server already holds (`fromProposalId`): history turns are cut (4,000) and a
+  model that writes 8,000 characters again costs time and may change them.
+- A setup that makes several things through several services (agent, texts, switches, group) runs in ONE
+  `ctx.db.transaction`: better-sqlite3 nests the services' own transactions as savepoints, so a failed step takes back
+  the rows and their audit lines. "Delete it again on failure" does not work where the delete is refused (Lite keeps
+  its only agent).
 - An AI SDK turn with `stopWhen: stepCountIs(n)` and a structured `output` must forbid tools on step n
   (`prepareStep` → `toolChoice: 'none'`): a tool call on the last step leaves no answer
   (`AI_NoOutputGeneratedError`), which the person sees as "the provider did not respond". Size n from a real

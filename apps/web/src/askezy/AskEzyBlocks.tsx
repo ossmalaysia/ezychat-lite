@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { RankedBars } from '../admin/ReportCharts';
 import { encodeJid } from '../lib/jid';
 import type { AskEzyBlock as AskBlock, AskEzyTest as AskTest } from '@ezychat/shared';
+import { GroupAgentProposalBlock } from './AskEzyGroupAgentBlock';
 import {
   AgentProposalBlock,
   QuestionBlock,
@@ -32,6 +33,10 @@ export interface ChangeState {
   version?: number;
   busy?: boolean;
   error?: string | null;
+  /** The server's code of that refusal (a card may say it in its own words). */
+  errorCode?: string;
+  /** Undo just removed what Apply made (the card says so once). */
+  undone?: boolean;
   /** New agent and scheduled task cards: what Apply made. */
   agentId?: number;
   taskId?: number;
@@ -571,6 +576,8 @@ export function AskEzyBlock({ block, ctx }: { block: AskBlock; ctx: BlockContext
       return <AgentProposalBlock block={block} ctx={ctx} />;
     case 'task_proposal':
       return <TaskProposalBlock block={block} ctx={ctx} />;
+    case 'group_agent_proposal':
+      return <GroupAgentProposalBlock block={block} ctx={ctx} />;
     case 'setup_note':
       return <SetupNoteBlock />;
   }

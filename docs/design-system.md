@@ -217,7 +217,7 @@ text-danger` line with the alert icon under them, in plain words with what to do
   button stays and shows an info `Banner` in the composer (admin: Open AI models). Don't disable or hide the button
   as a status, show file types before something goes wrong, or put pictures inside the text bubble. —
   `docs/features/ask-ezy-image/screenshots/02-pasted-*`, `03-two-pictures-*`, `04-wrong-type-*`, `05-unavailable-*`
-- **Setup card with the person's own long text** (ask-ezy-group-agent, proposed 2026-12-03, not confirmed; Ask Ezy):
+- **Setup card with the person's own long text** (ask-ezy-group-agent, confirmed 2026-12-04; Ask Ezy, `apps/web/src/askezy/AskEzyGroupAgentBlock.tsx`):
   a setup card (`rounded-lg border bg-card p-3`, title + upper-case secondary `Badge` tag, the same frame as the New
   agent and Scheduled task cards) that shows what will be saved before Apply. Short facts are `dl` rows (muted
   label, value that wraps). A text the person wrote (instructions, hand-off rules) is a part with a small muted

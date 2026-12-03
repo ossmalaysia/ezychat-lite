@@ -358,7 +358,7 @@ question and card back into the assistant's history line. Setup runs on the **ma
 turn offers only `start_setup` (no arguments); calling it ends the fast turn and the same request (same history) reruns
 with `AiAssistCall.main` (the connection's saved model, its own reasoning), the setup prompt rules (one question = one
 unknown, agent → chat → time, propose a new agent and its task together) and the setup tools `list_scheduled_tasks`,
-`propose_agent`, `propose_scheduled_task`, `propose_scheduled_task_edit` (`ask-ezy/setup.ts`, a sibling store with the
+`propose_agent`, `propose_group_agent`, `propose_scheduled_task`, `propose_scheduled_task_edit` (`ask-ezy/setup.ts`, a sibling store with the
 same 30 min / 20 per admin rules, server-made ids); log `ask_ezy_setup_start`, then the answer line with `setup: true`
 and the model. Every turn has a total budget (fast 90 s, setup 150 s): then the model call and its tools stop and the
 stream ends with `error ai_timeout` (log `kind: 'budget'`, tool names and counts only). Blocks `agent_proposal` and
@@ -384,6 +384,17 @@ and every `agent_id` row; 409 `setup_changed`), and discards the task proposals 
 evicts a new agent together with the tasks that need it, never the one a new proposal needs. The same
 `/api/ask-ezy/changes/:id/:action` route serves all three kinds (`AskEzyService.act`); logs `ask_ezy_setup` carry kind,
 action, ok, code and ids only.
+Group agent (`docs/ask-ezy.md` §5 "Group agent"; design `docs/features/ask-ezy-group-agent/design.md`): `propose_group_agent`
+{name, inboxId?, chatJid, instructions, handoffRules?, items?, listen?, fromProposalId?} holds a new AI agent for ONE
+WhatsApp group (no task needed; block `group_agent_proposal`, filled from the held proposal). The instructions, hand-off
+rules and Business context texts must be in the admin's own messages of the conversation (spacing ignored, else
+`text_not_from_admin`; a change to an open card reuses its texts through `fromProposalId`); the group is a looked-up
+group of a number with the `groups` capability, without an agent (`group_has_agent`, `chat_not_in_inbox`). Apply runs
+in one database transaction through the normal services: agent off, preset `custom`, texts word for word, "Answer
+direct chats" off, "Answer in groups" on, the group with `listen` (default on); a failed step leaves nothing. Undo
+follows the new-agent rules (`agent_kept`, `agent_in_use`, `setup_changed`). At the agent limit Ezy only points to
+the agent page. An admin's question may be 12,000 characters (`ASK_EZY_ADMIN_QUESTION_CHARACTERS`; others 2,000,
+checked in the route). Logs `ask_ezy_setup` kind `group_agent`: ids, counts and codes only.
 One time limit for the whole question (fast and setup turns), set by admins in Settings → AI (`GET/PUT /api/ask-ezy/settings` {timeoutMinutes 5|10|15|30}, default 15, setting `ask_ezy_timeout_minutes`, audit `settings.ask_ezy_timeout` before/after; `AskEzySettingsSection.tsx`); it replaces the connection's own 60 s (`AiAssistCall.timeoutMs`), which customer replies keep, and the panel's Stop ends a question at any time. The stream sends an empty line every 20 s (`ASK_EZY_KEEP_ALIVE_MS`) so the tunnel never closes a silent answer. Logs carry tool names, counts, ms and model, never question or answer text; each model call writes an `ask_ezy_call` trace line (ms, input/cached/output tokens, tools asked for) and each turn an `ask_ezy_turn_start` line (sizes of the fixed part): read them before changing Ask Ezy for speed. Pictures (owner 2026-11-27, `docs/ask-ezy.md`): a question may carry up to 2 JPEG/PNG/WebP (`pictures: [{base64}]`, 11 MB body on this route only with the session checked in `onRequest` before the body is read; the minute's limit counts first, then `ask-ezy/pictures.ts`: ≤ 3.75 MB = Anthropic's 5 MB base64 limit, type from the bytes) sent as `imageDetail: 'high'` image parts of that question only, never stored or logged (counts and bytes); the status says `pictures: false` (`ai/pictures.ts#modelReadsPictures` on the Ask Ezy row's model) and the route answers 409 `pictures_unavailable` for a model that cannot read them (checked before the model call from the status; a failure after the call is the normal `ai_unavailable`; a setup turn on a main model without pictures gets a text note instead). Web: `apps/web/src/askezy/`.
 
 **Send feedback** (design `docs/features/in-app-feedback/design.md`, mock `docs/features/in-app-feedback/mock`). Any

@@ -1,8 +1,6 @@
 # Ask Ezy sets up an AI agent for a WhatsApp group
 
-Status: **proposal, not confirmed** (§13). Mock only: no production code is changed.
-Flow approved by the owner 2026-12-03 (the steps of §3); the mock, its words and the open questions of §12 still
-need the owner's confirmation.
+Status: **confirmed 2026-12-04 and built** (§13, §14). The lasting rules are in `docs/ask-ezy.md` §5 "Group agent".
 
 Read first: `docs/ask-ezy.md` (lasting Ask Ezy rules; §5 is today's "a new agent only with a scheduled task"),
 `docs/features/group-agents/design.md` and `docs/features/ai-groups/design.md` in git history (group agents, "Reads
@@ -295,3 +293,22 @@ mock: screenshots `06-card-proposed-*`, `20-long-card-*`, `11-applied-*`.
   6. Name: **Ezy names** the agent; the admin renames.
   7. The starter line in the empty panel **stays**.
 - A change to any of these needs a new decision line in `docs/ask-ezy.md`.
+
+## 14. Build notes (2026-12-04)
+
+Where the build differs from the sketch of §7 and §8:
+
+- The tool field is `chatJid` (as `propose_scheduled_task`), not `chatId`.
+- `fromProposalId` is new: a rename or a "Reads every message" change makes a new card from the held one, so the
+  model never sends the texts again (a history turn is cut at 4,000 characters, the instructions can be 8,000).
+- Apply is one database transaction, not "delete the agent again": Lite cannot delete its only agent, and a
+  rollback also takes back the audit rows of the steps that ran.
+- The instructions and hand-off rules are saved with the agent's creation (`AiService.createAgent`), as the new
+  agent of a scheduled task does, not through a second setup save: a version "preset text → admin's text" would
+  offer a text nobody wrote in Setup history.
+- `groupMembers` is always `null` for now: the chat list has no member count and WhatsApp is not asked. The card
+  shows the group without it; the keys `members_one|other` are in the catalogs.
+- The key `numberValue` is not added: the contract has the number's name only.
+- New keys `askEzy.groupAgent.errors.*` (`groupTaken`, `groupGone`, `limit`, `changed`, `inUse`) carry the card's
+  refusal texts.
+- The numbers with groups go to the setup prompt (last, per-call) instead of a tool call.

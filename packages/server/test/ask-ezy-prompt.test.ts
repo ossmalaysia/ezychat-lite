@@ -57,6 +57,42 @@ describe('askEzyInstructions', () => {
     );
   });
 
+  it("setup turn: a group agent keeps the admin's own words, is never turned on, and lists the numbers last", () => {
+    const text = askEzyInstructions({
+      ...base,
+      isAdmin: true,
+      maxAgents: 3,
+      setup: true,
+      groupNumbers: [
+        { id: 1, name: 'Kopi Apong' },
+        { id: 2, name: 'Catering "KL"' },
+      ],
+    });
+    expect(text).toContain('Setting up an AI agent for a WhatsApp group (propose_group_agent)');
+    expect(text).toContain('in this order: number, then group, then job');
+    expect(text).toContain('Never write, extend, shorten, translate or tidy them');
+    expect(text).toContain('call propose_group_agent with fromProposalId');
+    expect(text).toContain('Never offer to turn the agent on');
+    expect(text).toContain('never offer to give the group to an existing agent');
+    expect(text).toContain('- group_agent_proposal: {"id":"<groupAgentProposalId');
+    // Per-call values stay after the fixed rules and blocks (prompt cache).
+    const numbers =
+      'WhatsApp numbers with groups (inboxId and name): 1 "Kopi Apong", 2 "Catering \\"KL\\"".';
+    expect(text.indexOf(numbers)).toBeGreaterThan(text.indexOf('group_agent_proposal: {'));
+    expect(askEzyInstructions({ ...base, isAdmin: true, setup: true, groupNumbers: [] })).toContain(
+      'No WhatsApp number here has groups',
+    );
+    // Only the setup turn of an admin gets them.
+    const normal = askEzyInstructions({
+      ...base,
+      isAdmin: true,
+      groupNumbers: [{ id: 1, name: 'Kopi Apong' }],
+    });
+    expect(normal).not.toContain('WhatsApp numbers with groups');
+    expect(normal).not.toContain('propose_group_agent');
+    expect(normal).toContain('also one for a WhatsApp group');
+  });
+
   it('normal turn: an admin hands setup over with start_setup; a member gets neither', () => {
     const admin = askEzyInstructions({ ...base, isAdmin: true, maxAgents: 1 });
     expect(admin).toContain('call start_setup and nothing else');

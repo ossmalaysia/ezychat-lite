@@ -2,6 +2,10 @@ import { errorNameOf } from '../ai/agent/models.js';
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import {
+  AI_CONTEXT_CHARACTERS,
+  AI_CONTEXT_ITEMS,
+  AI_CONTEXT_NAME_CHARACTERS,
+  AI_HANDOFF_RULES_CHARACTERS,
   AI_INSTRUCTIONS_CHARACTERS,
   AskEzyChangeTarget,
   ScheduledDayRule,
@@ -47,6 +51,7 @@ export const ASK_EZY_ADMIN_TOOLS: readonly string[] = [
 export const ASK_EZY_SETUP_TOOLS: readonly string[] = [
   'list_scheduled_tasks',
   'propose_agent',
+  'propose_group_agent',
   'propose_scheduled_task',
   'propose_scheduled_task_edit',
 ];
@@ -96,6 +101,74 @@ export const ProposeAgentInput = z.strictObject({
     .max(300)
     .describe(
       'What it sends, to whom and when, one sentence in the person\'s language (e.g. "Sends Jee Fong a warm good-morning greeting every day at 9am"); its instructions are written from it',
+    ),
+});
+
+/**
+ * A new AI agent for one WhatsApp group. The length bounds here are loose on purpose: the store answers a text
+ * that is too long with a sentence the model can pass on.
+ */
+export const ProposeGroupAgentInput = z.strictObject({
+  fromProposalId: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      'To change a card you already made (a rename, listen on/off): its groupAgentProposalId. Give only what changes; the texts, number and group are kept, so never write them again.',
+    ),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      'A name from its job or its group, e.g. "Reseller helper"; never generic ("Assistant", "AI agent") nor an existing agent\'s name. Needed without fromProposalId.',
+    ),
+  inboxId: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('The WhatsApp number (inbox id) the group is on; needed with more than one number'),
+  chatJid: chatJid
+    .optional()
+    .describe(
+      "The group's chat id (jid) from a list_chats look-up in this answer, never one you made up. Needed without fromProposalId.",
+    ),
+  instructions: z
+    .string()
+    .max(AI_INSTRUCTIONS_CHARACTERS * 4)
+    .optional()
+    .describe(
+      "What the agent does in the group: the admin's own words, copied exactly from their message (a tapped choice counts). Never write, shorten, translate or tidy them. Needed without fromProposalId.",
+    ),
+  handoffRules: z
+    .string()
+    .max(AI_HANDOFF_RULES_CHARACTERS * 4)
+    .optional()
+    .describe('Only when the admin gave hand-off rules: their own words, copied exactly'),
+  items: z
+    .array(
+      z.strictObject({
+        name: z.string().trim().min(1).max(AI_CONTEXT_NAME_CHARACTERS),
+        text: z
+          .string()
+          .min(1)
+          .max(AI_CONTEXT_CHARACTERS * 2),
+      }),
+    )
+    .max(AI_CONTEXT_ITEMS)
+    .optional()
+    .describe(
+      "Only when the admin gave knowledge texts: each with a short name and the admin's own text, copied exactly",
+    ),
+  listen: z
+    .boolean()
+    .optional()
+    .describe(
+      '"Reads every message": true (default) = it sees every member message; false = it answers only when tagged or quoted',
     ),
 });
 
@@ -235,6 +308,11 @@ export interface AskEzyToolDeps {
   aiSetup: AiSetupPort;
   changes: ChangeStore;
   setup: SetupStore;
+  /**
+   * The admin's own messages of this conversation (the question and the earlier user turns): the only source of
+   * a group agent's instructions, hand-off rules and Business context texts.
+   */
+  adminTexts?: readonly string[];
   /** The Ask Ezy request's signal: a proposal preview stops with it. */
   signal?: AbortSignal;
   /**
@@ -366,7 +444,7 @@ export function askEzyTools(deps: AskEzyToolDeps): ToolSet {
   if (isAdmin && deps.mode !== 'setup')
     tools.start_setup = tool({
       description:
-        'Call this (and nothing else) when the admin wants to create a new AI agent, or create, move or change a scheduled task (a message an agent sends at set times), e.g. "a new agent that greets Jee Fong at 9am" or "move the morning greeting to 8:30". A setup assistant then takes over this question. Not for improving how an existing agent answers chats (its instructions, hand-off rules or business context): use propose_ai_setup_change for that.',
+        'Call this (and nothing else) when the admin wants to create a new AI agent (also one for a WhatsApp group, or a change to a group agent card you showed), or create, move or change a scheduled task (a message an agent sends at set times), e.g. "a new agent that greets Jee Fong at 9am", "set up an AI agent for the Resellers group" or "move the morning greeting to 8:30". A setup assistant then takes over this question. Not for improving how an existing agent answers chats (its instructions, hand-off rules or business context): use propose_ai_setup_change for that.',
       inputSchema: z.strictObject({}),
       execute: () =>
         run('start_setup', () => {
@@ -397,6 +475,20 @@ export function askEzyTools(deps: AskEzyToolDeps): ToolSet {
         run('propose_agent', () => {
           const p = deps.setup.proposeAgent(deps.user, ProposeAgentInput.parse(args));
           return { result: { proposalId: p.id, saved: false }, count: 1 };
+        }),
+    });
+    tools.propose_group_agent = tool({
+      description: `Proposes a new AI agent for ONE WhatsApp group: it answers in that group only, never in direct chats, and needs no scheduled task. Give a name, the group (chatJid from list_chats in this answer), and the instructions, hand-off rules and knowledge texts exactly as the admin wrote them: the server refuses a text that is not in the admin's messages. Nothing is created: the admin sees one card and decides with Apply; the agent starts switched off and you never turn it on. Refused at the agent limit, for a generic or taken name, for a group that already has an AI agent, and for a group on another number. Returns groupAgentProposalId: add a block {type: 'group_agent_proposal', json: '{"id":"<groupAgentProposalId>"}'}.`,
+      inputSchema: ProposeGroupAgentInput,
+      execute: (args) =>
+        run('propose_group_agent', () => {
+          const p = deps.setup.proposeGroupAgent(
+            deps.user,
+            ProposeGroupAgentInput.parse(args),
+            seen,
+            deps.adminTexts ?? [],
+          );
+          return { result: { groupAgentProposalId: p.id, saved: false }, count: 1 };
         }),
     });
     tools.propose_scheduled_task = tool({

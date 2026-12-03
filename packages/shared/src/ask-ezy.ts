@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { AiAgentPreset } from './ai.js';
+import {
+  AI_CONTEXT_ITEMS,
+  AI_HANDOFF_RULES_CHARACTERS,
+  AI_INSTRUCTIONS_CHARACTERS,
+  AiAgentPreset,
+} from './ai.js';
 import { ScheduledDayRule } from './scheduled-tasks.js';
 
 /**
@@ -10,15 +15,26 @@ import { ScheduledDayRule } from './scheduled-tasks.js';
  */
 
 export const ASK_EZY_QUESTION_CHARACTERS = 2000;
+/**
+ * An admin's question (owner 2026-12-04): long enough to carry a new agent's instructions and Business context
+ * texts in one message. Everyone else keeps `ASK_EZY_QUESTION_CHARACTERS` (the route checks the role).
+ */
+export const ASK_EZY_ADMIN_QUESTION_CHARACTERS = 12_000;
 /** Earlier turns sent back with a question (the conversation lives only in the open panel). */
 export const ASK_EZY_HISTORY_TURNS = 12;
 export const ASK_EZY_ANSWER_CHARACTERS = 4000;
 const text = (max: number) => z.string().trim().min(1).max(max);
 const short = text(200);
 
+/**
+ * The longest earlier turn the panel sends back: an admin's own question in full (a cut question would lose the
+ * texts of a new agent between "Which number?" and the card) plus the short picture note. The route keeps
+ * `ASK_EZY_ANSWER_CHARACTERS` for an assistant turn and for everyone who is not an admin.
+ */
+export const ASK_EZY_HISTORY_TURN_CHARACTERS = ASK_EZY_ADMIN_QUESTION_CHARACTERS + 200;
 export const AskEzyTurn = z.object({
   role: z.enum(['user', 'assistant']),
-  text: text(ASK_EZY_ANSWER_CHARACTERS),
+  text: text(ASK_EZY_HISTORY_TURN_CHARACTERS),
 });
 export type AskEzyTurn = z.infer<typeof AskEzyTurn>;
 
@@ -48,7 +64,8 @@ export type AskEzyPicture = z.infer<typeof AskEzyPicture>;
 
 /** `POST /api/ask-ezy` body. `chatJid` scopes the question to one chat (the conversation header button). */
 export const AskEzyRequest = z.strictObject({
-  question: text(ASK_EZY_QUESTION_CHARACTERS),
+  /** Up to the admin limit here; the route refuses more than `ASK_EZY_QUESTION_CHARACTERS` from anyone else. */
+  question: text(ASK_EZY_ADMIN_QUESTION_CHARACTERS),
   history: z.array(AskEzyTurn).max(ASK_EZY_HISTORY_TURNS).default([]),
   chatJid: z.string().min(1).max(200).nullable().default(null),
   pictures: z.array(AskEzyPicture).max(ASK_EZY_MAX_PICTURES).default([]),
@@ -154,6 +171,47 @@ export const AskEzyBlock = z.discriminatedUnion('type', [
     /** The task (an edit, or applied). */
     taskId: z.number().int().positive().optional(),
     status: AskEzyChangeStatus,
+  }),
+  /**
+   * A new AI agent for one WhatsApp group (admins; design docs/features/ask-ezy-group-agent/design.md): the
+   * admin's own instructions, hand-off rules and Business context texts. Apply creates it switched off, with
+   * "Answer direct chats" off, and gives it the group. Filled from the held proposal, never from the model.
+   */
+  z.object({
+    type: z.literal('group_agent_proposal'),
+    id: z.string().min(1).max(64),
+    status: AskEzyChangeStatus,
+    name: short,
+    /** As the admin wrote them (the limits count characters, so the bound here is in UTF-16 units). */
+    instructions: z
+      .string()
+      .min(1)
+      .max(AI_INSTRUCTIONS_CHARACTERS * 2),
+    handoffRules: z
+      .string()
+      .min(1)
+      .max(AI_HANDOFF_RULES_CHARACTERS * 2)
+      .nullable(),
+    /** Business context texts Apply adds: the name, the first lines and the size. */
+    items: z
+      .array(
+        z.object({
+          name: short,
+          preview: z.string().max(200),
+          characters: z.number().int().min(0),
+        }),
+      )
+      .max(AI_CONTEXT_ITEMS),
+    inboxName: short,
+    /** The group's name; never a number. */
+    groupName: short,
+    groupMembers: z.number().int().min(0).nullable().default(null),
+    /** "Reads every message". */
+    listen: z.boolean(),
+    /** The created agent (applied). */
+    agentId: z.number().int().positive().optional(),
+    /** false where the edition keeps its only agent (no Undo). */
+    removable: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('stats'),

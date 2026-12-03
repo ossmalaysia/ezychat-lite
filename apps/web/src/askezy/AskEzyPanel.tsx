@@ -36,6 +36,11 @@ import { Banner } from '@/components/app';
 import { cn } from '@/lib/utils';
 import { ApiError, errorMessage } from '@/api/client';
 import { useAuth } from '../auth/AuthProvider';
+import {
+  ASK_EZY_ADMIN_QUESTION_CHARACTERS,
+  ASK_EZY_HISTORY_TURN_CHARACTERS,
+  ASK_EZY_QUESTION_CHARACTERS,
+} from '@ezychat/shared';
 import type {
   AskEzyAnswer as AskAnswer,
   AskEzyBlock as AskBlock,
@@ -61,7 +66,9 @@ type Turn =
   | { role: 'ezy'; id: number; answer: AskAnswer; request: AskEzyRequest }
   | { role: 'error'; id: number; code: string; retry: AskEzyRequest; steps: AskEzyStep[] };
 
-const MAX_CHARS = 2000;
+/** The box takes an admin's long setup message (a new agent's texts); everyone else keeps the short limit. */
+const maxChars = (isAdmin: boolean) =>
+  isAdmin ? ASK_EZY_ADMIN_QUESTION_CHARACTERS : ASK_EZY_QUESTION_CHARACTERS;
 /** Earlier turns sent with a question (the server accepts 12). */
 const HISTORY_TURNS = 12;
 
@@ -81,6 +88,10 @@ function answerForHistory(answer: AskAnswer, changes: Record<string, ChangeState
       );
     if (b.type === 'agent_proposal')
       lines.push(`[New agent card "${b.name}", agentProposalId ${b.id}, ${status}]`);
+    if (b.type === 'group_agent_proposal')
+      lines.push(
+        `[Group agent card "${b.name}" for ${b.groupName}, groupAgentProposalId ${b.id}, ${status}]`,
+      );
     if (b.type === 'task_proposal')
       lines.push(
         `[Scheduled task card "${b.name}" for ${b.agent} to ${b.chatName ?? 'Chat'}${b.chatEnding ? ` (…${b.chatEnding})` : ''} at ${b.time} ${b.dayRule}, ${status}]`,
@@ -90,7 +101,13 @@ function answerForHistory(answer: AskAnswer, changes: Record<string, ChangeState
 }
 
 /** The conversation so far, as the server reads it. */
-function historyOf(turns: Turn[], changes: Record<string, ChangeState>): AskEzyTurn[] {
+function historyOf(
+  turns: Turn[],
+  changes: Record<string, ChangeState>,
+  isAdmin: boolean,
+): AskEzyTurn[] {
+  // An admin's own question goes back whole: it can hold a new agent's texts (the server keeps 4,000 for others).
+  const userLimit = isAdmin ? ASK_EZY_HISTORY_TURN_CHARACTERS : 4000;
   const out: AskEzyTurn[] = [];
   for (const turn of turns) {
     // A picture goes to the model only with its own question: later turns carry a note (owner 2026-11-27).
@@ -100,7 +117,7 @@ function historyOf(turns: Turn[], changes: Record<string, ChangeState>): AskEzyT
         text: (turn.pictures?.length
           ? `${turn.text}\n[${turn.pictures.length} picture(s) were attached to this question; not sent again]`
           : turn.text
-        ).slice(0, 4000),
+        ).slice(0, userLimit),
       });
     else if (turn.role === 'ezy')
       out.push({ role: 'assistant', text: answerForHistory(turn.answer, changes) });
@@ -124,6 +141,7 @@ const STEP_KEYS = [
   'propose_ai_setup_change',
   'list_scheduled_tasks',
   'propose_agent',
+  'propose_group_agent',
   'propose_scheduled_task',
   'propose_scheduled_task_edit',
   'pictures',
@@ -200,6 +218,8 @@ function answerAsText(answer: AskAnswer): string {
       lines.push(b.name, ...b.points.map((p) => `- ${p}`), `Next: ${b.next}`);
     if (b.type === 'heatmap' && b.finding) lines.push(b.finding);
     if (b.type === 'question') lines.push(b.text, ...b.choices.map((c) => `- ${c}`));
+    if (b.type === 'group_agent_proposal')
+      lines.push(`${b.name}: ${b.groupName} (${b.inboxName})`, b.instructions);
   }
   return lines.join('\n');
 }
@@ -281,7 +301,7 @@ export function AskEzyPanel() {
       const answer = await askEzy(
         {
           question,
-          history: historyOf(turns, changes),
+          history: historyOf(turns, changes, isAdmin),
           chatJid,
           ...(sentPictures.length
             ? { pictures: sentPictures.map((p) => ({ base64: p.base64 })) }
@@ -294,6 +314,20 @@ export function AskEzyPanel() {
         controller.signal,
       );
       const id = nextId.current++;
+      // A newer group agent card replaces the open ones before it (the server discards them too).
+      if (answer.blocks.some((b) => b.type === 'group_agent_proposal')) {
+        const earlier = turns.flatMap((turn) =>
+          turn.role === 'ezy'
+            ? turn.answer.blocks.filter((b) => b.type === 'group_agent_proposal')
+            : [],
+        );
+        setChanges((c) => {
+          const next = { ...c };
+          for (const b of earlier)
+            if ((c[b.id]?.status ?? b.status) === 'proposed') next[b.id] = { status: 'discarded' };
+          return next;
+        });
+      }
       setTurns((v) => [
         ...v,
         { role: 'ezy', id, answer, request: { question, chatJid, pictures: sentPictures } },
@@ -339,10 +373,17 @@ export function AskEzyPanel() {
   const onChange = async (id: string, action: 'apply' | 'discard' | 'undo') => {
     setChanges((c) => ({
       ...c,
-      [id]: { ...(c[id] ?? { status: 'proposed' }), busy: true, error: null },
+      [id]: {
+        ...(c[id] ?? { status: 'proposed' }),
+        busy: true,
+        error: null,
+        errorCode: undefined,
+        undone: false,
+      },
     }));
     try {
       const r = await askEzyChange(id, action);
+      // TODO(#452): refresh the app's AI setup queries here (the agent list and agent pages) after Apply and Undo.
       setChanges((c) => {
         const next: Record<string, ChangeState> = {
           ...c,
@@ -355,6 +396,8 @@ export function AskEzyPanel() {
             agentOn: r.agentOn,
             // "Apply both": the new agent was made, its task was not saved.
             error: r.failed ? r.failed.message : null,
+            // Undo of an applied card took back what Apply made.
+            undone: action === 'undo' && c[id]?.status === 'applied' && r.status === 'proposed',
           },
         };
         for (const rel of r.related ?? [])
@@ -375,7 +418,12 @@ export function AskEzyPanel() {
             : errorMessage(e);
       setChanges((c) => ({
         ...c,
-        [id]: { ...(c[id] ?? { status: 'proposed' }), busy: false, error: message },
+        [id]: {
+          ...(c[id] ?? { status: 'proposed' }),
+          busy: false,
+          error: message,
+          ...(e instanceof ApiError ? { errorCode: e.code } : {}),
+        },
       }));
       setStatus(message);
     }
@@ -405,7 +453,10 @@ export function AskEzyPanel() {
       turn.role === 'ezy' &&
       turn.answer.blocks.some(
         (b) =>
-          (b.type === 'change' || b.type === 'agent_proposal' || b.type === 'task_proposal') &&
+          (b.type === 'change' ||
+            b.type === 'agent_proposal' ||
+            b.type === 'task_proposal' ||
+            b.type === 'group_agent_proposal') &&
           (changes[b.id]?.status ?? b.status) !== 'discarded',
       ),
   );
@@ -436,6 +487,7 @@ export function AskEzyPanel() {
         t('askEzy.starters.handoffs'),
         t('askEzy.starters.fix'),
         t('askEzy.starters.busy'),
+        t('askEzy.starters.groupAgent'),
       ]
     : [t('askEzy.starters.waiting'), t('askEzy.starters.latest'), t('askEzy.starters.handoffs')];
 
@@ -869,7 +921,7 @@ export function AskEzyPanel() {
             <Textarea
               ref={boxRef}
               value={draft}
-              maxLength={MAX_CHARS}
+              maxLength={maxChars(isAdmin)}
               rows={1}
               disabled={!connected}
               placeholder={
@@ -961,7 +1013,12 @@ function AnswerView({
   const wide = window.matchMedia?.('(min-width: 640px)').matches ?? true;
   const saved = new Map<string, ChangeState['status']>();
   for (const b of answer.blocks)
-    if (b.type === 'agent_proposal' || b.type === 'task_proposal') saved.set(b.id, b.status);
+    if (
+      b.type === 'agent_proposal' ||
+      b.type === 'task_proposal' ||
+      b.type === 'group_agent_proposal'
+    )
+      saved.set(b.id, b.status);
   const stateOf = (id: string): ChangeState =>
     changes[id] ?? { status: saved.get(id) ?? 'proposed' };
   // A new agent and the task that needs it: one "Apply both" (the server creates the agent first).

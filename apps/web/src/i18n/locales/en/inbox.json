@@ -761,7 +761,8 @@
       "handoffs": "Why does the AI hand off chats?",
       "fix": "Fix my knowledge and hand-off rules",
       "busy": "When do new customers write?",
-      "latest": "Summarise my latest chat"
+      "latest": "Summarise my latest chat",
+      "groupAgent": "Set up an AI agent for a WhatsApp group"
     },
     "errors": {
       "noConnectionAdmin": "Ask Ezy needs an AI connection. Connect one in Settings → AI.",
@@ -888,7 +889,8 @@
       "propose_scheduled_task": "a preview of the message",
       "propose_scheduled_task_edit": "a change to a scheduled task",
       "pictures_one": "your picture",
-      "pictures_other": "your {{count}} pictures"
+      "pictures_other": "your {{count}} pictures",
+      "propose_group_agent": "a new group agent"
     },
     "summariseButton": "Summarise with Ezy",
     "readyWith": "Answer ready: {{first}}",
@@ -958,6 +960,46 @@
       "openModels": "Open AI models",
       "gotIt": "OK",
       "defaultQuestion": "What does this show?"
+    },
+    "groupAgent": {
+      "tag": "New group agent",
+      "number": "Number",
+      "group": "Group",
+      "members_one": "{{count}} member",
+      "members_other": "{{count}} members",
+      "listen": "Reads every message",
+      "listenOn": "On. It sees every member message.",
+      "listenOff": "Off. It answers only when tagged or quoted.",
+      "direct": "Direct chats",
+      "directOff": "Off. It works only in this group.",
+      "instructions": "Instructions, as you wrote them",
+      "handoff": "Hand-off rules",
+      "context": "Business context to add",
+      "items_one": "{{count}} text",
+      "items_other": "{{count}} texts",
+      "noItems": "None. You can add it on the agent’s page.",
+      "characters_one": "{{formatted}} character",
+      "characters_other": "{{formatted}} characters",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "showMoreOf": "Show more of {{what}}",
+      "showLessOf": "Show less of {{what}}",
+      "tools": "Tools from connected systems are chosen on the Connectors page.",
+      "startsOff": "It starts switched off. You turn it on, on its page.",
+      "startsOffKept": "It starts switched off. {{product}} keeps its one AI agent, so this cannot be undone here.",
+      "applying": "Setting up…",
+      "created": "Created, switched off. Open the agent to check it and turn it on.",
+      "createdKept": "Created. It stays, switched off: change it and turn it on, on its page.",
+      "openAgent": "Open agent",
+      "undone": "Undone. The agent, its texts and its group link are removed.",
+      "notUndone": "Not undone",
+      "errors": {
+        "groupTaken": "{{group}} now has another AI agent. A group can have one AI agent. Ask Ezy again to pick another group.",
+        "groupGone": "{{group}} is no longer a group of {{number}}. Ask Ezy again to pick a group.",
+        "limit": "All AI agents of this app are in use now, so a new one cannot be added.",
+        "changed": "The agent changed after it was created. Change or delete it on its page.",
+        "inUse": "The agent is on, or has chats or scheduled tasks. Turn it off on its page first, or change it there."
+      }
     }
   },
   "safety": {

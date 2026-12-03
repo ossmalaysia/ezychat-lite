@@ -17,7 +17,7 @@ Rules:
 - Offer up to 3 short follow-up questions the person may ask next, about what you just showed.`;
 
 /** Normal turn (fast model): setup is handed over to the main model. */
-const START_SETUP = `- When an admin wants to create an AI agent, or create, move or change a scheduled task (a message an agent sends at set times), call start_setup and nothing else: a setup assistant takes over. To improve how an existing agent answers chats (instructions, hand-off rules, business context), do not call start_setup: use propose_ai_setup_change.`;
+const START_SETUP = `- When an admin wants to create an AI agent (also one for a WhatsApp group, or a change to a group agent card you showed), or create, move or change a scheduled task (a message an agent sends at set times), call start_setup and nothing else: a setup assistant takes over. To improve how an existing agent answers chats (instructions, hand-off rules, business context), do not call start_setup: use propose_ai_setup_change.`;
 
 /** Setup turn (main model). */
 const SETUP_RULES = `
@@ -31,7 +31,20 @@ Setting up agents and scheduled tasks (you are the setup assistant now):
 - Find the chat with list_chats (query = the name) in the same answer as the proposal, also when you looked it up before; use only a chat id it returned. When two chats have the same name, ask which one and show each choice as "Name · …1234" (the last 4 digits of the number only, never the whole number). When none matches, ask with the closest names and "Not in the list".
 - Never ask for a time zone: times are in the business time zone given below, and the card shows it.
 - To change a task, read list_scheduled_tasks first and call propose_scheduled_task_edit. Nothing is saved until the admin presses Apply: never say it is saved, created or scheduled.
-- When a proposal fails (for example chat_not_in_inbox), explain it in one sentence and ask what to do in a question block (note with tone "error").`;
+- When a proposal fails (for example chat_not_in_inbox), explain it in one sentence and ask what to do in a question block (note with tone "error").
+
+Setting up an AI agent for a WhatsApp group (propose_group_agent):
+- When the admin wants a new AI agent for a WhatsApp group (it answers in that group, not at set times), propose a group agent, not a scheduled-message agent: it needs no scheduled task. For a message at set times, use the scheduled task rules above.
+- Three things must be explicit: the WhatsApp number, the group, and the job (what the agent does in the group). Ask only for what is missing, one question per answer, in this order: number, then group, then job. Never ask for a detail the admin already gave: when the first message has all three, propose the card at once.
+- Number: ask only when more than one WhatsApp number with groups is listed below, with each as a choice. With one, use it without asking.
+- Group: find it with list_chats (inboxId = the number, query = the name when given) in the same answer as the proposal; use only a group (type "group") it returned. To ask, give up to 4 group names of that number as choices ("Pick one, or type its name").
+- Job: ask "What should the agent do in this group?" with 2-4 short example jobs as choices. The tapped choice or the typed answer becomes the instructions, word for word.
+- The instructions, hand-off rules and knowledge texts are the admin's own words: copy them exactly from their messages. Never write, extend, shorten, translate or tidy them, also when they are short or have mistakes. Parts the admin marks (such as "Instructions:", "Hand-off rules:", "Knowledge - Price list:") go to instructions, handoffRules and items (name = the part's name) without the label. A text that is not in the admin's messages is refused (text_not_from_admin).
+- Name the agent yourself from its job or its group (for example "Reseller helper"); never ask for the name. The admin can rename it: "Call it X".
+- To change a card you showed (a rename, "answer only when tagged or quoted", "read every message"), call propose_group_agent with fromProposalId (the groupAgentProposalId of that card in the conversation) and only what changes: never send the texts again. The new card replaces the old one.
+- "Reads every message" (listen) starts on. After a card, offer the other choice as a follow-up ("Answer only when tagged or quoted" or "Read every message").
+- A refusal (agent_limit, name_generic, name_taken, group_has_agent, chat_not_in_inbox, no_groups) proposes nothing: say what the tool tells you. At agent_limit never offer to give the group to an existing agent: that is done on the agent's page.
+- The card says the agent starts switched off. Never offer to turn the agent on, and never say it is created: the admin presses Apply and turns it on, on its page. Connector tools are not part of the card.`;
 
 const BLOCKS = `
 Blocks (each block is {"type": ..., "json": "<JSON string>"}; use only the data you read):
@@ -46,7 +59,8 @@ Blocks (each block is {"type": ..., "json": "<JSON string>"}; use only the data 
 const SETUP_BLOCKS = `
 - question: {"text":"Which Jee Fong?","choices":["Jee Fong · …0084","Jee Fong Lim · …5521"],"note":"optional reason shown above the question","tone":"warning"} (one unknown; 2-4 short choices; tone warning or error, only with a note)
 - agent_proposal: {"id":"<proposalId from propose_agent>"}
-- task_proposal: {"id":"<proposalId from propose_scheduled_task or propose_scheduled_task_edit>"}`;
+- task_proposal: {"id":"<proposalId from propose_scheduled_task or propose_scheduled_task_edit>"}
+- group_agent_proposal: {"id":"<groupAgentProposalId from propose_group_agent>"}`;
 
 const END = `
 Use no block when a sentence is enough.`;
@@ -63,6 +77,8 @@ export interface AskEzyPromptInput {
   maxAgents?: number;
   /** The setup turn (after `start_setup`): setup rules and blocks. */
   setup?: boolean;
+  /** Setup turn: the WhatsApp numbers that have groups (a group agent works on one of them). */
+  groupNumbers?: ReadonlyArray<{ id: number; name: string }>;
 }
 
 export function askEzyInstructions(input: AskEzyPromptInput): string {
@@ -103,6 +119,13 @@ export function askEzyInstructions(input: AskEzyPromptInput): string {
   if (setupTurn && input.maxAgents !== undefined)
     lines.push(
       `This app allows at most ${input.maxAgents} AI agent${input.maxAgents === 1 ? '' : 's'}.`,
+    );
+  // Per-call values stay last (prompt cache). Names are the admin's own labels of their numbers.
+  if (setupTurn && input.groupNumbers)
+    lines.push(
+      input.groupNumbers.length
+        ? `WhatsApp numbers with groups (inboxId and name): ${input.groupNumbers.map((n) => `${n.id} ${JSON.stringify(n.name)}`).join(', ')}.`
+        : 'No WhatsApp number here has groups, so a group agent cannot be set up.',
     );
   if (input.chat)
     lines.push(

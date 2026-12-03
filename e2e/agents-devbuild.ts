@@ -474,6 +474,44 @@ async function mockAssist(call: AiAssistCall) {
       { type: 'task_proposal', json: JSON.stringify({ id: edit.proposalId }) },
     ]);
   }
+  // "Set up an AI agent for the group <name>. Instructions: <text>" → a group agent card through the real tool
+  // (the instructions are the admin's own words; "Call it <name>" then renames the open card).
+  const groupAgent = /agent for the group (.+?)\. Instructions: ([\s\S]+)$/i.exec(text.trim());
+  if (groupAgent) {
+    const listed = await runAssistTool(call, 'list_chats', { query: groupAgent[1] });
+    const group = ((listed.chats as Array<FoundChat & { type?: string }>) ?? []).find(
+      (c) => c.type === 'group',
+    );
+    if (!group) return answer('group=not-found');
+    const made = await runAssistTool(call, 'propose_group_agent', {
+      name: `${groupAgent[1]} helper`,
+      chatJid: group.jid,
+      instructions: groupAgent[2],
+    });
+    if (!made.groupAgentProposalId) return answer(`group_agent=${String(made.error ?? 'failed')}`);
+    return answer('Here is the new group agent. Nothing changes until you apply it.', [
+      { type: 'group_agent_proposal', json: JSON.stringify({ id: made.groupAgentProposalId }) },
+    ]);
+  }
+  const rename = /^Call it (.+)$/i.exec(text.trim());
+  const openCard = [...call.messages]
+    .reverse()
+    .map((m) =>
+      typeof m.content === 'string'
+        ? /groupAgentProposalId (\S+), proposed\]/.exec(m.content)?.[1]
+        : undefined,
+    )
+    .find(Boolean);
+  if (rename && openCard) {
+    const made = await runAssistTool(call, 'propose_group_agent', {
+      fromProposalId: openCard,
+      name: rename[1],
+    });
+    if (!made.groupAgentProposalId) return answer(`group_agent=${String(made.error ?? 'failed')}`);
+    return answer('Renamed. Nothing changes until you apply it.', [
+      { type: 'group_agent_proposal', json: JSON.stringify({ id: made.groupAgentProposalId }) },
+    ]);
+  }
   return answer('mock-ask-ezy: no script for this question');
 }
 

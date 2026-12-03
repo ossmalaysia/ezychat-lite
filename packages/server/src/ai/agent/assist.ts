@@ -28,6 +28,7 @@ export const ASSIST_BLOCK_TYPES = [
   'question',
   'agent_proposal',
   'task_proposal',
+  'group_agent_proposal',
 ] as const;
 
 /**
