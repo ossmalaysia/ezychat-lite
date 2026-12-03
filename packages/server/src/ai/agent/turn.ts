@@ -20,6 +20,13 @@ import { isMalformedAnswer } from './models.js';
  */
 export const AGENT_MAX_STEPS = 8;
 
+/**
+ * The whole agent turn's time bound (every model call and tool call of one reply). 120 s, was 60 s
+ * with 4 steps: a measured 6-step connector turn took 42 s, so 8 steps do not fit 60 s. A turn cut
+ * by the bound hands the chat over although its tools may already have changed data.
+ */
+export const AGENT_TURN_TIMEOUT_MS = 120_000;
+
 /** The structured decision, strict-schema friendly (every field present; null when unused). */
 const DecisionOutput = z.object({
   reply: z.string(),

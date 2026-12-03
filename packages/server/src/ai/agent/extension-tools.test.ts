@@ -177,3 +177,52 @@ it('marks a tool that changes data in its chat line and audits each call, ok or 
     ['agentId', 'chatJid', 'ms', 'ok', 'source', 'tool'].sort(),
   );
 });
+
+it('does not audit a change tool in a turn without a chat, and an audit failure never fails the tool', async () => {
+  const rows: unknown[][] = [];
+  let broken = false;
+  const db = {
+    prepare: () => ({
+      run: (...args: unknown[]) => {
+        if (broken) throw new Error('SQLITE_BUSY');
+        rows.push(args);
+      },
+    }),
+  };
+  const portal: ServerExtension = {
+    name: 'portal',
+    agentTools: async () => ({
+      tools: { create_customer: tool({ inputSchema: z.object({}), execute: async () => 'ok' }) },
+      info: {
+        create_customer: { title: 'Create a customer', sourceLabel: 'Portal', change: true },
+      },
+    }),
+  };
+  const ctx = { extensions: [portal], bus: new Bus(), log, db } as unknown as AppContext;
+  const run = async (chatJid: string | null) => {
+    let failed = 0;
+    const turn = await extensionAgentTools(
+      ctx,
+      log,
+      { ...input(), chatJid },
+      { onFailure: () => failed++ },
+    );
+    const execute = turn.tools.create_customer!.execute as (
+      i: object,
+      o: object,
+    ) => Promise<unknown>;
+    const output = await execute({}, { toolCallId: '1', messages: [] });
+    return { output, failed, turnFailed: turn.failed(), used: turn.used() };
+  };
+  // Try it (no chat): the extension reports the tool as not run, so nothing is audited.
+  expect((await run(null)).output).toBe('ok');
+  expect(rows).toHaveLength(0);
+  // The audit write fails: the change worked, so the tool is ok and keeps its chat line.
+  broken = true;
+  const result = await run('customer@s.whatsapp.net');
+  expect(result).toMatchObject({ output: 'ok', failed: 0, turnFailed: false });
+  expect(result.used).toEqual([
+    { title: 'Create a customer', sourceLabel: 'Portal', change: true },
+  ]);
+  expect(rows).toHaveLength(0);
+});

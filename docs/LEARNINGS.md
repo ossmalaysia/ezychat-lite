@@ -1676,7 +1676,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 ## AI sales agent
 
 - "The AI says it has no tools" is a set-up timeout, not a model fault: the log has "connector too slow, left out of
-  turn" (Enterprise 7 s) or `ai_tools_setup_failed` (core `AGENT_TOOLS_SETUP_MS`, 10 s). Measure the partner's open +
+  turn" (Enterprise 7 s) or `ai_tools_setup_timeout` (core `AGENT_TOOLS_SETUP_MS`). Measure the partner's open +
   tool list time (connector Check now) before changing the prompt; an expired sign-in adds a refresh on top.
 - Two set-up limits nest: an extension's per-system limit must stay below the core's `AGENT_TOOLS_SETUP_MS`, or the
   core drops every system of that extension together. Derive the inner limit from the exported core value, never

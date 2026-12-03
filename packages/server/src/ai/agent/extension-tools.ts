@@ -316,20 +316,35 @@ export async function extensionAgentTools(
               'AI tool call',
             );
             // Who changed what, where and whether it worked: ids and names only, never the input.
-            if (change)
-              audit(ctx.db, {
-                userId: null,
-                action: 'ai.tool_change',
-                ip: null,
-                meta: {
-                  agentId: input.agentId ?? null,
-                  chatJid: input.chatJid,
-                  tool: name,
-                  source: ext.name,
-                  ok,
-                  ms,
-                },
-              });
+            // Never for a turn without a chat (Try it reports a change tool as not run), and a
+            // failed audit write never turns a change that worked into a failed tool.
+            if (change && input.chatJid !== null) {
+              try {
+                audit(ctx.db, {
+                  userId: null,
+                  action: 'ai.tool_change',
+                  ip: null,
+                  meta: {
+                    agentId: input.agentId ?? null,
+                    chatJid: input.chatJid,
+                    tool: name,
+                    source: ext.name,
+                    ok,
+                    ms,
+                  },
+                });
+              } catch (error) {
+                log.warn(
+                  {
+                    event: 'ai_tool_audit_failed',
+                    tool: name,
+                    source: ext.name,
+                    errName: errName(error),
+                  },
+                  'AI tool change not audited',
+                );
+              }
+            }
             ctx.bus.emit('ai:tool_call', {
               agent: input.agent,
               ...(input.agentId === undefined ? {} : { agentId: input.agentId }),

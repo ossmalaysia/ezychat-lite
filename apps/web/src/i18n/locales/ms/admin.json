@@ -183,6 +183,7 @@
       "aiDocumentUpdate": "Konteks perniagaan disunting",
       "aiDocumentRemove": "Konteks perniagaan dibuang",
       "aiHandoff": "AI menyerahkan sembang kepada pasukan",
+      "aiToolChange": "AI mengubah data dalam sistem yang disambungkan",
       "aiResolve": "AI menyelesaikan sembang",
       "aiVoiceUpdate": "Tetapan mesej suara diubah",
       "aiVoiceModelDownload": "Muat turun model suara dimulakan",

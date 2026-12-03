@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An AI agent can do more in one reply: up to 8 steps instead of 4, so one request through a connector (for example find the customer, create the deal, draft the quotation) fits in one answer.
+- An AI reply may now take up to 2 minutes when it uses several steps (was 1 minute).
 - When the AI changes something in a connected system, the chat line now says "AI did: …" instead of "AI looked up …", and Audit keeps a row for each such change (which tool, which chat, worked or failed; never the content).
 
 ### Fixed
