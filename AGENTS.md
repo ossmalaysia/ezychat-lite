@@ -324,7 +324,7 @@ audited with the word; `GET` adds the words of every agent's non-Internal Busine
 (hook, marks layer behind the box, card, Fix N / Ctrl+J / Undo), `admin/FixEnglishSection.tsx`; the composer turns the
 browser's own `spellCheck` off while it marks spelling.
 
-**Live translate** (design `docs/features/live-translate/design.md`, lasting rules and decision log
+**Live translate** (archived design `git show 9dbc3381:docs/features/live-translate/design.md`, lasting rules and decision log
 `docs/live-translate.md`: read it before changing Live translate and add a decision line when you change a rule).
 Migration 046, `live-translate/` (`repo.ts` is its only SQL, `service.ts`, `routes.ts`), shared contract
 `packages/shared/src/live-translate.ts`. Admin switch `live_translate` {enabled (default on), dailyLimit (200, 0 =

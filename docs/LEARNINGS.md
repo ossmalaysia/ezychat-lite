@@ -189,6 +189,9 @@ into AGENTS.md.
   object"): clone the folder from `main`, record the folder's last commit there (`git log -1 -- <folder>`) as the
   baseline revision, and say in `design.md` why it differs. In a cloud container the repo's `@playwright/test` may want a
   browser that is not installed: run mock shot scripts with `PW_CHROMIUM=/opt/pw-browsers/chromium-*/chrome-linux*/chrome`.
+- In a mock's stand-in routes, `requireAdmin` / `requireUser` are factories: write `preHandler: requireAdmin(ctx)`. Passing
+  the bare function makes Fastify wait for a `done` that never comes, so the request hangs with no error (Playwright
+  shows only a timeout). Curl the stand-in route once before running a shot script.
 - A route that raises `bodyLimit` above the app's 1 MB checks the session in `onRequest`, never `preHandler`: Fastify
   reads and parses the body before `preHandler`, so anyone without a session could send large bodies. Prove it with a
   non-JSON large body that answers 401, not 400.
