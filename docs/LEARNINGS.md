@@ -730,7 +730,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   is already staged) makes `git add` stage nothing: chain `git add … && git commit`, never with `;`, and read
   `git show --stat HEAD` after the commit.
 - A release PR opened before later merges is rebuilt on a fresh `origin/main` (bump, `version:sync`, lockfile,
-  changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
+  changelog heading), never rebased. When its number must stay (the owner's merge word names it), merge
+  `origin/main` into its branch instead and prove the same result: `git diff origin/main --stat` shows only the
+  version files, `package-lock.json` and `CHANGELOG.md`, every unreleased entry sits under the version heading
+  with today's date, and `node scripts/release-notes.mjs v<version>` prints them; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
   of a table row garbled the whole file. Before a release, check `main`'s own CI and run e2e + links on it.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
   `gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs` (job id from `gh run view <id> --json jobs`).
