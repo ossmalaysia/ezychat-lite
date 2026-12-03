@@ -15,6 +15,7 @@ export {
 } from './extensions.js';
 export {
   AGENT_TOOL_NAME,
+  AGENT_TOOLS_SETUP_MS,
   CORE_AGENT_TOOL_NAMES,
   ToolHandoverError,
   type AgentKind,

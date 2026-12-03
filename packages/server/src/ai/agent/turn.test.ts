@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MockLanguageModelV4 } from 'ai/test';
 import { AI_FULL_CONTEXT_CHARACTERS } from '../knowledge.js';
 import { chatTools } from './tools.js';
-import { runAgentTurn, userContent } from './turn.js';
+import { AGENT_MAX_STEPS, runAgentTurn, userContent } from './turn.js';
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -97,10 +97,24 @@ describe('runAgentTurn', () => {
     expect(model.doGenerateCalls[0]!.tools ?? []).toEqual([]);
   });
 
-  it('stops after four model steps without a decision', async () => {
-    const model = new MockLanguageModelV4({ doGenerate: () => Promise.resolve(toolCall('again')) });
-    await expect(runAgentTurn(turn(model))).rejects.toThrow();
-    expect(model.doGenerateCalls.length).toBeLessThanOrEqual(4);
+  it('gives a turn 8 model steps and takes the tools away on the last one', async () => {
+    // Seven steps of tool calls (customer, deal, quotation and checks), then the decision.
+    const calls = Array.from({ length: AGENT_MAX_STEPS - 1 }, (_, i) => toolCall(`step ${i}`));
+    const model = new MockLanguageModelV4({
+      doGenerate: [
+        ...calls,
+        answer({ reply: 'Quotation Q1 is ready.', action: 'answer', handoffReason: null }),
+      ],
+    });
+    const result = await runAgentTurn(turn(model));
+    expect(AGENT_MAX_STEPS).toBe(8);
+    expect(result.steps).toBe(8);
+    expect(result.toolCalls).toHaveLength(7);
+    expect(result.decision.reply).toBe('Quotation Q1 is ready.');
+    // Only the last step is told not to call a tool, so the turn always ends with a decision.
+    const choices = model.doGenerateCalls.map((c) => c.toolChoice?.type ?? 'auto');
+    expect(choices.slice(0, 7)).toEqual(Array(7).fill('auto'));
+    expect(choices[7]).toBe('none');
   });
 
   it('throws when the reply is cancelled (never ends quietly)', async () => {
@@ -143,6 +157,44 @@ describe('runAgentTurn', () => {
     expect(model.doGenerateCalls).toHaveLength(2);
   });
 
+  it('asks only for the decision again when tools already ran: no tool runs twice', async () => {
+    let executed = 0;
+    const bad = answer({ reply: 'Done', action: 'refund_everything', handoffReason: null });
+    const model = new MockLanguageModelV4({
+      doGenerate: [
+        toolCall('delivery fee'),
+        bad,
+        answer({ reply: 'Delivery is RM15.', action: 'answer', handoffReason: null }),
+      ],
+    });
+    const base = turn(model);
+    const search = base.tools.search_business_context!;
+    const tools = {
+      ...base.tools,
+      search_business_context: {
+        ...search,
+        execute: (...args: unknown[]) => {
+          executed++;
+          return (search.execute as (...a: unknown[]) => unknown)(...args);
+        },
+      },
+    } as typeof base.tools;
+    const timings: { steps: number; retries: number }[] = [];
+    const result = await runAgentTurn({ ...base, tools, onTiming: (t) => timings.push(t) });
+    expect(result.decision.reply).toBe('Delivery is RM15.');
+    // The tool ran once; the second attempt was one model call that could not call a tool.
+    expect(executed).toBe(1);
+    expect(model.doGenerateCalls).toHaveLength(3);
+    expect(result).toMatchObject({ toolCalls: ['search_business_context'], steps: 3, retries: 1 });
+    expect(timings).toEqual([expect.objectContaining({ steps: 3, retries: 1 })]);
+    const again = model.doGenerateCalls[2]!;
+    expect(again.toolChoice).toEqual({ type: 'none' });
+    // It saw the tool's result from the first attempt and the request for the format.
+    const prompt = JSON.stringify(again.prompt);
+    expect(prompt).toContain('Delivery costs RM15');
+    expect(prompt).toContain('Return the decision now');
+  });
+
   it('never asks again after a service error or at the step limit', async () => {
     const failing = new MockLanguageModelV4({
       doGenerate: () => Promise.reject(Object.assign(new Error('boom'), { name: 'TypeError' })),
@@ -153,7 +205,7 @@ describe('runAgentTurn', () => {
       doGenerate: () => Promise.resolve(toolCall('again')),
     });
     await expect(runAgentTurn(turn(looping))).rejects.toThrow();
-    expect(looping.doGenerateCalls.length).toBeLessThanOrEqual(4);
+    expect(looping.doGenerateCalls.length).toBeLessThanOrEqual(AGENT_MAX_STEPS);
   });
 });
 

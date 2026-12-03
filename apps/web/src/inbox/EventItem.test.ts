@@ -84,6 +84,13 @@ describe('describeEvent', () => {
     ).toBe('Jee Fong handed this chat to the team: a look-up in a connected system failed');
   });
 
+  it('says "AI did" for a connector tool that changed data, never "looked up"', () => {
+    const payload = { title: 'Create a customer', sourceLabel: 'Service portal', change: true };
+    expect(describeEvent(event('ai_tool_used', 3, payload), dir)).toBe(
+      'AI did: Create a customer · Service portal',
+    );
+  });
+
   it('says the AI added a row to a Google Sheets tab', () => {
     const payload = {
       title: 'Add a row to Claims',

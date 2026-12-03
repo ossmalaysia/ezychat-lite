@@ -90,6 +90,9 @@ export function describeEvent(e: ChatEvent, dir: Directory): string {
       // Google Drive: "AI saved a file to Google Drive". Reads use the generic look-up line.
       if (used.data.drive?.action === 'saved')
         return i18n.t('inbox:events.driveFileSaved', { source });
+      // A tool that changed data (created a customer, drafted a quotation): never "looked up".
+      if (used.data.change)
+        return i18n.t('inbox:events.aiToolChanged', { title: used.data.title, source });
       return i18n.t('inbox:events.aiToolUsed', { title: used.data.title, source });
     }
   }

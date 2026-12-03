@@ -10,6 +10,9 @@ into AGENTS.md.
 
 ## Working method
 
+- Write a check's result in the log only after the tool call that verifies it has returned. Never send the
+  verification and the log line in the same batch: the line then holds a figure nobody read.
+
 - The owner's test environment `start.ps1` serves the main folder's branch only. To hand over a branch that lives in
   a worktree, run the same server command from the worktree (`--data D:\dev\test-env\lite\data --port 7491 --fake-wa
 --mode dev`, plus `--max-agents 2` for a multi-agent path) after checking the branch adds no migration to that kept
@@ -442,6 +445,10 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   `apps/web/src/askezy/test-panel.tsx`); a copied block of 10 lines in a small PR is enough to fail the gate.
   Write this into the brief of a subagent that adds a test file next to a similar one, and compare the new test's
   set-up with its neighbour before the push: an agent copies the neighbour's set-up by default.
+
+- Never run a bare `git stash pop`. Check that `git stash push` printed "Saved working directory" (it saves nothing
+  when the paths have no change it can stash, and a hidden error looks the same), then restore by name
+  (`git stash pop "stash^{/<your message>}"`). The top stash can be weeks old and belong to other work.
 
 - The merge rule is enforced twice: AGENTS.md text and the PreToolUse hook `.claude/hooks/merge-gate.mjs` (denies the CLI
   merge command, GitHub auto-merge and pushes to main; allows the MCP merge only on the owner's newest-message merge word
@@ -995,7 +1002,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   report states only what was checked: no "McAfee blocks" for a file nobody saw blocked, no signature claim for a Mac file.
 - The releasing session submits the new installers to McAfee on the same "release" word; a session that stops after the
   `--dry-run` leaves the version "Not submitted" and its promote blocked for days. Check `results.json`, never the
-  dry-run screenshots, before saying a file went out.
+  dry-run screenshots, before saying a file went out. `--edition all` sends only the newest release of each edition:
+  compare the record with `gh release list` first and give each skipped Lite draft its own `--version` run.
 - A script that starts Windows `powershell` removes `PSModulePath` from the child's environment: PowerShell 7 passes on
   its own value, and then `Get-AuthenticodeSignature` and `Compress-Archive` do not load. Test such a script from the
   shell that its instructions name, not only from Bash.
@@ -1688,6 +1696,32 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- "The AI says it has no tools" is a set-up timeout, not a model fault: the log has "connector too slow, left out of
+  turn" (Enterprise 7 s) or `ai_tools_setup_timeout` (core `AGENT_TOOLS_SETUP_MS`). Measure the partner's open +
+  tool list time (connector Check now) before changing the prompt; an expired sign-in adds a refresh on top.
+- Two set-up limits nest: an extension's per-system limit must stay below the core's `AGENT_TOOLS_SETUP_MS`, or the
+  core drops every system of that extension together. Derive the inner limit from the exported core value, never
+  from a second fixed number.
+- A limit never stands alone. When you raise a step count or a wait, list every time bound around it (the turn's
+  bound in each provider mode, Try it, scheduled turn, previews) and raise or check each in the same change.
+- A new audit action needs its Activity label in the same change: `LABEL_KEYS` in `apps/web/src/admin/audit-actions.ts`,
+  the three `admin` catalogs and `SERVER_ACTIONS` in its test. Else Activity shows an English fallback.
+- A record written beside a tool call (audit, chat line) gets its own try/catch: its failure must never change
+  whether the tool counts as ok. Do not write it for a turn without a chat (Try it reports a change as not run).
+- An Ask Ezy complaint cannot be read back: the panel keeps no conversation after a reload. Read what was saved
+  (Activity rows with `via` and reason, the agent's preset and texts), then send the same request to `POST /api/ask-ezy`
+  on a Dev Build with the real model and read the answer. A refusal there is usually a rule in `docs/ask-ezy.md`.
+- A retry of a model turn must not repeat its tools once one of them can change data. Keep the attempt's messages
+  (`step.response.messages`) and ask only for the decision again with `toolChoice: 'none'`; a whole-turn retry is safe
+  only while no tool ran.
+- A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
+  connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
+  "last step has no answer" hand-over show only there.
+- A turn's last step must not offer tools. A tool call there leaves no decision (`AI_NoOutputGeneratedError`), and the
+  chat is handed over although the tools before it changed data. When a failed turn is logged, log the tools that ran.
+- A new optional field on `AiToolUsedPayload` is lost unless `ChatService.addAiToolUsed` copies it: that function
+  builds the stored payload field by field. Check the stored event, not only the tool wrapper.
+
 - A model never carries file bytes: give it opaque per-turn handles (`ai/agent/turn-files.ts`), keep the bytes in a store made per `agentTurnTools` call, and check chat, size and sniffed type when a handle comes back. Never fetch a URL a tool returns, and fill a file's type only from schema markers (`contentEncoding`, `contentMediaType`, sibling `content_type`/`mime_type`), never from property-name guesses.
 - A name the model must pass back (a file handle) has to be shown to it in the tool's own description (`Images in this chat: file_1 (image/png, 84 KB), …`, as Drive does with its labels), for extension tools too (`describedWithFiles`): the conversation only says `[image]`, and a real model otherwise says it "cannot access the attachment" and hands over. Test it with the real model and no hint in the agent's role text; a mock that passes the handle proves nothing here.
 - A new per-tool field on connector agent settings must be kept by the writer that rebuilds `tools_json` (`putAgentSettings`), or the next save of another field silently drops it; and an input-typed zod default (`groupTools`) makes older callers' types fail, so type the writer's body with the optional field.
@@ -2108,11 +2142,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   that renders the shell without it, and an error boundary hides the crash from most of them. Before the push, search
   the tests for `<App />` / `<AppShell` and run those files, not only the tests of the component you changed.
 
-- A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
-
 - A change made outside a page (Ask Ezy's Apply, MCP, another admin) needs two things to show on an open page: the
   writer invalidates the queries (`refreshAiSetup`), and a page that copies query data into its own form state follows
   the server for every box the user did not edit. Query invalidation alone does not change a `useState` draft.
+
+- A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
 - A length rule on a form that another service also checks (Send feedback → licence portal `/v1/feedback`) is relaxed in the receiver first, deployed, then in the apps; otherwise the app accepts what the receiver still answers 400 to.
 
 - A link or label built from a URL id (`&agent=3`, `from=agent:3`) is checked against the same list the page uses
