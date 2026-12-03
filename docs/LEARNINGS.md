@@ -1687,6 +1687,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   the three `admin` catalogs and `SERVER_ACTIONS` in its test. Else Activity shows an English fallback.
 - A record written beside a tool call (audit, chat line) gets its own try/catch: its failure must never change
   whether the tool counts as ok. Do not write it for a turn without a chat (Try it reports a change as not run).
+- An Ask Ezy complaint cannot be read back: the panel keeps no conversation after a reload. Read what was saved
+  (Activity rows with `via` and reason, the agent's preset and texts), then send the same request to `POST /api/ask-ezy`
+  on a Dev Build with the real model and read the answer. A refusal there is usually a rule in `docs/ask-ezy.md`.
 - A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
   connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
   "last step has no answer" hand-over show only there.
