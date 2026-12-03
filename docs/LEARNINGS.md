@@ -1670,6 +1670,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- AI work that must not be lost (every message of a listening group) is driven from a cursor saved in the database and moved only after the work is handled; an in-memory batch or a capped queue loses messages on restart, overflow or a provider failure, and no prompt wording can recover them.
 - A prompt fact like "Today is <date>" is not the clock: any AI that plans times (scheduled tasks, bookings) needs the current time and the next allowed step, or it guesses (Ask Ezy offered 6:00 PM for "1 min later").
 - A read tool the assistant needs to explain the app's own actions (which scheduled task sent a message) belongs in the normal Ask Ezy turn, not only the setup turn, and the message reader must name the sender kind (`scheduledTask`); otherwise Ezy answers "why was this sent" with a guess.
 

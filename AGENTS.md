@@ -165,7 +165,7 @@ rebuilds `ai_agents` without the inbox UNIQUE), but only one answers its direct 
 new agent there starts group-only); each group names its agent in `ai_group_chats.agent_id` (`PUT
 /api/ai/agents/:agentId/group-chats`, 409 `group_has_agent`; `PUT /api/chats/:jid/ai-group` {enabled, agentId?, listen?},
 400 `agent_required`). `listen` ("Reads every message") starts a turn 8 s after the last live member message of a batch
-(no tag needed, `no_reply` allowed; loop guard = 10 AI messages with no person's message between them); table `ai_agents` (`ai/agents.ts` is its only SQL: name and on/off stay on the `kind='ai'`
+(no tag needed, `no_reply` allowed; loop guard = 10 AI messages with no person's message between them; no-drop redesign, not yet built: `docs/ai-group-listen.md`); table `ai_agents` (`ai/agents.ts` is its only SQL: name and on/off stay on the `kind='ai'`
 `users` row, preset `sales|faq|custom`, `instructions`/`handoff_rules` NULL = preset defaults, a saved blank
 stays blank). Each agent owns its Business context items and setup versions (`agent_id`; every item SQL has
 `AND agent_id = ?`) and answers only chats of its inbox (`agentForChat`; an AI assignee outside its inbox is
