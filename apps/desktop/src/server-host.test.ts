@@ -325,10 +325,14 @@ describe('nightly updates hook (Windows service only)', () => {
   const service = ['--data', 'C:\\ProgramData\\wa-team-inbox', '--mode', 'service'];
 
   it('finds the runner inside app.asar next to the unpacked launcher', () => {
+    // join() uses the OS separator: compare with forward slashes on every OS.
+    const posix = (p: string) => p.replaceAll('\\', '/');
     expect(
-      nightlyModulePath('/opt/EzyChat Lite/resources/app.asar.unpacked/dist/server-host.cjs'),
+      posix(
+        nightlyModulePath('/opt/EzyChat Lite/resources/app.asar.unpacked/dist/server-host.cjs'),
+      ),
     ).toBe('/opt/EzyChat Lite/resources/app.asar/dist/updater/nightly.js');
-    expect(nightlyModulePath('/repo/apps/desktop/dist/server-host.cjs')).toBe(
+    expect(posix(nightlyModulePath('/repo/apps/desktop/dist/server-host.cjs'))).toBe(
       '/repo/apps/desktop/dist/updater/nightly.js',
     );
   });
