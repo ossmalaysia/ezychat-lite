@@ -896,9 +896,6 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Build, tooling and Windows
 
-- In a new worktree, `npm run e2e:electron-links` needs `npm run build -w @ezychat/desktop` first (`npm run e2e`
-  builds only the web app). Without it the run ends with "Timeout 30000ms exceeded while waiting for event window",
-  which looks like a slow PC. Check that `apps/desktop/dist` exists before you run it again.
 - To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
   with `--mode dev --fake-wa --max-inboxes 3 --max-agents 3`; Lite's limit of 1 hides every "new agent" path.
 
@@ -1085,7 +1082,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `WIN_SIGN_MODE=command WIN_SIGN_COMMAND="node <script that appends {file} to a list> {file}"` and
   `npx electron-builder --config electron-builder.yml --dir` in `apps/desktop`; expect WinSW, cloudflared
   and the app exe.
-- `npm run e2e:electron-links` in a fresh worktree needs `npm run build -w @ezychat/desktop` first (the shell
+- `npm run e2e:electron-links` in a fresh worktree needs `npm run build -w @ezychat/desktop` first; without it the
+  run ends with "Timeout 30000ms exceeded while waiting for event window", which looks like a slow PC (the shell
   loads `apps/desktop/dist/window.js`): without it the window never opens (`firstWindow` timeout, no other error).
   If `node_modules/electron/path.txt` is empty, run `node node_modules/electron/install.js`.
 - Never name a source folder `release-*` or `release`: ESLint ignores `**/release-*/**` (installer output)
