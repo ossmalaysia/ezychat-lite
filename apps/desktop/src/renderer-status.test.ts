@@ -264,4 +264,79 @@ describe('status page', () => {
     pushSections([]);
     expect(host.hidden).toBe(true);
   });
+
+  it('shows the nightly switch, saves only { enabled, time } and explains blocked states', async () => {
+    document.documentElement.innerHTML = html.replace(/<script[\s\S]*?<\/script>/g, '');
+    const noop = () => {};
+    let nightly: Record<string, unknown> = {
+      enabled: false,
+      time: '03:00',
+      timeZone: 'Asia/Kuala_Lumpur',
+      blocked: null,
+      available: '1.2.3',
+      nextAt: null,
+      waiting: null,
+      last: { status: 'rolled_back', from: '1.0.0', version: '1.1.0', at: '2026-12-02T19:04:00Z' },
+    };
+    const setNightlyUpdates = vi.fn(async (change: { enabled: boolean; time: string }) => {
+      nightly = { ...nightly, ...change, nextAt: change.enabled ? '2026-12-03T19:00:00Z' : null };
+    });
+    Object.assign(window, {
+      wati: {
+        getStatus: async () => ({ ...status, locale: 'en', strings: statusStrings('en'), nightly }),
+        onStatusChanged: noop,
+        openMain: noop,
+        openLogs: noop,
+        resetAdmin: noop,
+        enableService: noop,
+        disableService: noop,
+        startService: noop,
+        stopService: noop,
+        setKeepInTray: async () => {},
+        setNightlyUpdates,
+      },
+      watiUpdates: {
+        getState: async () => updateState,
+        check: async () => updateState,
+        onChanged: noop,
+        openDownload: noop,
+        openRelease: noop,
+      },
+    });
+    vi.spyOn(window, 'setInterval').mockImplementation((() => 0) as typeof window.setInterval);
+    new window.Function(script)();
+    await flush();
+    await flush();
+    const $ = (id: string) => document.getElementById(id)!;
+    expect(($('nightly') as HTMLElement).hidden).toBe(false);
+    expect($('nightly-state').textContent).toMatch(/^Off: new versions wait/);
+    expect(($('nightly-time-row') as HTMLElement).hidden).toBe(true);
+    expect(($('nightly-failed') as HTMLElement).hidden).toBe(false);
+    expect($('nightly-failed').textContent).toMatch(
+      /v1\.1\.0 did not start, so EzyChat Lite went back to v1\.0\.0/,
+    );
+
+    const on = $('nightly-on') as HTMLInputElement;
+    on.checked = true;
+    on.dispatchEvent(new Event('change'));
+    await flush();
+    await flush();
+    await flush();
+    expect(setNightlyUpdates).toHaveBeenCalledWith({ enabled: true, time: '03:00' });
+    expect(($('nightly-time-row') as HTMLElement).hidden).toBe(false);
+    expect($('nightly-zone').textContent).toBe('business time (Asia/Kuala_Lumpur)');
+    expect($('nightly-state').textContent).toMatch(/^Next install: v1\.2\.3 at /);
+
+    nightly = { ...nightly, enabled: false, blocked: 'needs_service', last: null };
+    setNightlyUpdates.mockRejectedValueOnce(new Error('nope'));
+    const time = $('nightly-time') as HTMLSelectElement;
+    time.value = '01:00';
+    time.dispatchEvent(new Event('change'));
+    await flush();
+    await flush();
+    await flush();
+    expect($('nightly-state').textContent).toBe('Could not save. Try again.');
+    expect($('nightly-blocked').textContent).toMatch(/^Needs the background service/);
+    expect(on.disabled).toBe(true);
+  });
 });

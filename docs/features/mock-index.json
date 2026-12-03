@@ -6,15 +6,29 @@
     "olderReferences": "git-history"
   },
   "latestConfirmed": {
-    "feature": "ask-ezy-image",
-    "gitRevision": "61269cb4650263573d992e5e8766ebb7792367e1",
-    "mock": "docs/features/ask-ezy-image/mock/index.html",
-    "design": "docs/features/ask-ezy-image/design.md",
-    "confirmedAt": "2026-11-27",
-    "confirmation": "Owner (Jazz) confirmed 2026-11-27 with one word, \"Yes\", relayed by the master session, to five points for Lite, Enterprise and Cloud alike: at most 2 pictures per question; a picture is sent only with its own question (later turns carry a text note); a picture with no words asks \"What does this show?\"; no daily picture cap in Lite (Cloud counts about 1,500 tokens per picture against its daily AI limit); camera photos as well as screenshots.",
-    "note": "Clone of ai-models-per-task (02f8a831) with pictures in the Ask Ezy panel; changed to 2 pictures after the confirmation. Inherits ai-models-per-task coverage gaps."
+    "feature": "nightly-updates",
+    "gitRevision": "d2180e567ea66c55457163072b5682f221d1b88e",
+    "mock": "docs/features/nightly-updates/mock/index.html",
+    "design": "docs/features/nightly-updates/design.md",
+    "confirmedAt": "2026-12-03",
+    "confirmation": "Owner (Jazz) said \"just implement and release\" on 2026-12-03 after the Settings and Status & Service mocks; defaults off and first night after a release.",
+    "note": "Clone of ask-ezy-image (3982f2ba) plus App updates in Settings → General; the status-window mock lives in status-mock/. Inherits ask-ezy-image coverage gaps."
   },
   "proposals": [
+    {
+      "feature": "nightly-updates",
+      "creationOrder": 55,
+      "createdAt": "2026-12-03",
+      "design": "docs/features/nightly-updates/design.md",
+      "mock": "docs/features/nightly-updates/mock/index.html",
+      "status": "confirmed",
+      "baselineFeature": "ask-ezy-image",
+      "baselineGitRevision": "3982f2babcd91c2df32eac6795e7b8ac22290773",
+      "coverage": "Full clone of the confirmed ask-ezy-image mock plus Settings → General → App updates: switch (off by default), Install at 00:00–05:00, next install / up to date / waiting for sends, last night's success or roll-back, greyed with reason for no background service (this computer or another one) and not installed; 1280/360, light/dark, en/ms/zh-CN (nightly-updates-shots.mjs, 42 shots, docs/features/nightly-updates/screenshots). Plus the desktop Status & Service window's App updates card with the same switch (status-mock/, real status.html/css/js with a fake bridge; 680 px, light/dark, en/ms/zh-CN, 17 shots in screenshots/status-window). Owner chose both places 2026-12-03. Gap: closing/reopening the tray window around the install is described in design.md §3.7, checked in a Dev Build.",
+      "note": "Requested 2026-12-03. Retention: six counted folders, so live-translate (oldest, order 47) is removed; its lasting design is docs/live-translate.md (mock: git show 9dbc3381:docs/features/live-translate/). Counted now: mcp-resolve-chat, ai-models-per-task, mcp-for-members, ask-ezy-image, nightly-updates. template-store stays (live tooling).",
+      "confirmedAt": "2026-12-03",
+      "confirmation": "Owner (Jazz) said \"just implement and release\" on 2026-12-03 after the mock: taken as confirmation with off by default and the first night after a release; Windows service only at first."
+    },
     {
       "feature": "ai-file-handles",
       "creationOrder": 54,
@@ -103,12 +117,12 @@
       "creationOrder": 47,
       "createdAt": "2026-11-19",
       "design": "docs/features/live-translate/design.md",
-      "mock": "docs/features/live-translate/mock/index.html",
+      "mock": null,
       "status": "confirmed",
       "baselineFeature": "app-navigation",
       "baselineGitRevision": "dc0d5ce640bd06322a86a423a25c88f3f54e58f8",
       "coverage": "Full app clone of the confirmed app-navigation reference; Live translate as decided by the owner 2026-11-19 (same labels and protected items as Cloud PR #107): Translate button per person and chat, bar (customer language shared per chat, detected, mixed \"中文 + English\", Show originals, Languages popover with usage and Turn off), translated bubbles (Translated from … · Show original; 70 % rule keeps mostly-Malay text), Customer will get · 中文 preview (no back-translation; Kept unchanged chips; Send, Edit translation, Send original instead, Keep editing), Sent in … · Show sent text, Written in … · Show what was typed, Sent without translation, refused (RM1,260.00 became RM4,260.00), daily limit used, no connection, no AI, failed with Try again, off-state hint, group with one outgoing language, admin switch off, Send without preview; Settings → AI card (for everyone, daily limit 200), Account → My language and Send without preview; desktop 1280 / phone 360, light/dark, en/ms/zh-CN (translate-shots.mjs, 43 shots).",
-      "note": "Requested 2026-11-19 (Lite, Enterprise, Cloud). Owner decisions 1-10 and the mock confirmed 2026-11-19; the next clone starts from this revision. Removes ask-ezy-setup (oldest counted folder; decisions in docs/ask-ezy.md) for retention; template-store stays (live tooling).",
+      "note": "Requested 2026-11-19 (Lite, Enterprise, Cloud). Owner decisions 1-10 and the mock confirmed 2026-11-19; the next clone starts from this revision. Removes ask-ezy-setup (oldest counted folder; decisions in docs/ask-ezy.md) for retention; template-store stays (live tooling). Folder removed 2026-12-03 for retention (nightly-updates); mock at git show 9dbc3381:docs/features/live-translate/.",
       "confirmedAt": "2026-11-19",
       "confirmation": "Owner (Jazz) confirmed the updated mock 2026-11-19 (\"ok mock\"), relayed by the main session, with the final decisions: the admin switch Live translate for everyone is on by default for new and updated installs, and the off-state hint \"Customer writes in 中文 · Translate\" is shown."
     },

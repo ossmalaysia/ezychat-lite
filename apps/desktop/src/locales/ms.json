@@ -188,6 +188,23 @@
       "unverifiable": "Keluaran ini tidak dapat disahkan untuk dipasang di sini. Buka butiran keluaran untuk pemasang manual.",
       "manualHelp": "Muat turun pemasang dan tutup aplikasi ini sebelum memasang. Hentikan perkhidmatan Windows sebelum memasang, kemudian mulakannya semula. Pada Mac, buang perkhidmatan sebelum memasang dan dayakannya semula selepas itu untuk menyegarkan salinan aplikasi yang dilindungi. Akaun, sembang dan tetapan anda dikekalkan.",
       "openFailed": "Kemas kini tidak dapat dibuka."
+    },
+    "nightly": {
+      "enable": "Pasang kemas kini setiap malam",
+      "at": "Pasang pada",
+      "businessTime": "waktu perniagaan ({{zone}})",
+      "next": "Pemasangan seterusnya: v{{version}} pada {{time}}. {{product}} bermula semula sendiri; chat berhenti kira-kira 2 minit dan mesej WhatsApp baharu tiba sejurus selepas itu.",
+      "upToDate": "Anda sudah terkini. Perkhidmatan menyemak versi baharu setiap beberapa jam.",
+      "waiting": "Menunggu: mesej masih dihantar. Ia cuba lagi setiap 15 minit dalam masa pemasangan, jika tidak pada malam berikutnya.",
+      "last": "Dikemas kini malam tadi daripada v{{from}} ke v{{version}} ({{time}}).",
+      "rolledBack": "Malam tadi v{{version}} tidak bermula, jadi {{product}} kembali ke v{{from}} ({{time}}). Chat dan tetapan kekal. v{{version}} tidak akan dicuba lagi pada waktu malam.",
+      "needs_service": "Perlukan perkhidmatan latar belakang: pilih Dayakan perkhidmatan di bawah. Selepas itu tiada sesiapa perlu meluluskan gesaan Windows pada waktu malam.",
+      "not_installed": "Pasang {{product}} dalam Program Files untuk menggunakan kemas kini malam.",
+      "unsupported_os": "Kemas kini malam berfungsi pada Windows buat masa ini. Gunakan Mula semula dan kemas kini di atas.",
+      "edition_unsupported": "Kemas kini malam belum sedia untuk edisi ini. Gunakan Mula semula dan kemas kini di atas.",
+      "shared": "Tetapan yang sama dengan Tetapan → Umum → Kemas kini aplikasi dalam peti masuk; perubahan di satu tempat kelihatan di kedua-duanya.",
+      "off": "Dimatikan: versi baharu menunggu anda memilih Mula semula dan kemas kini.",
+      "saveFailed": "Tidak dapat disimpan. Cuba lagi."
     }
   },
   "contextMenu": {

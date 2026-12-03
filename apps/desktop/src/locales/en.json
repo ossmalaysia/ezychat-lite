@@ -188,6 +188,23 @@
       "unverifiable": "This release cannot be verified for installation here. Open release details for a manual installer.",
       "manualHelp": "Download the installer and quit this app before installing. Stop a Windows service before installing, then start it afterward. On Mac, remove the service before installing and enable it again afterward to refresh its protected app copy. Your accounts, chats and settings are preserved.",
       "openFailed": "Could not open update."
+    },
+    "nightly": {
+      "enable": "Install updates every night",
+      "at": "Install at",
+      "businessTime": "business time ({{zone}})",
+      "next": "Next install: v{{version}} at {{time}}. {{product}} restarts by itself; chats pause for about 2 minutes and new WhatsApp messages arrive right after.",
+      "upToDate": "You are up to date. The service checks for new versions every few hours.",
+      "waiting": "Waiting: messages are still sending. It tries again every 15 minutes during the install time, else the next night.",
+      "last": "Updated last night from v{{from}} to v{{version}} ({{time}}).",
+      "rolledBack": "Last night v{{version}} did not start, so {{product}} went back to v{{from}} ({{time}}). Chats and settings are as before. v{{version}} will not be tried again at night.",
+      "needs_service": "Needs the background service: choose Enable service below. Then no one has to approve a Windows prompt at night.",
+      "not_installed": "Install {{product}} in Program Files to use nightly updates.",
+      "unsupported_os": "Nightly updates work on Windows for now. Use Restart and update above.",
+      "edition_unsupported": "Nightly updates are not ready for this edition yet. Use Restart and update above.",
+      "shared": "Same setting as Settings → General → App updates in the inbox; a change in either place shows in both.",
+      "off": "Off: new versions wait for you to choose Restart and update.",
+      "saveFailed": "Could not save. Try again."
     }
   },
   "contextMenu": {

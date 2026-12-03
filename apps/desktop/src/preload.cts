@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('wati', {
   openMain: () => ipcRenderer.invoke('wati:open-main'),
   openLogs: () => ipcRenderer.invoke('wati:open-logs'),
   setKeepInTray: (keep: boolean) => ipcRenderer.invoke('wati:set-keep-in-tray', keep),
+  setNightlyUpdates: (change: { enabled: boolean; time: string }) =>
+    ipcRenderer.invoke('wati:set-nightly', { enabled: change.enabled, time: change.time }),
   // Edition sections (status-sections.ts): the page sends only ids and field values.
   getSections: () => ipcRenderer.invoke('wati:sections'),
   sectionAction: (request: {

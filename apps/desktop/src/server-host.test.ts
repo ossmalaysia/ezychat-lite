@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer, type AddressInfo } from 'node:net';
@@ -9,6 +9,7 @@ import {
   applyRuntimeVersion,
   isShutdownMessage,
   launchdExitCode,
+  nightlyModulePath,
   pickFreePort,
   PORT_TRIES,
   portIsFree,
@@ -17,6 +18,7 @@ import {
   serverBindHost,
   SHUTDOWN_MESSAGE,
   startArgs,
+  startNightly,
   useFreePort,
   withPort,
 } from './server-host.cjs';
@@ -316,5 +318,45 @@ describe('startArgs under launchd', () => {
     );
     proc.exit(3);
     expect(seen).toEqual([0]);
+  });
+});
+
+describe('nightly updates hook (Windows service only)', () => {
+  const service = ['--data', 'C:\\ProgramData\\wa-team-inbox', '--mode', 'service'];
+
+  it('finds the runner inside app.asar next to the unpacked launcher', () => {
+    // join() uses the OS separator: compare with forward slashes on every OS.
+    const posix = (p: string) => p.replaceAll('\\', '/');
+    expect(
+      posix(
+        nightlyModulePath('/opt/EzyChat Lite/resources/app.asar.unpacked/dist/server-host.cjs'),
+      ),
+    ).toBe('/opt/EzyChat Lite/resources/app.asar/dist/updater/nightly.js');
+    expect(posix(nightlyModulePath('/repo/apps/desktop/dist/server-host.cjs'))).toBe(
+      '/repo/apps/desktop/dist/updater/nightly.js',
+    );
+  });
+
+  it('starts only in a Windows service, unless switched off, and never stops the server on failure', async () => {
+    const start = vi.fn(async () => null);
+    const load = vi.fn(async () => ({ startNightlyUpdates: start }));
+    expect(startNightly(service, {}, 'darwin', load)).toBeNull();
+    expect(startNightly(['--mode', 'standalone'], {}, 'win32', load)).toBeNull();
+    expect(startNightly(service, { WATI_NIGHTLY_UPDATES: '0' }, 'win32', load)).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+    await startNightly(service, {}, 'win32', load);
+    expect(load).toHaveBeenCalledWith(expect.stringMatching(/^file:.*updater\/nightly\.js$/u));
+    expect(start).toHaveBeenCalledWith(service, {});
+    const log = vi.fn();
+    await startNightly(
+      service,
+      {},
+      'win32',
+      async () => {
+        throw new Error('missing');
+      },
+      log,
+    );
+    expect(log).toHaveBeenCalledWith('server-host: nightly updates unavailable: missing');
   });
 });

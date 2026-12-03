@@ -46,6 +46,12 @@ export interface InstallPlan {
   stageDir: string;
   controlDir: string;
   nonce: string;
+  /**
+   * Unattended night install from the Windows service (docs/nightly-updates.md): the installer must also carry
+   * the publisher's valid Authenticode signature, open app windows of signed-in people are closed after a
+   * grace period and reopened for each of them once the service is back.
+   */
+  nightly?: { signer: string };
 }
 
 interface HelperState {
@@ -61,6 +67,8 @@ export interface InstallDependencies {
   launchElevated?: (plan: InstallPlan, script: string) => Promise<void>;
   launchBroker?: (plan: InstallPlan, script: string) => Promise<void>;
   stageRoot?: string;
+  /** Folder for the private control directory (default the OS temp folder). The night runner passes a protected one. */
+  controlRoot?: string;
   prepareTimeoutMs?: number;
   commitTimeoutMs?: number;
   sleep?: (milliseconds: number) => Promise<void>;
@@ -71,6 +79,8 @@ export interface PrepareUpdateInstallOptions {
   context: InstallContext;
   onProgress?: (message: string) => void;
   dependencies?: InstallDependencies;
+  /** Night mode of the Windows script (see InstallPlan.nightly). */
+  nightly?: { signer: string };
 }
 
 const resultMessage = 'Update installed. Your conversations, accounts and settings are preserved.';
@@ -162,6 +172,11 @@ function validatePlan(plan: InstallPlan): void {
   if (!Number.isSafeInteger(context.oldPid) || context.oldPid < 1)
     throw new Error('Invalid application process');
   if (!/^[a-f0-9-]{36}$/u.test(plan.nonce)) throw new Error('Invalid updater handoff');
+  if (
+    plan.nightly &&
+    (context.platform !== 'win32' || !/^[\w .,&'-]{2,100}$/u.test(plan.nightly.signer))
+  )
+    throw new Error('Invalid nightly update plan');
   if (path.basename(plan.stageDir) !== plan.nonce) throw new Error('Invalid updater staging path');
   if (
     context.platform === 'win32' &&
@@ -233,7 +248,8 @@ export async function prepareUpdateInstall(
     artifact,
     nonce,
     stageDir: (context.platform === 'win32' ? win32 : posix).join(stageRoot, nonce),
-    controlDir: await mkdtemp(join(tmpdir(), 'ezychat-update-control-')),
+    controlDir: await mkdtemp(join(deps.controlRoot ?? tmpdir(), 'ezychat-update-control-')),
+    ...(options.nightly ? { nightly: options.nightly } : {}),
   };
   validatePlan(plan);
   const stat = await lstat(artifact.filePath);
@@ -402,6 +418,41 @@ async function launchElevated(plan: InstallPlan, script: string): Promise<void> 
   }
 }
 
+/**
+ * Night mode helpers of the Windows script. Assert-Publisher: the installer's Authenticode signature is valid and its
+ * signer's common name is the publisher (on top of the release's SHA-256). Get-AppOwners: the signed-in people whose
+ * app windows run from this program (never SYSTEM, the service's own account). Start-AppForOwners: reopens the app
+ * in each of their sessions through a one-off interactive scheduled task (no password; it runs only while they are
+ * signed in), then removes the task.
+ */
+export function windowsNightHelpers(signer: string): string[] {
+  const cn = escapeRegExp(signer);
+  return [
+    `function Assert-Publisher {`,
+    `  $signature = Get-AuthenticodeSignature -LiteralPath $installer`,
+    `  $subject = if ($signature.SignerCertificate) { [string]$signature.SignerCertificate.Subject } else { '' }`,
+    `  if ($signature.Status -ne 'Valid' -or $subject -notmatch ${psQuote(`(^|,\\s*)CN="?${cn}"?(,|$)`)}) { throw 'The installer is not signed by the publisher' }`,
+    `}`,
+    `function Get-AppOwners {`,
+    `  $found = @()`,
+    `  foreach ($p in @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.Equals($appExe, [StringComparison]::OrdinalIgnoreCase) -and $_.SessionId -ne 0 })) {`,
+    `    try { $o = Invoke-CimMethod -InputObject $p -MethodName GetOwner; if ($o.ReturnValue -eq 0 -and $o.User -and $o.User -ne 'SYSTEM') { $found += ($o.Domain + '\\' + $o.User) } } catch { }`,
+    `  }`,
+    `  return @($found | Sort-Object -Unique)`,
+    `}`,
+    `function Start-AppForOwners([string[]]$Owners) {`,
+    `  foreach ($owner in $Owners) {`,
+    `    $task = 'EzyChat-reopen-' + [Guid]::NewGuid().ToString('N')`,
+    `    try {`,
+    `      $principal = New-ScheduledTaskPrincipal -UserId $owner -LogonType Interactive -RunLevel Limited`,
+    `      Register-ScheduledTask -TaskName $task -Action (New-ScheduledTaskAction -Execute $appExe) -Principal $principal -Force | Out-Null`,
+    `      Start-ScheduledTask -TaskName $task; Start-Sleep -Seconds 3`,
+    `    } catch { } finally { Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue }`,
+    `  }`,
+    `}`,
+  ];
+}
+
 // Native scripts follow below. They never uninstall a service or move the inbox data directory.
 
 export function buildWindowsInstallScript(plan: InstallPlan): string {
@@ -415,6 +466,8 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
   const wrapper = win32.join(serviceDir, `${SERVICE_ID}.exe`);
   const xml = win32.join(serviceDir, `${SERVICE_ID}.xml`);
   const flag = (value: boolean) => (value ? '$true' : '$false');
+  const night = plan.nightly;
+  const nightOnly = (lines: string[]): string[] => (night ? lines : []);
   return (
     [
       "$ErrorActionPreference = 'Stop'",
@@ -446,6 +499,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `  Move-Item -LiteralPath $temporary -Destination (Join-Path $stage 'state.json') -Force`,
       `}`,
       WINDOWS_RESTORE_OLD_APP,
+      ...(night ? windowsNightHelpers(night.signer) : []),
       `function Check-Hash { if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedHash) { throw 'Installer checksum mismatch' } }`,
       `function Assert-Service {`,
       `  Assert-Locked ${psQuote(serviceDir)} -Recurse`,
@@ -500,6 +554,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `  if ($source.Attributes -band [IO.FileAttributes]::ReparsePoint -or $source.PSIsContainer) { throw 'Unsafe installer source' }`,
       `  Copy-Item -LiteralPath ${psQuote(a.filePath)} -Destination $installer`,
       `  Check-Hash`,
+      ...nightOnly([`  Assert-Publisher`]),
       `  New-Item -ItemType Directory -Path $backup | Out-Null`,
       `  Get-ChildItem -LiteralPath $installDir -Force | Copy-Item -Destination $backup -Recurse -Force`,
       `  $backupReady = $true`,
@@ -519,6 +574,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `  if ($command -ne ('commit:' + $nonce)) { Write-State 'cancelled' 'Installation timed out. The running app was not changed.'; exit 0 }`,
       `  Check-Hash`,
       `  $accepted = $true; Write-State 'accepted' 'Installation accepted. Waiting for the old app to exit.'`,
+      ...nightOnly([`  $owners = @(Get-AppOwners)`]),
       `  if ($installedService) {`,
       `    Assert-Service; Stop-Service -Name '${SERVICE_ID}'; $serviceStopped = $true`,
       `    (Get-Service -Name '${SERVICE_ID}').WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))`,
@@ -528,6 +584,10 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `    if ((Test-Path -LiteralPath $control) -and [IO.File]::ReadAllText($control) -eq ('cancel:' + $nonce)) { throw 'App shutdown was cancelled' }`,
       `    $stillOld = Get-CimInstance Win32_Process -Filter 'ProcessId=${c.oldPid}'`,
       `    $runtimeProcesses = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.Equals($appExe, [StringComparison]::OrdinalIgnoreCase) })`,
+      // Open app windows of signed-in people get a short grace period, then they are closed (reopened afterwards).
+      ...nightOnly([
+        `    if ($runtimeProcesses.Count -ne 0 -and [DateTime]::UtcNow -gt $exitDeadline.AddSeconds(-60)) { $runtimeProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }`,
+      ]),
       `    if ((-not $stillOld -or $stillOld.CreationDate -ne $oldStarted) -and $runtimeProcesses.Count -eq 0) { break }`,
       `    Start-Sleep -Milliseconds 500`,
       `  }`,
@@ -549,6 +609,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `    }`,
       `  } catch { ($_ | Out-String) | Out-File -LiteralPath (Join-Path $stage 'cleanup-warning.log') -Encoding utf8 }`,
       `  Write-State 'success' ${psQuote(resultMessage)}`,
+      ...nightOnly([`  Start-AppForOwners $owners`]),
       `} catch {`,
       `  $restored = $false`,
       `  if ($safeStage) { ($_ | Out-String) | Out-File -LiteralPath (Join-Path $stage 'helper-error.log') -Encoding utf8 }`,
@@ -569,6 +630,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `    $message = if ($installerBlocked) { 'The update installer was blocked from starting, often by antivirus software. Your app was not changed and its service was restarted.' } elseif ($replacementStarted -and -not $restored) { 'Update failed and automatic recovery could not finish. Keep the rollback copy and check Status & Service.' } elseif ($accepted) { 'Update failed. The previous app was retained or restored and its service restart was attempted.' } else { 'The update could not be prepared. Your running app and service were not changed.' }`,
       `    Write-State 'error' $message`,
       `  }`,
+      ...nightOnly([`  if ($accepted) { Start-AppForOwners $owners }`]),
       `  exit 1`,
       `}`,
     ].join('\r\n') + '\r\n'

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Nightly updates: an admin can let EzyChat install the newest version by itself at night (Settings → General → App updates, or Status & Service in the tray). Off by default. It runs from the Windows background service, waits until no message is being sent, checks the download and its publisher signature, restarts, and goes back to the old version if the new one does not start. Windows only for now.
+
 ### Fixed
 
 - When Ask Ezy applies or undoes a change, an open AI agent page now shows the saved texts at once. Before, it kept the old texts until you reloaded the page. A box you are editing keeps your own text.
