@@ -896,6 +896,12 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Build, tooling and Windows
 
+- In a new worktree, `npm run e2e:electron-links` needs `npm run build -w @ezychat/desktop` first (`npm run e2e`
+  builds only the web app). Without it the run ends with "Timeout 30000ms exceeded while waiting for event window",
+  which looks like a slow PC. Check that `apps/desktop/dist` exists before you run it again.
+- To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
+  with `--mode dev --fake-wa --max-inboxes 3 --max-agents 3`; Lite's limit of 1 hides every "new agent" path.
+
 - The partner-connector scripts (`e2e/devbuild-partner-check.mjs`, `e2e/partner-screens.mjs`) call the HTTPS test partner from Node, so run them with `NODE_EXTRA_CA_CERTS` set to the test server's `cert.pem` (the cli prints it) or they die with `DEPTH_ZERO_SELF_SIGNED_CERT`; the check is not re-runnable on the same data (its "off by default" steps see the earlier run's switches), so start a fresh dev server per run.
 - `npm run test:coverage` on a busy Windows PC can fail a few server tests with `EPERM … wati-test-*` (a temp data
   folder still held open while `makeTestApp` makes or removes it). That is not a code failure: run those files alone
