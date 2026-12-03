@@ -127,3 +127,16 @@ about 1.3 million characters of base64), so core keeps the bytes and shows the m
   connector id `ext:<extension name>` (`setGroupWriteAllowed`, `groupWriteAllowed` in `connectors/mcp/repo.ts`); core has
   no UI for an extension's tools, so the extension sets it from its own admin page. `lookupsOnly` stays `true` in a
   group turn: an extension offers a write tool there only when `group && groupWriteAllowed(name)`.
+
+## Steps per turn, "AI did" lines and the change audit (owner decision 2026-12-03)
+
+Found with a real quotation flow through a custom MCP connector (customer, deal, draft quotation: about 9 tool calls).
+
+- **8 steps per turn** (`AGENT_MAX_STEPS`, same as Ask Ezy; was 4). The last step gets no tools, so a turn that used
+  every step still ends with a decision. Before, a tool call on the last step gave `AI_NoOutputGeneratedError` and the
+  chat was handed over although the tools had done their work. The number is fixed in code, not an admin setting.
+- **`AiToolUsedPayload.change`** (optional): an extension marks a tool that changes data in its `info`. The chat line
+  reads "AI did: {{title}} · {{source}}" (`inbox:events.aiToolChanged`), never "AI looked up".
+- **Audit `ai.tool_change`** {agentId, chatJid, tool, source, ok, ms}: one row per call of such a tool, ok or failed,
+  written by `extensionAgentTools`. Never the tool's input or output.
+- The "AI answer unavailable" log line carries `toolCalls` and `maxSteps`, so a failed turn shows what already ran.

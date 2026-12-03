@@ -90,6 +90,7 @@ import { usersWhoCanOpenChat } from '../inboxes/access.js';
 import { getAliases } from '../chats/aliases.js';
 import { AI_KNOWLEDGE_CHARACTERS, relevantKnowledge } from './knowledge.js';
 import { AgentTurnFailure, errorNameOf } from './agent/models.js';
+import { AGENT_MAX_STEPS } from './agent/turn.js';
 import type { AssistResult } from './agent/assist.js';
 import { AI_OLDER_MESSAGES_PAGE, chatTools } from './agent/tools.js';
 import type { AgentToolInfo } from './agent/extension-tools.js';
@@ -1670,6 +1671,10 @@ export function createAiService(
             kind: turnFailure?.kind ?? 'other',
             errName: turnFailure?.causeName ?? errorNameOf(error),
             status: turnFailure?.status ?? null,
+            // What ran before the failure: tools that changed data may have done their work.
+            toolCalls,
+            maxSteps: AGENT_MAX_STEPS,
+            ms: Date.now() - started,
           },
           'AI answer unavailable',
         );
@@ -2107,6 +2112,9 @@ export function createAiService(
                 turnFailure?.status ??
                 (typeof failure?.statusCode === 'number' ? failure.statusCode : null),
               finishReason: typeof failure?.finishReason === 'string' ? failure.finishReason : null,
+              // What ran before the failure: tools that changed data may have done their work.
+              toolCalls,
+              maxSteps: AGENT_MAX_STEPS,
             },
             'AI answer unavailable',
           );

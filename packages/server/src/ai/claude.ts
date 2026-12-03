@@ -11,7 +11,7 @@ import { runCustomerExtraction } from './agent/extract-customer.js';
 import { AgentTurnFailure, agentFailure, errorNameOf } from './agent/models.js';
 import { draftModelSettings, runDraft } from './agent/draft.js';
 import { runRewrite } from './agent/rewrite.js';
-import { runAgentTurn } from './agent/turn.js';
+import { AGENT_TURN_TIMEOUT_MS, runAgentTurn } from './agent/turn.js';
 import { runAssist } from './agent/assist.js';
 import type { AiAssistCall, AiDraftOptions, AiPrompt, AiRewritePrompt } from './provider-types.js';
 
@@ -169,17 +169,23 @@ export function generateClaude(
   prompt: AiPrompt,
   signal: AbortSignal,
 ): Promise<AiDecision> {
-  return withClaudeKey(settings, apiKey, signal, async (model, _id, bounded) => {
-    const turn = await runAgentTurn({
-      model,
-      // Extended thinking is phase 2: no reasoning level reaches Claude.
-      prompt: { ...prompt, reasoningEffort: undefined },
-      tools: prompt.tools,
-      signal: bounded,
-      onTiming: prompt.onTiming,
-    });
-    return turn.decision;
-  });
+  return withClaudeKey(
+    settings,
+    apiKey,
+    signal,
+    async (model, _id, bounded) => {
+      const turn = await runAgentTurn({
+        model,
+        // Extended thinking is phase 2: no reasoning level reaches Claude.
+        prompt: { ...prompt, reasoningEffort: undefined },
+        tools: prompt.tools,
+        signal: bounded,
+        onTiming: prompt.onTiming,
+      });
+      return turn.decision;
+    },
+    AGENT_TURN_TIMEOUT_MS,
+  );
 }
 
 /** Claude API key mode: customer enrichment's single extraction call. */

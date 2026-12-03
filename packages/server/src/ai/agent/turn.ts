@@ -1,4 +1,11 @@
-import { generateText, Output, stepCountIs, type LanguageModel, type ToolSet } from 'ai';
+import {
+  generateText,
+  Output,
+  stepCountIs,
+  type LanguageModel,
+  type ModelMessage,
+  type ToolSet,
+} from 'ai';
 import { z } from 'zod';
 import { AI_MODEL_HANDOFF_REASONS, AiDecision, AiDecisionAction } from '@ezychat/shared';
 import { withReasoningHeadroom } from './draft.js';
@@ -12,8 +19,20 @@ import {
 import { toWhatsAppText } from '../whatsapp-format.js';
 import { isMalformedAnswer } from './models.js';
 
-/** At most this many model calls per customer turn (tool calls + the final decision). */
-export const AGENT_MAX_STEPS = 4;
+/**
+ * At most this many model calls per customer turn (tool calls + the final decision). 8 like Ask Ezy
+ * (owner decision 2026-12-03): one request through a connector can need a look-up, two or three
+ * changes and a check (customer, deal, quotation), which did not fit 4. The last step gets no tools,
+ * so a turn that used every step still ends with a decision instead of `NoOutputGeneratedError`.
+ */
+export const AGENT_MAX_STEPS = 8;
+
+/**
+ * The whole agent turn's time bound (every model call and tool call of one reply). 120 s, was 60 s
+ * with 4 steps: a measured 6-step connector turn took 42 s, so 8 steps do not fit 60 s. A turn cut
+ * by the bound hands the chat over although its tools may already have changed data.
+ */
+export const AGENT_TURN_TIMEOUT_MS = 120_000;
 
 /** The structured decision, strict-schema friendly (every field present; null when unused). */
 const DecisionOutput = z.object({
@@ -51,18 +70,32 @@ export interface AgentTurnResult {
   retries: number;
 }
 
+/** What a failed attempt already did: its model and tool messages, so no tool runs a second time. */
+interface TurnMemory {
+  messages: ModelMessage[];
+  toolCalls: string[];
+  steps: number;
+}
+
+/** Sent when the decision is asked again after tools ran (never shown to anyone). */
+const DECIDE_AGAIN =
+  'Your last answer did not have the required format. Do not call a tool. Return the decision now.';
+
 /**
- * One customer turn on the AI SDK agent loop: the model may call read tools, then must return the
+ * One customer turn on the AI SDK agent loop: the model may call tools, then must return the
  * decision. The server still decides what happens with it (model proposes, code decides).
  * A malformed or missing decision is asked for once more within the same time bound; a service
  * error (HTTP status), a timeout or an abort is never retried (it hands the chat to the team).
+ * When tools already ran, only the decision is asked again, with their results: a tool that
+ * changes data (create a customer, draft a quotation) never runs twice for one turn.
  */
 export async function runAgentTurn(turn: AgentTurn): Promise<AgentTurnResult> {
+  const memory: TurnMemory = { messages: [], toolCalls: [], steps: 0 };
   try {
-    return await attemptTurn(turn, 0);
+    return await attemptTurn(turn, 0, memory);
   } catch (error) {
     if (turn.signal.aborted || !isMalformedAnswer(error)) throw error;
-    return attemptTurn(turn, 1);
+    return memory.toolCalls.length ? decideAgain(turn, memory) : attemptTurn(turn, 1);
   }
 }
 
@@ -97,7 +130,11 @@ function pdfParts(pdfs: NonNullable<AiPrompt['pdfs']>, pdfInput: AiPdfInput) {
   return text ? [{ type: 'text' as const, text }] : [];
 }
 
-async function attemptTurn(turn: AgentTurn, retries: number): Promise<AgentTurnResult> {
+async function attemptTurn(
+  turn: AgentTurn,
+  retries: number,
+  memory?: TurnMemory,
+): Promise<AgentTurnResult> {
   turn.signal.throwIfAborted();
   const started = Date.now();
   let last = started;
@@ -113,6 +150,10 @@ async function attemptTurn(turn: AgentTurn, retries: number): Promise<AgentTurnR
     ],
     tools: turn.tools ?? {},
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
+    // The last step may not call a tool: a tool call there leaves no decision, and the chat would be
+    // handed over although the tools before it did their work.
+    prepareStep: ({ stepNumber }) =>
+      stepNumber === AGENT_MAX_STEPS - 1 ? { toolChoice: 'none' as const } : undefined,
     output: Output.object({ schema: DecisionOutput }),
     abortSignal: turn.signal,
     // No transport retries: a failed call costs the business's usage and delays the reply; the
@@ -126,10 +167,15 @@ async function attemptTurn(turn: AgentTurn, retries: number): Promise<AgentTurnR
     ...(turn.prompt.reasoningEffort
       ? { providerOptions: { openai: { reasoningEffort: turn.prompt.reasoningEffort } } }
       : {}),
-    onStepFinish: () => {
+    onStepFinish: (step) => {
       const now = Date.now();
       stepMs.push(now - last);
       last = now;
+      if (memory) {
+        memory.messages.push(...step.response.messages.slice(memory.messages.length));
+        memory.toolCalls.push(...step.toolCalls.map((call) => call.toolName));
+        memory.steps++;
+      }
     },
   });
   turn.signal.throwIfAborted();
@@ -146,5 +192,49 @@ async function attemptTurn(turn: AgentTurn, retries: number): Promise<AgentTurnR
     toolCalls: result.steps.flatMap((step) => step.toolCalls.map((call) => call.toolName)),
     steps: result.steps.length,
     retries,
+  };
+}
+
+/** The decision alone, asked again after an attempt whose tools ran: their results, no tool call. */
+async function decideAgain(turn: AgentTurn, memory: TurnMemory): Promise<AgentTurnResult> {
+  turn.signal.throwIfAborted();
+  const started = Date.now();
+  const result = await generateText({
+    model: turn.model,
+    instructions: turn.prompt.instructions,
+    messages: [
+      { role: 'user', content: userContent(turn.prompt, turn.pdfInput ?? 'file') },
+      ...memory.messages,
+      { role: 'user', content: DECIDE_AGAIN },
+    ],
+    // The tools stay declared (their calls and results are in the messages) but cannot be called.
+    tools: turn.tools ?? {},
+    toolChoice: 'none',
+    stopWhen: stepCountIs(1),
+    output: Output.object({ schema: DecisionOutput }),
+    abortSignal: turn.signal,
+    maxRetries: 0,
+    maxOutputTokens: withReasoningHeadroom(
+      AGENT_TURN_MAX_OUTPUT_TOKENS,
+      turn.reasons,
+      turn.prompt.reasoningEffort,
+    ),
+    ...(turn.prompt.reasoningEffort
+      ? { providerOptions: { openai: { reasoningEffort: turn.prompt.reasoningEffort } } }
+      : {}),
+  });
+  turn.signal.throwIfAborted();
+  const parsed = AiDecision.parse(result.output);
+  const ms = Date.now() - started;
+  try {
+    turn.onTiming?.({ ms, stepMs: [ms], steps: memory.steps + 1, retries: 1 });
+  } catch {
+    // Timing is only for the log; it never changes the reply.
+  }
+  return {
+    decision: { ...parsed, reply: toWhatsAppText(parsed.reply) },
+    toolCalls: memory.toolCalls,
+    steps: memory.steps + 1,
+    retries: 1,
   };
 }
