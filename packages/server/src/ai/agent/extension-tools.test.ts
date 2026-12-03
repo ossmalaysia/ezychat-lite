@@ -117,3 +117,63 @@ it('does not count a call that fails because the turn was cancelled', async () =
   expect(turn.failed()).toBe(false);
   expect(onFailure).not.toHaveBeenCalled();
 });
+
+it('marks a tool that changes data in its chat line and audits each call, ok or failed', async () => {
+  const rows: unknown[][] = [];
+  const db = { prepare: () => ({ run: (...args: unknown[]) => rows.push(args) }) };
+  let fail = false;
+  const portal: ServerExtension = {
+    name: 'portal',
+    agentTools: async () => ({
+      tools: {
+        find: tool({ inputSchema: z.object({}), execute: async () => 'ok' }),
+        create_customer: tool({
+          inputSchema: z.object({}),
+          execute: async () => {
+            if (fail) throw new Error('refused');
+            return 'ok';
+          },
+        }),
+      },
+      info: {
+        find: { title: 'Find a product', sourceLabel: 'Portal' },
+        create_customer: { title: 'Create a customer', sourceLabel: 'Portal', change: true },
+      },
+    }),
+  };
+  const ctx = { extensions: [portal], bus: new Bus(), log, db } as unknown as AppContext;
+  const turn = await extensionAgentTools(
+    ctx,
+    log,
+    { ...input(), chatJid: 'group@g.us', agentId: 7 },
+    { onFailure: () => {} },
+  );
+  const run = (name: string) =>
+    (turn.tools[name]!.execute as (i: object, o: object) => Promise<unknown>)(
+      {},
+      { toolCallId: name, messages: [] },
+    );
+  await run('find');
+  await run('create_customer');
+  // The chat line of a change says so; a look-up line stays a look-up.
+  expect(turn.used()).toEqual([
+    { title: 'Find a product', sourceLabel: 'Portal' },
+    { title: 'Create a customer', sourceLabel: 'Portal', change: true },
+  ]);
+  fail = true;
+  await expect(run('create_customer')).rejects.toThrow('refused');
+  // One audit row per change call (never for a look-up): ids and names only, with the result.
+  const audited = rows.map((r) => ({ action: r[1], meta: JSON.parse(r[3] as string) }));
+  expect(audited.map((a) => a.action)).toEqual(['ai.tool_change', 'ai.tool_change']);
+  expect(audited[0]!.meta).toMatchObject({
+    agentId: 7,
+    chatJid: 'group@g.us',
+    tool: 'create_customer',
+    source: 'portal',
+    ok: true,
+  });
+  expect(audited[1]!.meta.ok).toBe(false);
+  expect(Object.keys(audited[0]!.meta).sort()).toEqual(
+    ['agentId', 'chatJid', 'ms', 'ok', 'source', 'tool'].sort(),
+  );
+});

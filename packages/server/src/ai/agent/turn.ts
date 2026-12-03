@@ -12,8 +12,13 @@ import {
 import { toWhatsAppText } from '../whatsapp-format.js';
 import { isMalformedAnswer } from './models.js';
 
-/** At most this many model calls per customer turn (tool calls + the final decision). */
-export const AGENT_MAX_STEPS = 4;
+/**
+ * At most this many model calls per customer turn (tool calls + the final decision). 8 like Ask Ezy
+ * (owner decision 2026-12-03): one request through a connector can need a look-up, two or three
+ * changes and a check (customer, deal, quotation), which did not fit 4. The last step gets no tools,
+ * so a turn that used every step still ends with a decision instead of `NoOutputGeneratedError`.
+ */
+export const AGENT_MAX_STEPS = 8;
 
 /** The structured decision, strict-schema friendly (every field present; null when unused). */
 const DecisionOutput = z.object({
@@ -113,6 +118,10 @@ async function attemptTurn(turn: AgentTurn, retries: number): Promise<AgentTurnR
     ],
     tools: turn.tools ?? {},
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
+    // The last step may not call a tool: a tool call there leaves no decision, and the chat would be
+    // handed over although the tools before it did their work.
+    prepareStep: ({ stepNumber }) =>
+      stepNumber === AGENT_MAX_STEPS - 1 ? { toolChoice: 'none' as const } : undefined,
     output: Output.object({ schema: DecisionOutput }),
     abortSignal: turn.signal,
     // No transport retries: a failed call costs the business's usage and delays the reply; the

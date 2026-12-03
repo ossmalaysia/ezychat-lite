@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MockLanguageModelV4 } from 'ai/test';
 import { AI_FULL_CONTEXT_CHARACTERS } from '../knowledge.js';
 import { chatTools } from './tools.js';
-import { runAgentTurn, userContent } from './turn.js';
+import { AGENT_MAX_STEPS, runAgentTurn, userContent } from './turn.js';
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -97,10 +97,24 @@ describe('runAgentTurn', () => {
     expect(model.doGenerateCalls[0]!.tools ?? []).toEqual([]);
   });
 
-  it('stops after four model steps without a decision', async () => {
-    const model = new MockLanguageModelV4({ doGenerate: () => Promise.resolve(toolCall('again')) });
-    await expect(runAgentTurn(turn(model))).rejects.toThrow();
-    expect(model.doGenerateCalls.length).toBeLessThanOrEqual(4);
+  it('gives a turn 8 model steps and takes the tools away on the last one', async () => {
+    // Seven steps of tool calls (customer, deal, quotation and checks), then the decision.
+    const calls = Array.from({ length: AGENT_MAX_STEPS - 1 }, (_, i) => toolCall(`step ${i}`));
+    const model = new MockLanguageModelV4({
+      doGenerate: [
+        ...calls,
+        answer({ reply: 'Quotation Q1 is ready.', action: 'answer', handoffReason: null }),
+      ],
+    });
+    const result = await runAgentTurn(turn(model));
+    expect(AGENT_MAX_STEPS).toBe(8);
+    expect(result.steps).toBe(8);
+    expect(result.toolCalls).toHaveLength(7);
+    expect(result.decision.reply).toBe('Quotation Q1 is ready.');
+    // Only the last step is told not to call a tool, so the turn always ends with a decision.
+    const choices = model.doGenerateCalls.map((c) => c.toolChoice?.type ?? 'auto');
+    expect(choices.slice(0, 7)).toEqual(Array(7).fill('auto'));
+    expect(choices[7]).toBe('none');
   });
 
   it('throws when the reply is cancelled (never ends quietly)', async () => {
@@ -153,7 +167,7 @@ describe('runAgentTurn', () => {
       doGenerate: () => Promise.resolve(toolCall('again')),
     });
     await expect(runAgentTurn(turn(looping))).rejects.toThrow();
-    expect(looping.doGenerateCalls.length).toBeLessThanOrEqual(4);
+    expect(looping.doGenerateCalls.length).toBeLessThanOrEqual(AGENT_MAX_STEPS);
   });
 });
 

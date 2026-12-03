@@ -981,7 +981,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   report states only what was checked: no "McAfee blocks" for a file nobody saw blocked, no signature claim for a Mac file.
 - The releasing session submits the new installers to McAfee on the same "release" word; a session that stops after the
   `--dry-run` leaves the version "Not submitted" and its promote blocked for days. Check `results.json`, never the
-  dry-run screenshots, before saying a file went out.
+  dry-run screenshots, before saying a file went out. `--edition all` sends only the newest release of each edition:
+  compare the record with `gh release list` first and give each skipped Lite draft its own `--version` run.
 - A script that starts Windows `powershell` removes `PSModulePath` from the child's environment: PowerShell 7 passes on
   its own value, and then `Get-AuthenticodeSignature` and `Compress-Archive` do not load. Test such a script from the
   shell that its instructions name, not only from Bash.
@@ -1670,6 +1671,14 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   for another file, and its test failed on Windows only now and then). Use `ctimeNs`, not `ctimeMs`.
 
 ## AI sales agent
+
+- A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
+  connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
+  "last step has no answer" hand-over show only there.
+- A turn's last step must not offer tools. A tool call there leaves no decision (`AI_NoOutputGeneratedError`), and the
+  chat is handed over although the tools before it changed data. When a failed turn is logged, log the tools that ran.
+- A new optional field on `AiToolUsedPayload` is lost unless `ChatService.addAiToolUsed` copies it: that function
+  builds the stored payload field by field. Check the stored event, not only the tool wrapper.
 
 - A model never carries file bytes: give it opaque per-turn handles (`ai/agent/turn-files.ts`), keep the bytes in a store made per `agentTurnTools` call, and check chat, size and sniffed type when a handle comes back. Never fetch a URL a tool returns, and fill a file's type only from schema markers (`contentEncoding`, `contentMediaType`, sibling `content_type`/`mime_type`), never from property-name guesses.
 - A name the model must pass back (a file handle) has to be shown to it in the tool's own description (`Images in this chat: file_1 (image/png, 84 KB), …`, as Drive does with its labels), for extension tools too (`describedWithFiles`): the conversation only says `[image]`, and a real model otherwise says it "cannot access the attachment" and hands over. Test it with the real model and no hint in the agent's role text; a mock that passes the handle proves nothing here.
