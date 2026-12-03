@@ -429,6 +429,10 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- SonarCloud fails a PR above 3 % duplicated new lines, test files included. When two test files need the same
+  render wrapper or fixture, put it in one shared helper file in the first commit (example
+  `apps/web/src/askezy/test-panel.tsx`); a copied block of 10 lines in a small PR is enough to fail the gate.
+
 - The merge rule is enforced twice: AGENTS.md text and the PreToolUse hook `.claude/hooks/merge-gate.mjs` (denies the CLI
   merge command, GitHub auto-merge and pushes to main; allows the MCP merge only on the owner's newest-message merge word
   or `MERGE OK` risk:auto/pipeline). The hook matches Bash text, so even a heredoc that merely contains the command is

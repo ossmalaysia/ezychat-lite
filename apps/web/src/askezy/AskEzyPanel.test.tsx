@@ -1,26 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AskEzyAnswer, AskEzyEvent } from '@ezychat/shared';
-import { Button } from '@/components/ui/button';
-import { AskEzyProvider, useAskEzy } from './AskEzyContext';
-import { AskEzyPanel } from './AskEzyPanel';
+import { queryClient, renderAskEzyPanel } from './test-panel';
 
 const auth = vi.hoisted(() => ({
   user: { id: 1, username: 'aisyah', displayName: 'Aisyah Rahman', role: 'admin' },
   isAdmin: true,
 }));
-/** Opens the panel, as the rail and tab button do (nav/AppNav.tsx). */
-function OpenAskEzy() {
-  const { openPanel } = useAskEzy();
-  return <Button onClick={() => openPanel()}>Ask Ezy</Button>;
-}
-
-/** The app's query client: Ask Ezy's Apply and Undo tell open pages to read the AI setup again. */
-const queryClient = new QueryClient();
-
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => auth }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
@@ -91,16 +78,7 @@ const answer = (a: Partial<AskEzyAnswer>): AskEzyEvent => ({
 });
 
 function renderPanel() {
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <AskEzyProvider>
-          <OpenAskEzy />
-          <AskEzyPanel />
-        </AskEzyProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  renderAskEzyPanel();
   return userEvent.setup();
 }
 async function openAndAsk(user: ReturnType<typeof userEvent.setup>, question: string) {
