@@ -432,6 +432,11 @@ export const AI_TOOL_LABEL_CHARACTERS = 120;
 export const AiToolUsedPayload = z.object({
   title: z.string().min(1).max(AI_TOOL_LABEL_CHARACTERS),
   sourceLabel: z.string().min(1).max(AI_TOOL_LABEL_CHARACTERS),
+  /**
+   * The tool changed data (created or updated a record) instead of looking something up. The chat
+   * line then says "AI did …" and the call gets an `ai.tool_change` audit row.
+   */
+  change: z.boolean().optional(),
   /** Google Calendar (core connector): what the AI checked or booked. */
   calendar: AiToolCalendarDetail.optional(),
   /** A WhatsApp group: the AI answered a tag or a quote, handed over, or paused (loop guard). */

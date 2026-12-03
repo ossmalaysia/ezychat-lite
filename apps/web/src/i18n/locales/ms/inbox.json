@@ -300,6 +300,7 @@
     "resolved": "{{actor}} menyelesaikan sembang ini",
     "reopenedByMessage": "Sembang dibuka semula oleh mesej baharu",
     "reopened": "{{actor}} membuka semula sembang ini",
+    "aiToolChanged": "AI melakukan: {{title}} · {{source}}",
     "aiToolUsed": "AI menyemak {{title}} · {{source}}",
     "internalNote": "Nota dalaman",
     "sheetRowAdded": "AI menambah satu baris ke {{tab}} · {{source}}",

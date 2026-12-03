@@ -300,6 +300,7 @@
     "resolved": "{{actor}} 解决了此聊天",
     "reopenedByMessage": "新消息重新打开了此聊天",
     "reopened": "{{actor}} 重新打开了此聊天",
+    "aiToolChanged": "AI 已执行：{{title}} · {{source}}",
     "aiToolUsed": "AI 查询了 {{title}} · {{source}}",
     "internalNote": "内部备注",
     "sheetRowAdded": "AI 已在 {{tab}} 中添加一行 · {{source}}",

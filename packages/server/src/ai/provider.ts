@@ -9,7 +9,7 @@ import { runCustomerExtraction } from './agent/extract-customer.js';
 import { AgentTurnFailure, agentFailure, errorNameOf, openAiKeyModel } from './agent/models.js';
 import { draftModelSettings, runDraft } from './agent/draft.js';
 import { runRewrite } from './agent/rewrite.js';
-import { runAgentTurn } from './agent/turn.js';
+import { AGENT_TURN_TIMEOUT_MS, runAgentTurn } from './agent/turn.js';
 import { runAssist } from './agent/assist.js';
 import { promptCacheKey } from './prompt.js';
 import type { AiAssistCall, AiDraftOptions, AiPrompt, AiRewritePrompt } from './provider-types.js';
@@ -79,17 +79,24 @@ export function generateOpenAi(
   prompt: AiPrompt,
   signal: AbortSignal,
 ): Promise<AiDecision> {
-  return withOpenAiKey(settings, apiKey, prompt.cacheId, signal, async (model, id, bounded) => {
-    const turn = await runAgentTurn({
-      model,
-      prompt: { ...prompt, reasoningEffort: effortFor(id, prompt.reasoningEffort) },
-      tools: prompt.tools,
-      signal: bounded,
-      onTiming: prompt.onTiming,
-      reasons: openAiModelReasons(id),
-    });
-    return turn.decision;
-  });
+  return withOpenAiKey(
+    settings,
+    apiKey,
+    prompt.cacheId,
+    signal,
+    async (model, id, bounded) => {
+      const turn = await runAgentTurn({
+        model,
+        prompt: { ...prompt, reasoningEffort: effortFor(id, prompt.reasoningEffort) },
+        tools: prompt.tools,
+        signal: bounded,
+        onTiming: prompt.onTiming,
+        reasons: openAiModelReasons(id),
+      });
+      return turn.decision;
+    },
+    AGENT_TURN_TIMEOUT_MS,
+  );
 }
 
 /** API key mode: one reply-draft call (completions use the fast model). */

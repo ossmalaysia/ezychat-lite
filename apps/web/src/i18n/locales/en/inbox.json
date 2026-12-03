@@ -303,6 +303,7 @@
     "resolved": "{{actor}} resolved this chat",
     "reopenedByMessage": "Chat reopened by a new message",
     "reopened": "{{actor}} reopened this chat",
+    "aiToolChanged": "AI did: {{title}} · {{source}}",
     "aiToolUsed": "AI looked up {{title}} · {{source}}",
     "internalNote": "Internal note",
     "sheetRowAdded": "AI added a row to {{tab}} · {{source}}",

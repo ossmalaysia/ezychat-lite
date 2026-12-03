@@ -185,6 +185,7 @@
       "aiDocumentUpdate": "Business context edited",
       "aiDocumentRemove": "Business context removed",
       "aiHandoff": "AI handed a chat to the team",
+      "aiToolChange": "AI changed data in a connected system",
       "aiResolve": "AI resolved a chat",
       "aiVoiceUpdate": "Voice messages setting changed",
       "aiVoiceModelDownload": "Voice model download started",

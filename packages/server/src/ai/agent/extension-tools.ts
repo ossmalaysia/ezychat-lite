@@ -4,6 +4,7 @@ import type { AiToolUsedPayload } from '@ezychat/shared';
 import { AI_TOOL_LABEL_CHARACTERS } from '@ezychat/shared';
 import type { AppContext } from '../../context.js';
 import { groupWriteAllowed } from '../../connectors/mcp/repo.js';
+import { audit } from '../../db/audit.js';
 import { FILE_HANDLE_FIELD_MARKER, type AgentTurnFiles } from './turn-files.js';
 
 /**
@@ -117,8 +118,13 @@ export const CORE_AGENT_TOOL_NAMES: readonly string[] = [
   'github_read_issue',
   'github_search_pull_requests',
 ];
-/** An extension that has not handed over its tools by then is left out of the turn. */
-export const AGENT_TOOLS_SETUP_MS = 10_000;
+/**
+ * An extension that has not handed over its tools by then is left out of the turn. 25 s (was 10 s,
+ * owner decision 2026-12-03): a partner that needs 5 to 10 s to open and list its tools was left
+ * out, and the agent answered that it had no tools. An extension keeps its own per-system limit
+ * below this one (Enterprise connectors: this minus 5 s), so one slow system never drops the others.
+ */
+export const AGENT_TOOLS_SETUP_MS = 25_000;
 
 /** One finished tool call (Try it shows them). `notRun`: Try it reported it without changing data. */
 export type ExtensionToolCall = AgentToolInfo & {
@@ -286,6 +292,8 @@ export async function extensionAgentTools(
       const info = result.info?.[name];
       const title = label(info?.title, name);
       const sourceLabel = label(info?.sourceLabel, ext.name);
+      // A tool that changes data: its chat line says so and each call is audited.
+      const change = info?.change === true;
       tools[name] = {
         ...original,
         description: describedWithFiles(original, input.files?.listing() ?? ''),
@@ -294,11 +302,49 @@ export async function extensionAgentTools(
           const started = Date.now();
           const finish = (ok: boolean) => {
             const ms = Date.now() - started;
-            calls.push({ tool: name, source: ext.name, title, sourceLabel, ok, ms });
+            calls.push({
+              tool: name,
+              source: ext.name,
+              title,
+              sourceLabel,
+              ...(change ? { change } : {}),
+              ok,
+              ms,
+            });
             log.info(
-              { event: 'ai_tool_call', tool: name, source: ext.name, ok, ms },
+              { event: 'ai_tool_call', tool: name, source: ext.name, change, ok, ms },
               'AI tool call',
             );
+            // Who changed what, where and whether it worked: ids and names only, never the input.
+            // Never for a turn without a chat (Try it reports a change tool as not run), and a
+            // failed audit write never turns a change that worked into a failed tool.
+            if (change && input.chatJid !== null) {
+              try {
+                audit(ctx.db, {
+                  userId: null,
+                  action: 'ai.tool_change',
+                  ip: null,
+                  meta: {
+                    agentId: input.agentId ?? null,
+                    chatJid: input.chatJid,
+                    tool: name,
+                    source: ext.name,
+                    ok,
+                    ms,
+                  },
+                });
+              } catch (error) {
+                log.warn(
+                  {
+                    event: 'ai_tool_audit_failed',
+                    tool: name,
+                    source: ext.name,
+                    errName: errName(error),
+                  },
+                  'AI tool change not audited',
+                );
+              }
+            }
             ctx.bus.emit('ai:tool_call', {
               agent: input.agent,
               ...(input.agentId === undefined ? {} : { agentId: input.agentId }),
@@ -338,7 +384,11 @@ export async function extensionAgentTools(
         const key = `${call.title}\u0000${call.sourceLabel}`;
         if (!call.ok || seen.has(key)) continue;
         seen.add(key);
-        used.push({ title: call.title, sourceLabel: call.sourceLabel });
+        used.push({
+          title: call.title,
+          sourceLabel: call.sourceLabel,
+          ...(call.change ? { change: true } : {}),
+        });
       }
       return used;
     },

@@ -29,6 +29,7 @@ const SERVER_ACTIONS = [
   'ai.document_remove',
   'ai.document_update',
   'ai.handoff',
+  'ai.tool_change',
   'ai.member_update',
   'ai.resolve',
   'ai.voice_model_cancel',

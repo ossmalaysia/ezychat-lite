@@ -49,7 +49,7 @@ import {
   runDraft,
 } from './agent/draft.js';
 import { runRewrite } from './agent/rewrite.js';
-import { runAgentTurn } from './agent/turn.js';
+import { AGENT_TURN_TIMEOUT_MS, runAgentTurn } from './agent/turn.js';
 import {
   LOGIN_TIMEOUT_MS,
   OAuthError,
@@ -538,18 +538,25 @@ export class DirectChatGptProvider implements AiProvider {
   ): Promise<AiDecision> {
     if (settings.mode === 'api') return generateOpenAi(settings, apiKey, prompt, signal);
     if (settings.mode === 'claude') return generateClaude(settings, apiKey, prompt, signal);
-    return this.turn(settings, prompt.cacheId, signal, async (model, turnSignal) => {
-      const turn = await runAgentTurn({
-        model,
-        prompt,
-        tools: prompt.tools,
-        // The ChatGPT backend's file input is undocumented: send PDFs as their text layer.
-        pdfInput: 'text',
-        signal: turnSignal,
-        onTiming: prompt.onTiming,
-      });
-      return turn.decision;
-    });
+    return this.turn(
+      settings,
+      prompt.cacheId,
+      signal,
+      async (model, turnSignal) => {
+        const turn = await runAgentTurn({
+          model,
+          prompt,
+          tools: prompt.tools,
+          // The ChatGPT backend's file input is undocumented: send PDFs as their text layer.
+          pdfInput: 'text',
+          signal: turnSignal,
+          onTiming: prompt.onTiming,
+        });
+        return turn.decision;
+        // Tests shorten the bound through `turnTimeoutMs`; a real agent turn gets its own 120 s.
+      },
+      this.deps.turnTimeoutMs ?? AGENT_TURN_TIMEOUT_MS,
+    );
   }
 
   async extractCustomer(
