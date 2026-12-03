@@ -92,5 +92,8 @@ import { initFeedback } from './feedback/service.js';
 initializers.push(initFeedback);
 
 // Anonymous usage stats (on by default, admin switch): the only module that sends usage data.
+import { initAppUpdates } from './app-updates/service.js';
+initializers.push(initAppUpdates);
+
 import { initUsage } from './usage/service.js';
 initializers.push(initUsage);

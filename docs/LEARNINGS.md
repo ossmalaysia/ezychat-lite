@@ -189,6 +189,9 @@ into AGENTS.md.
   object"): clone the folder from `main`, record the folder's last commit there (`git log -1 -- <folder>`) as the
   baseline revision, and say in `design.md` why it differs. In a cloud container the repo's `@playwright/test` may want a
   browser that is not installed: run mock shot scripts with `PW_CHROMIUM=/opt/pw-browsers/chromium-*/chrome-linux*/chrome`.
+- In a mock's stand-in routes, `requireAdmin` / `requireUser` are factories: write `preHandler: requireAdmin(ctx)`. Passing
+  the bare function makes Fastify wait for a `done` that never comes, so the request hangs with no error (Playwright
+  shows only a timeout). Curl the stand-in route once before running a shot script.
 - A route that raises `bodyLimit` above the app's 1 MB checks the session in `onRequest`, never `preHandler`: Fastify
   reads and parses the body before `preHandler`, so anyone without a session could send large bodies. Prove it with a
   non-JSON large body that answers 401, not 400.
@@ -1340,6 +1343,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   arrived as a real line break and `\'` as `'`, which broke string literals in the patched TypeScript. Write code that
   holds backslashes (regexes, `\n`, escaped quotes) with the editor tools, and typecheck right after a scripted patch.
 - A migration that rebuilds a table other tables reference with ON DELETE CASCADE must copy and restore those rows (`INSERT OR IGNORE`): migrations run with foreign keys on. Tests that rewind `user_version` must also undo the later migrations' columns and indexes.
+- PowerShell built inside a TS template literal loses every lone backslash (`\s` becomes `s`, `'\'` becomes `''`):
+  write `\\` in the source, and test the exact generated line (`toContain` the whole fragment), not just a keyword.
+  ESLint `no-useless-escape` flags the lost ones; never write such code through a shell heredoc that eats escapes.
 
 ## Security
 
@@ -2104,6 +2110,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
 - A length rule on a form that another service also checks (Send feedback → licence portal `/v1/feedback`) is relaxed in the receiver first, deployed, then in the apps; otherwise the app accepts what the receiver still answers 400 to.
 
 - A link or label built from a URL id (`&agent=3`, `from=agent:3`) is checked against the same list the page uses
@@ -2519,6 +2526,12 @@ htmlFor>`, `min-h-11 min-w-11`). Desktop-only text (`window.watiNotifications`) 
 - Every in-app `<Link>` that leaves an open chat (also one inside a message bubble) takes `onClick` from
   `useGuardedLinkClick`, or the Customer panel's unsaved edits are lost; put the hook in a small child component rendered
   only with the link, because it needs a Router and bubbles render in tests without one.
+- The desktop shell never imports `@ezychat/shared` at runtime (only types): a value it needs from shared code
+  (e.g. "is now inside the night window") comes from the server over the in-process bridge, not a copied helper.
+- A client in another package (desktop) tests the real server from its own test folder (`../../../packages/server/test/
+helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot import a desktop module.
+- Unattended work started from the Windows service (the night install) runs its helper through a SYSTEM scheduled task:
+  a `Start-Process` child of the service still belongs to WinSW's stop path; the task does not.
 
 ## Internationalization
 

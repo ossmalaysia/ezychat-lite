@@ -282,6 +282,8 @@ export interface MessageService {
    * holds back the others. Throws for an inbox without a WhatsApp connection (removed, unknown).
    */
   queueFor(inboxId: number): SendQueue;
+  /** Sends still waiting in any inbox's queue (nightly updates wait for 0). */
+  pendingSends(): number;
   /** stops every queue */
   shutdown(): void;
 }
@@ -1284,6 +1286,11 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
   const svc: MessageService = {
     queue,
     queueFor,
+    pendingSends() {
+      let n = 0;
+      for (const q of queues.values()) n += q.size;
+      return n;
+    },
     present,
     presentAll,
 

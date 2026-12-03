@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+    />
+    <title>EzyChat Enterprise — Status &amp; Service (mock)</title>
+    <link rel="stylesheet" href="./status.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title">EzyChat Lite</h1>
+      <div id="busy" hidden></div>
+      <!-- Edition sections (status-sections.ts), rendered by status.js above App updates. -->
+      <div id="edition-sections" class="sections" hidden></div>
+
+      <section class="card" id="updates-card" hidden aria-labelledby="updates-title">
+        <h2 id="updates-title" data-i18n="updatesTitle">App updates</h2>
+        <p id="updates-state" role="status" aria-live="polite" data-i18n="checkingInitial">
+          Checking for updates…
+        </p>
+        <p class="note" id="updates-checked"></p>
+        <progress
+          id="updates-progress"
+          max="100"
+          value="0"
+          aria-label="Update download"
+          data-i18n-aria-label="downloadAria"
+          hidden
+        ></progress>
+        <p class="note" id="updates-result" hidden></p>
+        <pre id="update-notes" hidden></pre>
+        <div class="row">
+          <button id="updates-check" data-i18n="checkButton">Check for updates</button>
+          <button id="updates-download" class="primary" data-i18n="downloadButton" hidden>
+            Download update
+          </button>
+          <button id="updates-install" class="primary" data-i18n="installButton" hidden>
+            Restart and update
+          </button>
+          <button id="updates-cancel" data-i18n="cancelButton" hidden>Cancel download</button>
+          <button id="updates-release" data-i18n="releaseButton" hidden>Release details</button>
+        </div>
+        <!-- Proposed (nightly-updates): the same setting as Settings → General → App updates. -->
+        <div class="nightly" id="nightly">
+          <label class="check">
+            <input type="checkbox" id="nightly-on" />
+            <span data-i18n="nightly.enable">Install updates every night</span>
+          </label>
+          <div class="nightly-time" id="nightly-time-row">
+            <label for="nightly-time" data-i18n="nightly.at">Install at</label>
+            <select id="nightly-time">
+              <option>00:00</option>
+              <option>01:00</option>
+              <option>02:00</option>
+              <option>03:00</option>
+              <option>04:00</option>
+              <option>05:00</option>
+            </select>
+            <span class="note-inline" data-i18n="nightly.businessTime">business time</span>
+          </div>
+          <p class="notice info" id="nightly-blocked" hidden></p>
+          <p class="notice success" id="nightly-last" hidden></p>
+          <p class="notice warning" id="nightly-failed" hidden></p>
+          <p class="note" id="nightly-state" role="status" aria-live="polite"></p>
+          <p class="note" data-i18n="nightly.shared">
+            Same setting as Settings → General → App updates in the inbox.
+          </p>
+        </div>
+        <p class="note" id="updates-help" data-i18n="updatesHelp">
+          Updates are managed on this hosting computer. Install the new release when your team can
+          briefly pause work. Your accounts, chats and settings are preserved.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="server">Server</h2>
+        <dl>
+          <dt data-i18n="mode">Mode</dt>
+          <dd id="mode">…</dd>
+          <dt data-i18n="state">State</dt>
+          <dd id="state">…</dd>
+          <dt data-i18n="address">Address</dt>
+          <dd id="url">…</dd>
+          <dt data-i18n="dataFolder">Data folder</dt>
+          <dd id="data">…</dd>
+          <dt data-i18n="appVersion">App version</dt>
+          <dd id="version">…</dd>
+          <dt data-i18n="serverVersion">Server version</dt>
+          <dd id="server-version">…</dd>
+          <dt data-i18n="serverMode">Server mode</dt>
+          <dd id="server-mode">…</dd>
+        </dl>
+        <div class="row">
+          <button id="open" class="primary" data-i18n="openInbox">Open inbox</button>
+          <button id="logs" data-i18n="openLogs">Open logs folder</button>
+          <button id="reset" data-i18n="resetAdmin">Reset admin password…</button>
+        </div>
+      </section>
+
+      <section class="card" id="tray-card">
+        <h2 data-i18n="desktopApp">Desktop app</h2>
+        <label class="check">
+          <input type="checkbox" id="keep-in-tray" />
+          <span data-i18n="keepInTray">Keep EzyChat Lite in the system tray</span>
+        </label>
+        <p class="note" id="tray-note"></p>
+      </section>
+
+      <section class="card" id="svc-card">
+        <h2 data-i18n="backgroundService">Background service</h2>
+        <p>
+          <span data-i18n="serviceStatus">Status:</span>
+          <span id="svc-state" class="badge">…</span>
+        </p>
+        <p class="note" data-i18n="serviceNote">
+          As a service the server starts with the computer, even when nobody is signed in, and keeps
+          the WhatsApp connection and tunnel running. Requires administrator permission.
+        </p>
+        <div class="row">
+          <button id="svc-enable" class="primary" data-i18n="enableService">Enable service</button>
+          <button id="svc-start" data-i18n="start">Start</button>
+          <button id="svc-stop" data-i18n="stop">Stop</button>
+          <button id="svc-disable" class="danger" data-i18n="removeService">Remove service</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="recentLog">Recent log</h2>
+        <pre id="log"></pre>
+      </section>
+      <section class="card mock-strip" aria-label="Mock only">
+        <span class="badge">Mock only</span>
+        <div class="row">
+          <label for="mock-scenario">This computer</label>
+          <select id="mock-scenario">
+            <option value="service">Background service, update waiting</option>
+            <option value="standalone">No background service</option>
+            <option value="unpacked">Not installed (unpacked)</option>
+            <option value="updatedLastNight">Updated last night</option>
+            <option value="failedRolledBack">Last night failed, went back</option>
+            <option value="waitingQuiet">Messages still sending</option>
+            <option value="upToDate">Up to date</option>
+          </select>
+          <label for="mock-lang">Language</label>
+          <select id="mock-lang">
+            <option value="en">English</option>
+            <option value="ms">BM</option>
+            <option value="zh-CN">中文</option>
+          </select>
+        </div>
+      </section>
+    </main>
+    <script src="strings.js"></script>
+    <script src="mock-bridge.js"></script>
+    <script src="status.js"></script>
+  </body>
+</html>
