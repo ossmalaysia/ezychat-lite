@@ -247,3 +247,35 @@ details.section-details summary {
   cursor: pointer;
   color: var(--muted);
 }
+
+/* Nightly app updates */
+.nightly {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.nightly[hidden],
+.nightly-time[hidden],
+.nightly .notice[hidden] {
+  display: none;
+}
+.nightly-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0 24px;
+}
+.nightly-time select {
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+.note-inline {
+  color: var(--muted);
+  font-size: 0.9em;
+}

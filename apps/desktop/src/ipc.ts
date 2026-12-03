@@ -5,6 +5,7 @@ import type { ServerMode } from './detect.js';
 import type { ServerState } from './server-process.js';
 import type { ServiceState } from './service/index.js';
 import { pathToFileURL } from 'node:url';
+import { parseNightlyChange, type NightlyChange, type NightlyView } from './nightly-client.js';
 import {
   parseActionRequest,
   type SectionActionRequest,
@@ -39,6 +40,8 @@ export interface DesktopStatus {
   locale: Locale;
   intlTag: string;
   strings: Record<string, string>;
+  /** Nightly app updates (the server's setting and the service's report); null while the server is not answering. */
+  nightly: NightlyView | null;
 }
 
 export interface DesktopController {
@@ -55,6 +58,8 @@ export interface DesktopController {
   getSections?(): StatusSectionView[];
   /** Runs one section button; the request is already shape-checked by parseActionRequest. */
   runSectionAction?(request: SectionActionRequest): Promise<StatusSectionResult>;
+  /** Saves the nightly-updates switch and hour on the server (host-only route). */
+  setNightly(change: NightlyChange): Promise<void>;
 }
 
 export const CHANNELS = {
@@ -67,6 +72,7 @@ export const CHANNELS = {
   openMain: 'wati:open-main',
   openLogs: 'wati:open-logs',
   setKeepInTray: 'wati:set-keep-in-tray',
+  setNightly: 'wati:set-nightly',
   sections: 'wati:sections',
   sectionAction: 'wati:section-action',
   changed: 'wati:status-changed',
@@ -123,6 +129,12 @@ export function registerIpc(
     if (args.length !== 1 || typeof args[0] !== 'boolean')
       throw new Error('Invalid status request');
     return ctrl.setKeepInTray(args[0]);
+  });
+  // Nightly updates: exactly one { enabled, time } object (parseNightlyChange), same trust check.
+  ipcMain.handle(CHANNELS.setNightly, async (e, ...args: unknown[]) => {
+    if (!trusted(e, statusWindow(), statusUrl)) throw new Error('Forbidden status request');
+    if (args.length !== 1) throw new Error('Invalid status request');
+    return ctrl.setNightly(parseNightlyChange(args[0]));
   });
   return {
     dispose() {

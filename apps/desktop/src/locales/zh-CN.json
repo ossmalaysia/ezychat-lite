@@ -188,6 +188,23 @@
       "unverifiable": "此版本无法在这里通过安装验证。请打开发布详情获取手动安装程序。",
       "manualHelp": "请下载安装程序，并在安装前退出此应用。安装前先停止 Windows 服务，安装后再启动。在 Mac 上，请在安装前移除服务，安装后重新启用，以刷新受保护的应用副本。你的账号、聊天和设置都会保留。",
       "openFailed": "无法打开更新。"
+    },
+    "nightly": {
+      "enable": "每晚自动安装更新",
+      "at": "安装时间",
+      "businessTime": "营业时区（{{zone}}）",
+      "next": "下次安装：{{time}} 安装 v{{version}}。{{product}} 会自动重启；聊天暂停约 2 分钟，新的 WhatsApp 消息随后送达。",
+      "upToDate": "已是最新版本。后台服务每隔几小时检查一次新版本。",
+      "waiting": "等待中：仍有消息正在发送。在安装时段内每 15 分钟重试一次，否则改到下一晚。",
+      "last": "昨晚已从 v{{from}} 更新到 v{{version}}（{{time}}）。",
+      "rolledBack": "昨晚 v{{version}} 无法启动，{{product}} 已退回 v{{from}}（{{time}}）。聊天和设置保持不变。夜间不会再尝试 v{{version}}。",
+      "needs_service": "需要后台服务：请在下方选择“启用服务”。之后夜里不需要有人批准 Windows 提示。",
+      "not_installed": "请把 {{product}} 安装在 Program Files 中才能使用每晚更新。",
+      "unsupported_os": "每晚更新目前只支持 Windows。请使用上方的“重启并更新”。",
+      "edition_unsupported": "这个版本暂不支持每晚更新。请使用上方的“重启并更新”。",
+      "shared": "与收件箱中“设置 → 常规 → 应用更新”是同一个设置；任一处更改都会同步显示。",
+      "off": "关闭时：新版本会等您选择“重启并更新”。",
+      "saveFailed": "无法保存，请重试。"
     }
   },
   "contextMenu": {

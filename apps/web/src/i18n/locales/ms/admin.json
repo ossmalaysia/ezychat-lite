@@ -3357,5 +3357,33 @@
     "usage_other": "Hari ini: {{count}} terjemahan oleh {{people}} orang",
     "noConnection": "Sambungkan AI di atas dahulu. Sehingga itu, sembang memaparkan mesej seperti dihantar.",
     "languages": "Setiap orang memilih bahasa sendiri dalam Akaun → Bahasa saya."
+  },
+  "appUpdates": {
+    "title": "Kemas kini aplikasi",
+    "versionCurrent": "Versi {{version}} · terkini",
+    "versionAvailable": "Versi {{version}} · {{next}} sedia dipasang",
+    "enable": "Pasang kemas kini setiap malam",
+    "enableHelp": "EzyChat memuat turun versi terbaru, memasangnya pada masa yang anda pilih dan bermula semula sendiri. Tiada sesiapa perlu berada di komputer.",
+    "time": "Pasang pada",
+    "timeHelp": "Waktu perniagaan. Chat berhenti seketika kira-kira 2 minit semasa EzyChat bermula semula; mesej WhatsApp baharu menunggu dan tiba sejurus selepas itu.",
+    "nextInstall": "Pemasangan seterusnya: {{version}} pada {{at}}.",
+    "lastSuccess": "Dikemas kini malam tadi daripada {{from}} ke {{version}} ({{at}}).",
+    "lastFailedTitle": "Kemas kini malam tadi tidak selesai",
+    "lastRolledBack": "Versi {{version}} tidak bermula, jadi EzyChat kembali ke {{from}} ({{at}}). Chat dan tetapan anda kekal seperti biasa. Ia tidak akan cuba {{version}} lagi; versi seterusnya dipasang seperti biasa.",
+    "needsServiceTitle": "Perlukan perkhidmatan latar belakang",
+    "needsService": "Kemas kini malam berjalan daripada perkhidmatan latar belakang, jadi tiada sesiapa perlu meluluskan gesaan Windows atau macOS pada waktu malam. Di komputer ini, buka “Status & Perkhidmatan…” daripada ikon dulang EzyChat dan pilih “Jalankan sebagai perkhidmatan latar belakang”, kemudian kembali ke sini.",
+    "needsServiceRemote": "Kemas kini malam berjalan daripada perkhidmatan latar belakang. Di komputer yang menjalankan EzyChat, buka “Status & Perkhidmatan…” daripada ikon dulang dan pilih “Jalankan sebagai perkhidmatan latar belakang”.",
+    "notInstalledTitle": "Pasang EzyChat dahulu",
+    "notInstalledWindows": "Salinan EzyChat ini tidak dipasang dalam Program Files, jadi ia tidak boleh mengemas kini dirinya. Pasangnya dengan pemasang biasa.",
+    "whatHappens": "Hanya keluaran rasmi EzyChat dipasang, selepas muat turunnya disemak. Chat, akaun dan tetapan anda kekal.",
+    "safety": "Jika versi baharu tidak bermula, EzyChat kembali ke versi lama dengan sendirinya dan memberitahu anda di sini.",
+    "manual": "Dimatikan: anda masih melihat versi baharu dalam Perihal dan memasangnya sendiri.",
+    "alsoInWindow": "Suis yang sama seperti dalam tetingkap EzyChat di komputer itu: ikon dulang → “Status & Perkhidmatan…” → Kemas kini aplikasi.",
+    "upToDate": "EzyChat sudah terkini. Ia menyemak versi baharu setiap beberapa jam.",
+    "waitingSending": "Menunggu: mesej masih dihantar. EzyChat cuba lagi setiap 15 minit dalam masa pemasangan, jika tidak pada malam berikutnya.",
+    "unsupportedTitle": "Belum tersedia di komputer ini",
+    "unsupportedOs": "Kemas kini malam berfungsi pada Windows buat masa ini. Pasang versi baharu daripada Perihal.",
+    "editionUnsupported": "Kemas kini malam belum sedia untuk edisi ini. Pasang versi baharu daripada Perihal.",
+    "timeZone": "Zon waktu: {{zone}}"
   }
 }

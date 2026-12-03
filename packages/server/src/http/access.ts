@@ -4,8 +4,11 @@ import type { AccessGate } from '../access/gate.js';
 import { isDirectLoopback } from './client-ip.js';
 import { isLoopbackHost } from './host.js';
 
-/** `/api/ext/<name>/host/…`: host-only extension routes (this computer only, no session, open while closed). */
-const HOST_ONLY = /^\/api\/ext\/[^/]+\/host(\/|$)/;
+/**
+ * Host-only routes (this computer only, no session, open while closed): the core's `/api/host/…` and an
+ * extension's `/api/ext/<name>/host/…`.
+ */
+const HOST_ONLY = /^\/api\/(?:ext\/[^/]+\/)?host(\/|$)/;
 
 /** Routes that answer while the access gate is closed (besides host-only extension routes). */
 const OPEN_WHILE_CLOSED = new Set([
@@ -48,7 +51,7 @@ export function isHostRequest(req: FastifyRequest): boolean {
 }
 
 /**
- * Host-only convention (onRequest): any route under /api/ext/<name>/host/ answers only a direct
+ * Host-only convention (onRequest): any route under /api/host/ or /api/ext/<name>/host/ answers only a direct
  * loopback client with a loopback Host and no CF-Connecting-IP (same rule as first-admin setup),
  * never the tunnel or the LAN. Such routes need no session and work while the access gate is closed.
  */

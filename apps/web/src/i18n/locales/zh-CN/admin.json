@@ -3352,5 +3352,33 @@
     "usage_other": "今天：{{people}} 人共翻译 {{count}} 次",
     "noConnection": "请先在上方连接 AI。在此之前，聊天按原样显示消息。",
     "languages": "每个人在 账户 → 我的语言 中选择自己的语言。"
+  },
+  "appUpdates": {
+    "title": "应用更新",
+    "versionCurrent": "版本 {{version}} · 已是最新",
+    "versionAvailable": "版本 {{version}} · {{next}} 可以安装",
+    "enable": "每晚自动安装更新",
+    "enableHelp": "EzyChat 会下载最新版本，在您选择的时间安装并自动重新启动。不需要有人在电脑旁。",
+    "time": "安装时间",
+    "timeHelp": "营业时区。EzyChat 重启期间聊天暂停约 2 分钟；新的 WhatsApp 消息会等待，随后立即送达。",
+    "nextInstall": "下次安装：{{at}} 安装 {{version}}。",
+    "lastSuccess": "昨晚已从 {{from}} 更新到 {{version}}（{{at}}）。",
+    "lastFailedTitle": "昨晚的更新没有完成",
+    "lastRolledBack": "版本 {{version}} 无法启动，EzyChat 已退回 {{from}}（{{at}}）。您的聊天和设置保持不变。它不会再尝试 {{version}}；下一个版本会照常安装。",
+    "needsServiceTitle": "需要后台服务",
+    "needsService": "每晚更新由后台服务执行，所以夜里不需要有人批准 Windows 或 macOS 的提示。请在这台电脑上，从 EzyChat 托盘图标打开“状态与服务…”，选择“作为后台服务运行”，然后回到这里。",
+    "needsServiceRemote": "每晚更新由后台服务执行。请在运行 EzyChat 的电脑上，从托盘图标打开“状态与服务…”，选择“作为后台服务运行”。",
+    "notInstalledTitle": "请先安装 EzyChat",
+    "notInstalledWindows": "这份 EzyChat 没有安装在 Program Files 中，无法自行更新。请用正常的安装程序安装。",
+    "whatHappens": "只会安装 EzyChat 官方版本，并且在安装前检查下载的文件。您的聊天、账号和设置保持不变。",
+    "safety": "如果新版本无法启动，EzyChat 会自动退回旧版本，并在这里告诉您。",
+    "manual": "关闭时：您仍可以在“关于”中看到新版本并自行安装。",
+    "alsoInWindow": "与那台电脑上 EzyChat 窗口中的开关相同：托盘图标 → “状态与服务…” → 应用更新。",
+    "upToDate": "EzyChat 已是最新。它每隔几小时检查一次新版本。",
+    "waitingSending": "等待中：仍有消息正在发送。EzyChat 在安装时段内每 15 分钟重试一次，否则改到下一晚。",
+    "unsupportedTitle": "这台电脑暂不支持",
+    "unsupportedOs": "每晚更新目前只支持 Windows。请在“关于”中安装新版本。",
+    "editionUnsupported": "这个版本暂不支持每晚更新。请在“关于”中安装新版本。",
+    "timeZone": "时区：{{zone}}"
   }
 }

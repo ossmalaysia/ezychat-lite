@@ -279,6 +279,7 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
     for (const s of io.of('/').sockets.values()) if (s.data.userId === userId) syncInboxRooms(s);
     io.to(`user:${userId}`).emit('chats:access');
   };
+  const onUpdateStarting = (p: { version: string }) => io.to('all').emit('app:update-starting', p);
   const onTunnel = (s: TunnelStatus) => io.to('admins').emit('tunnel:status', s);
   const onDisabled = (userId: number) => {
     for (const s of io.of('/').sockets.values()) if (s.data.userId === userId) kick(s);
@@ -330,6 +331,7 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
   bus.on('inboxes:changed', onInboxesChanged);
   bus.on('member-chats:changed', onMemberChatsChanged);
   bus.on('tunnel:status', onTunnel);
+  bus.on('app:update-starting', onUpdateStarting);
   bus.on('user:disabled', onDisabled);
   bus.on('user:sessions-revoked', onRevoked);
   bus.on('user:role-changed', onRoleChanged);
@@ -358,6 +360,7 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
       bus.off('inboxes:changed', onInboxesChanged);
       bus.off('member-chats:changed', onMemberChatsChanged);
       bus.off('tunnel:status', onTunnel);
+      bus.off('app:update-starting', onUpdateStarting);
       bus.off('user:disabled', onDisabled);
       bus.off('user:sessions-revoked', onRevoked);
       bus.off('user:role-changed', onRoleChanged);
