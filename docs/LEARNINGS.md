@@ -451,7 +451,11 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   them is always `risk:human`; never weaken the hook or its map entries to reach `MERGE OK`. The merge word needs
   the PR numbers ("merge 452, 454 and 453 and release"; "and release" for a release PR) and only the owner's newest
   message counts. When he says "merge and release" without numbers, the first lines of the reply give him that
-  exact sentence to send, not a report with the sentence at the end: he asked three times before he got it.
+  exact sentence to send, not a report with the sentence at the end: he asked three times before he got it. A chain
+  of merges with CI between them outlives the word (his next message, even "done?", replaces it): ask for the word
+  of each PR when that PR is green and current with `main`, or say in the first line that he must send it again.
+- To record a final-head check when a push would restart CI just before a merge, write it as a PR comment
+  (`gh pr comment`), not as a workbook commit; say in the comment which commit the workbook still names.
 - `gh pr merge --match-head-commit` takes the full 40-character SHA only (a short one fails "Could not coerce …
   to GitObjectID"): pass `gh pr view <n> --json headRefOid --jq .headRefOid`, the head the merge check scored.
 - Many open PRs on this repo (squash only, branches must be up to date): one PR at a time costs a full CI run per merge.
