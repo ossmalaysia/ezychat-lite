@@ -435,6 +435,10 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- Never run a bare `git stash pop`. Check that `git stash push` printed "Saved working directory" (it saves nothing
+  when the paths have no change it can stash, and a hidden error looks the same), then restore by name
+  (`git stash pop "stash^{/<your message>}"`). The top stash can be weeks old and belong to other work.
+
 - The merge rule is enforced twice: AGENTS.md text and the PreToolUse hook `.claude/hooks/merge-gate.mjs` (denies the CLI
   merge command, GitHub auto-merge and pushes to main; allows the MCP merge only on the owner's newest-message merge word
   or `MERGE OK` risk:auto/pipeline). The hook matches Bash text, so even a heredoc that merely contains the command is
