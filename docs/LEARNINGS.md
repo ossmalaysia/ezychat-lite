@@ -1681,6 +1681,12 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - Two set-up limits nest: an extension's per-system limit must stay below the core's `AGENT_TOOLS_SETUP_MS`, or the
   core drops every system of that extension together. Derive the inner limit from the exported core value, never
   from a second fixed number.
+- A limit never stands alone. When you raise a step count or a wait, list every time bound around it (the turn's
+  bound in each provider mode, Try it, scheduled turn, previews) and raise or check each in the same change.
+- A new audit action needs its Activity label in the same change: `LABEL_KEYS` in `apps/web/src/admin/audit-actions.ts`,
+  the three `admin` catalogs and `SERVER_ACTIONS` in its test. Else Activity shows an English fallback.
+- A record written beside a tool call (audit, chat line) gets its own try/catch: its failure must never change
+  whether the tool counts as ok. Do not write it for a turn without a chat (Try it reports a change as not run).
 - A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
   connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
   "last step has no answer" hand-over show only there.
