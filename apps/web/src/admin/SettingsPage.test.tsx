@@ -22,6 +22,7 @@ vi.mock('./LiveTranslateSection', () => ({
   LiveTranslateSection: () => <p>Live translate card</p>,
 }));
 vi.mock('./NewChatSection', () => ({ NewChatSection: () => <p>New chats card</p> }));
+vi.mock('./AppUpdatesSection', () => ({ AppUpdatesSection: () => <p>App updates card</p> }));
 vi.mock('./ReplySuggestionsSection', () => ({
   ReplySuggestionsSection: () => <p>Reply suggestions card</p>,
 }));
