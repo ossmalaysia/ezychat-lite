@@ -2654,6 +2654,7 @@
       "failedRolledBack": "昨晚失败，已退回",
       "waitingQuiet": "消息仍在发送",
       "upToDate": "已是最新"
-    }
+    },
+    "alsoInWindow": "与那台电脑上 EzyChat 窗口中的开关相同：托盘图标 → “状态与服务…” → 应用更新。"
   }
 }

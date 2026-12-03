@@ -15,7 +15,8 @@ Open `http://localhost:7489/admin/settings/general`, sign in as `aisyah` (`demo-
 card is under the General form. Turn the switch on, pick **Install at**, **Save settings**. The dashed **Mock only**
 strip picks "This computer": background service with an update waiting, no background service (switch greyed, how to
 turn the service on), not installed, opened from another computer, updated last night, last night failed and went
-back, messages still sending, up to date. Nothing is downloaded or installed. Everything below is the inherited
+back, messages still sending, up to date. Nothing is downloaded or installed. The same switch in the desktop
+Status & Service window is mocked in [../status-mock/](../status-mock/) (`node docs/features/nightly-updates/status-mock/status-shots.mjs`). Everything below is the inherited
 ask-ezy-image README; every inherited flow still works.
 
 ---

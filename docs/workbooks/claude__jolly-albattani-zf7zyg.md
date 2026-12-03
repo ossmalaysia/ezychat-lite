@@ -5,7 +5,7 @@ Branch: `claude/jolly-albattani-zf7zyg` · Every agent updates its stage with
 
 | Stage | Status | Detail | Commit | Updated |
 | --- | --- | --- | --- | --- |
-| Design | done | Nightly updates: design.md + mock (Settings → General → App updates, 8 scenarios, 42 shots) waiting for owner confirmation | 9dbc338 | 2026-12-03 |
+| Design | done | Owner chose both places: added the Status & Service window mock (status-mock, 17 shots) next to the Settings card (42 shots); waiting for mock confirmation | 184f4a1 | 2026-12-03 |
 | Dev | todo |  |  |  |
 | Unit tests | todo |  |  |  |
 | E2E | todo |  |  |  |
@@ -15,3 +15,4 @@ Branch: `claude/jolly-albattani-zf7zyg` · Every agent updates its stage with
 ## Log
 
 - 2026-12-03 Design: done — Nightly updates: design.md + mock (Settings → General → App updates, 8 scenarios, 42 shots) waiting for owner confirmation (9dbc338)
+- 2026-12-03 Design: done — Owner chose both places: added the Status & Service window mock (status-mock, 17 shots) next to the Settings card (42 shots); waiting for mock confirmation (184f4a1)

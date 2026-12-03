@@ -2665,6 +2665,7 @@
       "failedRolledBack": "Last night failed, went back",
       "waitingQuiet": "Messages still sending",
       "upToDate": "Up to date"
-    }
+    },
+    "alsoInWindow": "Same switch as in the EzyChat window on that computer: tray icon → “Status & Service…” → App updates."
   }
 }

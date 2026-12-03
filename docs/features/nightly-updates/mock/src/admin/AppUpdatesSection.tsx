@@ -179,6 +179,7 @@ export function AppUpdatesSection() {
           <p>{t('mockUpdates.whatHappens')}</p>
           <p>{t('mockUpdates.safety')}</p>
           <p>{t('mockUpdates.manual')}</p>
+          <p>{t('mockUpdates.alsoInWindow')}</p>
         </div>
 
         {(save.error || query.error || scenario.error) && (

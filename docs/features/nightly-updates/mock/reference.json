@@ -1806,7 +1806,14 @@
       "src/i18n/locales/ms/admin.json",
       "src/i18n/locales/zh-CN/admin.json",
       "reference.json",
-      "README.md"
-    ]
+      "README.md",
+      "src/i18n (alsoInWindow)"
+    ],
+    "statusMock": {
+      "folder": "docs/features/nightly-updates/status-mock",
+      "source": "apps/desktop/src/renderer/status.{html,css,js} at 9dbc3381",
+      "changed": ["index.html", "status.js", "status.css"],
+      "added": ["mock-bridge.js", "strings.js", "status-shots.mjs"]
+    }
   }
 }

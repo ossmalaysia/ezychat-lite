@@ -4,13 +4,24 @@ Status: **proposal, waiting for the owner to confirm the mock.** Requested by th
 B, i want user to able to turn on nightly update"). Lite core feature (`@ezychat/desktop` + server + web); Enterprise
 gets it through the core bump, with its own update feed.
 
-Mock: [mock/index.html](mock/index.html) (run instructions in [mock/README.md](mock/README.md)), screenshots in
-[screenshots/](screenshots) (`mock/nightly-updates-shots.mjs`, 42 shots, 1280/360, light/dark, en/ms/zh-CN, 0 page
-errors, 0 overflow).
+Mocks:
+
+- Main app: [mock/index.html](mock/index.html) (run instructions in [mock/README.md](mock/README.md)); screenshots in
+  [screenshots/](screenshots) (`mock/nightly-updates-shots.mjs`, 42 shots, 1280/360, light/dark, en/ms/zh-CN, 0 page
+  errors, 0 overflow).
+- Desktop Status & Service window: [status-mock/index.html](status-mock/index.html) (the real `status.html/css/js`
+  plus a fake bridge; serve the folder over http, or run `status-mock/status-shots.mjs`); screenshots in
+  [screenshots/status-window/](screenshots/status-window) (17 shots, 680 px, light/dark, en/ms/zh-CN, 0 problems).
 
 ## 1. What the owner gets
 
-Settings → General → **App updates** (admins, on any device):
+One setting, shown and changed in **two places** (owner 2026-12-03: "ok both"):
+
+- **Main app**: Settings → General → **App updates** (admins, on any device, also remotely);
+- **Desktop window**: tray → "Status & Service…" → the existing **App updates** card. A checkbox and the hour sit
+  under Check / Download / Restart and update, next to the Background service card it depends on.
+
+Each place says the other has the same switch. The card shows:
 
 - **Install updates every night** (off by default, for new installs and updated ones).
 - **Install at**: 00:00–05:00 on the hour, business time (`ai_timezone`), default 03:00.
@@ -35,9 +46,16 @@ on a locked screen, so nightly updates are offered only with the service.
 
 ## 3. How it works (proposed)
 
-1. **Setting.** `app_updates` {enabled, time} is stored in the server's settings (`PUT /api/app-updates`, admins, audit
-   `settings.nightly_updates` before/after). Status for admins at `GET /api/app-updates` (shared zod `AppUpdatesStatus`,
-   new fields with defaults).
+1. **Setting.** `app_updates` {enabled, time} is stored once, in the server's settings, with audit
+   `settings.nightly_updates` before/after. Status at `GET /api/app-updates` (shared zod `AppUpdatesStatus`, new fields
+   with defaults). It has two writers:
+   - the main app: `PUT /api/app-updates` (admin session, Origin check);
+   - the Status & Service window: the desktop main process calls a core host-only route `PUT /api/host/app-updates`
+     (direct loopback peer, loopback Host, no `CF-Connecting-IP`, like the extension host routes). The window has no
+     session, so this route trusts "a program on this computer" and is audited with `via: 'desktop'`.
+
+   The window reads the same status through the main process, so both places always show the same value.
+
 2. **Who runs it.** A `NightlyUpdater` in `server-host` (desktop package), started only when the host runs as the
    service (`--mode service`) from an eligible install (`updateInstallEligibility`). It gets the setting from the
    server, and the server gets its status back, through an **in-process** channel (the server and host share one
@@ -59,8 +77,8 @@ on a locked screen, so nightly updates are offered only with the service.
    `RunAs`/sudo prompt:
    - The script checks the protected copy's SHA-256 again.
    - **New:** it checks the code signature before running anything. On Windows, `Get-AuthenticodeSignature` must be
-     Valid with Anchor Sprint's signer (pinned subject and thumbprint list in `product.ts`). On macOS, `codesign
---verify --deep --strict` and `spctl -a` must pass with team ID pinned.
+     Valid with Anchor Sprint's signer (pinned subject and thumbprint list in `product.ts`). On macOS,
+     `codesign --verify --deep --strict` and `spctl -a` must pass with team ID pinned.
    - It stops the service, installs silently (NSIS `/S`, DMG copy), starts the service again and checks
      `/api/health` for the new version.
    - It restores the backup when the new version does not answer within 2 minutes.
@@ -79,8 +97,12 @@ on a locked screen, so nightly updates are offered only with the service.
 ## 4. Security review (draft; `/security-review` runs on the implementation PR)
 
 - **No new listener.** No port, socket or file channel is added. The setting crosses an in-process call, and the
-  status comes back the same way. The existing `/api/app-updates` route is admin-only behind the Host and Origin
-  checks.
+  status comes back the same way. `/api/app-updates` is admin-only behind the Host and Origin checks.
+- **The window's host-only route** (`PUT /api/host/app-updates`): any program running on that computer can switch
+  nightly updates on or off, or move the hour. That's the same reach the window's other actions already have, and
+  all it can do is install, or stop installing, our own signed release. It takes only {enabled, time}, never a version,
+  path or URL. The access-gate allowlist must match the decoded path and the matched route, as the other host-only
+  routes do.
 - **Remote admins can turn it on** (LAN, tunnel). That only lets the computer install the official release from the
   pinned feed. It cannot choose a file, URL or version (same rule as today's "Managed updates accept no renderer
   paths or URLs"). Worst case is installing our newest signed release early at night.
@@ -119,8 +141,7 @@ on a locked screen, so nightly updates are offered only with the service.
    service?
 2. **Soak time.** Install a release on the first night after it is promoted (proposed), or wait one more night so a
    bad release can be pulled first?
-3. **Where else.** The card is in Settings → General for admins (proposed). Should the About → Updates panel in the
-   desktop window also show "Nightly updates: on, next 03:00"?
+3. ~~Where else.~~ Decided 2026-12-03 ("ok both"): Settings → General and the Status & Service window, one setting.
 
 ## 7. Reused from the app
 
@@ -133,13 +154,14 @@ on a locked screen, so nightly updates are offered only with the service.
 
 ## 8. Mock
 
-Clone of the owner-confirmed **ask-ezy-image** reference (latestConfirmed `61269cb4`, which is not in `main` after the squash merge, so the baseline is the folder's last `main` commit `3982f2ba`; copied from `main` `9dbc3381`)
-plus:
+Main-app mock: a clone of the owner-confirmed **ask-ezy-image** reference. The recorded latestConfirmed revision
+`61269cb4` is not in `main` after the squash merge, so the baseline is the folder's last `main` commit `3982f2ba`, copied
+from `main` `9dbc3381`. It adds:
 
 - **added**: `app-updates.ts` (stand-in `GET/PUT /api/mock/app-updates`, `PUT …/scenario`),
   `src/mock/appUpdates.ts`, `src/admin/AppUpdatesSection.tsx`, `nightly-updates-shots.mjs`;
 - **changed**: `proposal.ts` (registers it), `src/admin/SettingsPage.tsx` (card under the General form), `src/i18n/
-locales/{en,ms,zh-CN}/admin.json` (`mockUpdates.*`), `reference.json`, `README.md`.
+locales/{en,ms,zh-CN}/admin.json` (`mockUpdates.*`, including `alsoInWindow`), `reference.json`, `README.md`.
 
 Every other file is the inherited reference, unchanged. The dashed **Mock only** strip picks "This computer":
 
@@ -154,8 +176,14 @@ Every other file is the inherited reference, unchanged. The dashed **Mock only**
 
 Nothing is downloaded or installed.
 
-Coverage gap: the desktop parts (closing and reopening the tray window, the About panel line) are not in the browser
-mock. They are described in §3.7 and checked in a Dev Build.
+Desktop window mock (`status-mock/`): copies of `apps/desktop/src/renderer/status.{html,css,js}` at `9dbc3381` with
+the nightly block added (`#nightly`, `renderNightly`, `saveNightly`, `.nightly*` styles). `mock-bridge.js` fakes
+`window.wati` / `window.watiUpdates`, with the proposed `setNightlyUpdates`. `strings.js` is generated from
+`apps/desktop/src/locales/*.json` plus the `nightly.*` keys. A dashed **Mock only** card picks the scenario and the
+language.
+
+Coverage gap: closing and reopening the tray window around the install (§3.7) cannot be shown in a mock. It is
+checked in a Dev Build.
 
 ## 9. Confirmation record
 
