@@ -454,6 +454,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   exact sentence to send, not a report with the sentence at the end: he asked three times before he got it. A chain
   of merges with CI between them outlives the word (his next message, even "done?", replaces it): ask for the word
   of each PR when that PR is green and current with `main`, or say in the first line that he must send it again.
+  A merge word that arrives while the agent is working (shown inside the running turn) does not count either: the
+  gate reads only a user entry of its own, and that message sits in a tool result. Do not retry the merge: end the
+  turn and ask him to send the line when the agent is idle. Never widen the gate to read such messages yourself.
 - To record a final-head check when a push would restart CI just before a merge, write it as a PR comment
   (`gh pr comment`), not as a workbook commit; say in the comment which commit the workbook still names.
 - `gh pr merge --match-head-commit` takes the full 40-character SHA only (a short one fails "Could not coerce …
