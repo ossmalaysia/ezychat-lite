@@ -284,9 +284,14 @@ mock: screenshots `06-card-proposed-*`, `20-long-card-*`, `11-applied-*`.
 
 ## 13. Confirmation record
 
-Not confirmed. (The owner approved the flow of §3 on 2026-12-03 before this mock existed; the mock itself has not
-been shown yet.)
-
-| Date | Who | Decision |
-| ---- | --- | -------- |
-|      |     |          |
+- **2026-12-04, owner (Jazz): "ok implement"**, after the screenshot page with 10 key screenshots, the rules and the 7
+  open questions of section 12. Mock revision: `619b82a6`.
+- He did not answer the 7 questions one by one. The build follows what the mock shows, and for question 2 the proposal:
+  1. Reads every message: **on** in the card (the admin changes it on the agent page).
+  2. Long texts: an admin's Ask Ezy question may be up to **12,000 characters**.
+  3. A short job: kept **word for word** as the instructions.
+  4. At the agent limit: Ezy only **points to the agent page** (no "give a group to an existing agent" card).
+  5. Lite: the flow makes an agent only **while Lite has none**.
+  6. Name: **Ezy names** the agent; the admin renames.
+  7. The starter line in the empty panel **stays**.
+- A change to any of these needs a new decision line in `docs/ask-ezy.md`.
