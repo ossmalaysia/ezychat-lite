@@ -1,0 +1,22 @@
+{
+  "shots": [
+    "en-service-off.png",
+    "en-service-on.png",
+    "en-standalone-off.png",
+    "en-unpacked-off.png",
+    "en-updatedLastNight-on.png",
+    "en-failedRolledBack-on.png",
+    "en-waitingQuiet-on.png",
+    "en-upToDate-on.png",
+    "ms-service-on.png",
+    "ms-failedRolledBack-on.png",
+    "ms-standalone-off.png",
+    "zh-CN-service-on.png",
+    "zh-CN-failedRolledBack-on.png",
+    "zh-CN-standalone-off.png",
+    "dark-en-service-on.png",
+    "dark-en-standalone-off.png",
+    "window-dark-full.png"
+  ],
+  "problems": []
+}

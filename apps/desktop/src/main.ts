@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appTitle } from './app-title.js';
 import { probeServer } from './detect.js';
+import { fetchNightly, saveNightly } from './nightly-client.js';
 import { desktopIntlTag, desktopLocale, statusStrings, t } from './i18n.js';
 import {
   broadcastSectionsChanged,
@@ -706,7 +707,12 @@ async function main(): Promise<void> {
         locale,
         intlTag: desktopIntlTag(locale),
         strings: statusStrings(locale),
+        nightly: health ? await fetchNightly(port) : null,
       };
+    },
+    async setNightly(change) {
+      await saveNightly(port, change);
+      broadcastStatusChanged(statusWindow, statusFile);
     },
     enableService: () =>
       runOperation(

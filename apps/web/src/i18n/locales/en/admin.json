@@ -3393,5 +3393,33 @@
     "usage_other": "Today: {{count}} translations by {{people}} people",
     "noConnection": "Connect AI above first. Until then, chats show messages as they were sent.",
     "languages": "People choose their own language in Account → My language."
+  },
+  "appUpdates": {
+    "title": "App updates",
+    "versionCurrent": "Version {{version}} · up to date",
+    "versionAvailable": "Version {{version}} · {{next}} is ready to install",
+    "enable": "Install updates every night",
+    "enableHelp": "EzyChat downloads the newest version, installs it at the time you pick and starts again by itself. No one needs to be at the computer.",
+    "time": "Install at",
+    "timeHelp": "Business time. Chats pause for about 2 minutes while EzyChat restarts; new WhatsApp messages wait and arrive right after.",
+    "nextInstall": "Next install: {{version}} at {{at}}.",
+    "lastSuccess": "Updated last night from {{from}} to {{version}} ({{at}}).",
+    "lastFailedTitle": "Last night's update did not finish",
+    "lastRolledBack": "Version {{version}} did not start, so EzyChat went back to {{from}} ({{at}}). Your chats and settings are as before. It will not try {{version}} again; the next version installs as normal.",
+    "needsServiceTitle": "Needs the background service",
+    "needsService": "Nightly updates run from the background service, so no one has to approve a Windows or macOS prompt at night. On this computer, open “Status & Service…” from the EzyChat tray icon and choose “Run as background service”, then come back here.",
+    "needsServiceRemote": "Nightly updates run from the background service. On the computer that runs EzyChat, open “Status & Service…” from the tray icon and choose “Run as background service”.",
+    "notInstalledTitle": "Install EzyChat first",
+    "notInstalledWindows": "This copy of EzyChat is not installed in Program Files, so it cannot update itself. Install it with the normal installer.",
+    "whatHappens": "Only the official EzyChat release is installed, after its download is checked. Your chats, accounts and settings stay as they are.",
+    "safety": "If the new version does not start, EzyChat goes back to the old one by itself and tells you here.",
+    "manual": "Off: you still see new versions in About and install them yourself.",
+    "alsoInWindow": "Same switch as in the EzyChat window on that computer: tray icon → “Status & Service…” → App updates.",
+    "upToDate": "EzyChat is up to date. It checks for a new version every few hours.",
+    "waitingSending": "Waiting: messages are still sending. EzyChat tries again every 15 minutes during the install time, else the next night.",
+    "unsupportedTitle": "Not available on this computer yet",
+    "unsupportedOs": "Nightly updates work on Windows for now. Install new versions from About.",
+    "editionUnsupported": "Nightly updates are not ready for this edition yet. Install new versions from About.",
+    "timeZone": "Time zone: {{zone}}"
   }
 }

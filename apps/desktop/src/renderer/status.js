@@ -353,8 +353,81 @@
   }
   if (api.onSectionsChanged) api.onSectionsChanged(renderSections);
 
+  // Nightly app updates (docs/nightly-updates.md): one setting shared with Settings → General in the inbox.
+  // The main process saves it on the server's host-only route; this page sends only { enabled, time }.
+  var nightlyBusy = false;
+  var nightlyError = false;
+  function when(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    try {
+      return d.toLocaleString(intlTag, { dateStyle: 'medium', timeStyle: 'short' });
+    } catch (_err) {
+      return d.toISOString();
+    }
+  }
+  function renderNightly(s) {
+    var n = s.nightly;
+    $('nightly').hidden = !n || !api.setNightlyUpdates;
+    if (!n) return;
+    var on = $('nightly-on');
+    if (!nightlyBusy) {
+      on.checked = n.enabled;
+      $('nightly-time').value = n.time;
+    }
+    on.disabled = nightlyBusy || (!!n.blocked && !n.enabled);
+    $('nightly-time').disabled = nightlyBusy;
+    $('nightly-time-row').hidden = !n.enabled || !!n.blocked;
+    $('nightly-zone').textContent = tr('nightly.businessTime', { zone: n.timeZone });
+    $('nightly-blocked').hidden = !n.blocked;
+    $('nightly-blocked').textContent = n.blocked ? tr('nightly.' + n.blocked) : '';
+    var last = n.last;
+    var ok = !!last && last.status === 'success';
+    $('nightly-last').hidden = !ok;
+    $('nightly-failed').hidden = !last || ok;
+    if (last) {
+      $(ok ? 'nightly-last' : 'nightly-failed').textContent = tr(
+        ok ? 'nightly.last' : 'nightly.rolledBack',
+        { from: last.from, version: last.version, time: when(last.at) },
+      );
+    }
+    $('nightly-state').textContent = nightlyError
+      ? tr('nightly.saveFailed')
+      : n.blocked
+        ? ''
+        : !n.enabled
+          ? tr('nightly.off')
+          : n.waiting === 'sending'
+            ? tr('nightly.waiting')
+            : n.available && n.nextAt
+              ? tr('nightly.next', { version: n.available, time: when(n.nextAt) })
+              : tr('nightly.upToDate');
+  }
+  function saveNightly() {
+    if (!api.setNightlyUpdates) return;
+    nightlyBusy = true;
+    nightlyError = false;
+    Promise.resolve()
+      .then(function () {
+        return api.setNightlyUpdates({
+          enabled: $('nightly-on').checked,
+          time: $('nightly-time').value,
+        });
+      })
+      .catch(function () {
+        nightlyError = true;
+      })
+      .then(function () {
+        nightlyBusy = false;
+        refresh();
+      });
+  }
+  $('nightly-on').addEventListener('change', saveNightly);
+  $('nightly-time').addEventListener('change', saveNightly);
+
   function render(s) {
     applyStrings(s);
+    renderNightly(s);
     $('mode').textContent = has('modeLabel.' + s.mode) ? tr('modeLabel.' + s.mode) : s.mode;
     $('state').textContent = has('serverState.' + s.serverState)
       ? tr('serverState.' + s.serverState)
