@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.98] - 2026-12-03
+
 ### Added
 
 - Nightly updates: an admin can let EzyChat install the newest version by itself at night (Settings → General → App updates, or Status & Service in the tray). Off by default. It runs from the Windows background service, waits until no message is being sent, checks the download and its publisher signature, restarts, and goes back to the old version if the new one does not start. Windows only for now.
