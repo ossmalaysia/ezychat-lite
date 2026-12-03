@@ -59,9 +59,11 @@ export function parseNightlyChange(raw: unknown): NightlyChange {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
     throw new Error('Invalid status request');
   const v = raw as Record<string, unknown>;
-  const keys = Object.keys(v).sort().join(',');
+  const keys = Object.keys(v);
   if (
-    keys !== 'enabled,time' ||
+    keys.length !== 2 ||
+    !keys.includes('enabled') ||
+    !keys.includes('time') ||
     typeof v.enabled !== 'boolean' ||
     !NIGHTLY_TIMES.includes(v.time as never)
   )
