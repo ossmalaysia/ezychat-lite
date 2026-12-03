@@ -10,6 +10,9 @@ into AGENTS.md.
 
 ## Working method
 
+- Write a check's result in the log only after the tool call that verifies it has returned. Never send the
+  verification and the log line in the same batch: the line then holds a figure nobody read.
+
 - The owner's test environment `start.ps1` serves the main folder's branch only. To hand over a branch that lives in
   a worktree, run the same server command from the worktree (`--data D:\dev\test-env\lite\data --port 7491 --fake-wa
 --mode dev`, plus `--max-agents 2` for a multi-agent path) after checking the branch adds no migration to that kept
@@ -1675,6 +1678,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - "The AI says it has no tools" is a set-up timeout, not a model fault: the log has "connector too slow, left out of
   turn" (Enterprise 7 s) or `ai_tools_setup_failed` (core `AGENT_TOOLS_SETUP_MS`, 10 s). Measure the partner's open +
   tool list time (connector Check now) before changing the prompt; an expired sign-in adds a refresh on top.
+- Two set-up limits nest: an extension's per-system limit must stay below the core's `AGENT_TOOLS_SETUP_MS`, or the
+  core drops every system of that extension together. Derive the inner limit from the exported core value, never
+  from a second fixed number.
 - A real connector flow needs more tool calls than a look-up: customer, deal and quotation took about 9. Test a
   connector feature with the whole job in a Dev Build, not one tool; the step limit, the connector set-up time and the
   "last step has no answer" hand-over show only there.
