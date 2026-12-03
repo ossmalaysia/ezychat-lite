@@ -16,6 +16,18 @@
   },
   "proposals": [
     {
+      "feature": "ask-ezy-group-agent",
+      "creationOrder": 55,
+      "createdAt": "2026-12-03",
+      "design": "docs/features/ask-ezy-group-agent/design.md",
+      "mock": "docs/features/ask-ezy-group-agent/mock/index.html",
+      "status": "proposal",
+      "baselineFeature": "ask-ezy-image",
+      "baselineGitRevision": "3982f2babcd91c2df32eac6795e7b8ac22290773",
+      "coverage": "Full clone of the confirmed ask-ezy-image mock (as merged to main in 3982f2ba; the recorded latestConfirmed revision 61269cb4 is not reachable after the squash merge, the folder is unchanged since). Adds \"set up a group agent\" to the Ask Ezy panel (admins): the starter, one question each for the WhatsApp number, the group and the job (choices), the New group agent card (name, number, group, Reads every message, Direct chats off, the admin's own instructions with Show more, hand-off rules, Business context texts, the Connectors note), Apply (Setting up, Created switched off, Open agent, Undo), Undone, Discarded, and the refusals: group already has an agent, group on another number, name taken, generic name, agent limit, expired at Apply, group taken at Apply, changed before Undo, the Lite view (one agent: refused; no agent yet: created, no Undo). After Apply the agent page shows the agent off with Direct chats off, its group and Reads every message on, and the Members list shows it. A dashed Mock only strip picks the refusal and sends a long example message. 1280/360, light/dark (mock/ask-ezy-group-agent-shots.mjs, docs/features/ask-ezy-group-agent/screenshots, 28 states). Gaps: scripted conversation (no model); the inherited mock has no agent_proposal / task_proposal cards and the older one-agent-per-number Groups card for seeded agents; Add groups is left out; English only.",
+      "note": "Proposal, not confirmed: latestConfirmed stays ask-ezy-image, so the next clone still starts there. The owner approved the flow on 2026-12-03; the mock and the open questions of design.md §12 wait for confirmation. Retention: six counted folders, so live-translate (oldest, order 47) is removed (lasting rules in docs/live-translate.md; design and mock: git show 4b112b68:docs/features/live-translate/). Counted now: mcp-resolve-chat, ai-models-per-task, mcp-for-members, ask-ezy-image, ask-ezy-group-agent. template-store stays (live tooling)."
+    },
+    {
       "feature": "ai-file-handles",
       "creationOrder": 54,
       "createdAt": "2026-12-02",
@@ -110,7 +122,12 @@
       "coverage": "Full app clone of the confirmed app-navigation reference; Live translate as decided by the owner 2026-11-19 (same labels and protected items as Cloud PR #107): Translate button per person and chat, bar (customer language shared per chat, detected, mixed \"中文 + English\", Show originals, Languages popover with usage and Turn off), translated bubbles (Translated from … · Show original; 70 % rule keeps mostly-Malay text), Customer will get · 中文 preview (no back-translation; Kept unchanged chips; Send, Edit translation, Send original instead, Keep editing), Sent in … · Show sent text, Written in … · Show what was typed, Sent without translation, refused (RM1,260.00 became RM4,260.00), daily limit used, no connection, no AI, failed with Try again, off-state hint, group with one outgoing language, admin switch off, Send without preview; Settings → AI card (for everyone, daily limit 200), Account → My language and Send without preview; desktop 1280 / phone 360, light/dark, en/ms/zh-CN (translate-shots.mjs, 43 shots).",
       "note": "Requested 2026-11-19 (Lite, Enterprise, Cloud). Owner decisions 1-10 and the mock confirmed 2026-11-19; the next clone starts from this revision. Removes ask-ezy-setup (oldest counted folder; decisions in docs/ask-ezy.md) for retention; template-store stays (live tooling).",
       "confirmedAt": "2026-11-19",
-      "confirmation": "Owner (Jazz) confirmed the updated mock 2026-11-19 (\"ok mock\"), relayed by the main session, with the final decisions: the admin switch Live translate for everyone is on by default for new and updated installs, and the off-state hint \"Customer writes in 中文 · Translate\" is shown."
+      "confirmation": "Owner (Jazz) confirmed the updated mock 2026-11-19 (\"ok mock\"), relayed by the main session, with the final decisions: the admin switch Live translate for everyone is on by default for new and updated installs, and the off-state hint \"Customer writes in 中文 · Translate\" is shown.",
+      "archived": {
+        "folderRemovedAt": "2026-12-03",
+        "lastRevision": "4b112b68e3dae097d815a59b231a0f5910936bbf",
+        "reason": "retention: ask-ezy-group-agent is the sixth counted feature folder; lasting rules stay in docs/live-translate.md; recover the design and mock with git show 4b112b68:docs/features/live-translate/"
+      }
     },
     {
       "feature": "dream-mode",

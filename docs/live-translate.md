@@ -1,8 +1,9 @@
 # Live translate
 
 Lasting rules and decision log for Live translate (owner rule: a core feature's decisions outlive its feature
-folder). Design and confirmed mock: [docs/features/live-translate/design.md](features/live-translate/design.md)
-(pruned later; the revision is in `docs/features/mock-index.json`). Add a decision line here whenever a rule changes.
+folder). Design and confirmed mock (folder pruned 2026-12-03, archived):
+[docs/features/live-translate/design.md](https://github.com/ossmalaysia/ezychat-lite/blob/4b112b68e3dae097d815a59b231a0f5910936bbf/docs/features/live-translate/design.md)
+(`git show 4b112b68:docs/features/live-translate/`). Add a decision line here whenever a rule changes.
 
 ## What it does
 
