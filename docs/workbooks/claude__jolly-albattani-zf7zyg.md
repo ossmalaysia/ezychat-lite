@@ -6,7 +6,7 @@ Branch: `claude/jolly-albattani-zf7zyg` · Every agent updates its stage with
 | Stage | Status | Detail | Commit | Updated |
 | --- | --- | --- | --- | --- |
 | Design | done | Owner chose both places: added the Status & Service window mock (status-mock, 17 shots) next to the Settings card (42 shots); waiting for mock confirmation | 184f4a1 | 2026-12-03 |
-| Dev | todo |  |  |  |
+| Dev | done | Nightly updates built: server setting + routes (app and host-only), Windows night runner in the service (feed check, download, publisher signature, SYSTEM task helper, close/reopen windows, one try a night), Settings card, Status & Service block, en/ms/zh-CN | d2180e5 | 2026-12-03 |
 | Unit tests | todo |  |  |  |
 | E2E | todo |  |  |  |
 | Dev Build | todo |  |  |  |
@@ -16,3 +16,4 @@ Branch: `claude/jolly-albattani-zf7zyg` · Every agent updates its stage with
 
 - 2026-12-03 Design: done — Nightly updates: design.md + mock (Settings → General → App updates, 8 scenarios, 42 shots) waiting for owner confirmation (9dbc338)
 - 2026-12-03 Design: done — Owner chose both places: added the Status & Service window mock (status-mock, 17 shots) next to the Settings card (42 shots); waiting for mock confirmation (184f4a1)
+- 2026-12-03 Dev: done — Nightly updates built: server setting + routes (app and host-only), Windows night runner in the service (feed check, download, publisher signature, SYSTEM task helper, close/reopen windows, one try a night), Settings card, Status & Service block, en/ms/zh-CN (d2180e5)

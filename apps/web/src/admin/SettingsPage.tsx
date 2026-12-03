@@ -35,6 +35,7 @@ import { ExtensionBoundary, useExtensionTranslation, useWebExtensions } from '..
 import { InfoTip } from '@/components/app/InfoTip';
 import { UsageStatsCard } from './UsageStatsSwitch';
 import { NewChatSection } from './NewChatSection';
+import { AppUpdatesSection } from './AppUpdatesSection';
 
 const TABS = ['general', 'ai', 'integrations', 'device', 'maintenance'] as const;
 type SettingsTab = (typeof TABS)[number];
@@ -295,6 +296,8 @@ export function SettingsPage() {
             </SaveBar>
           </form>
 
+          {/* Nightly app updates (docs/nightly-updates.md): install the newest release every night. */}
+          <AppUpdatesSection />
           {/* New chat (docs/features/new-chat/design.md): who may start one, and the daily limit. */}
           <NewChatSection />
           <UsageStatsCard />

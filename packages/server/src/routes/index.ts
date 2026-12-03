@@ -49,6 +49,7 @@ import reports from './reports.js';
 import safety from './safety.js';
 import liteImport from './lite-import.js';
 import feedback from './feedback.js';
+import appUpdates from './app-updates.js';
 
 export type RouteModule = (app: FastifyInstance, ctx: AppContext) => Promise<void>;
 
@@ -99,6 +100,7 @@ export const routeModules: RouteModule[] = [
   safety,
   liteImport,
   feedback,
+  appUpdates,
 ];
 
 /**

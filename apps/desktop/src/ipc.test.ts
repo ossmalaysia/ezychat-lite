@@ -40,6 +40,7 @@ function fixture() {
       'setKeepInTray',
       'getSections',
       'runSectionAction',
+      'setNightly',
     ].map((name) => [name, vi.fn(async () => undefined)]),
   ) as unknown as DesktopController;
   let current: typeof win | null = win;
@@ -132,6 +133,30 @@ describe('privileged status IPC', () => {
       invoke(CHANNELS.setKeepInTray, { ...event, sender: {} } as IpcMainInvokeEvent, true),
     ).rejects.toThrow('Forbidden');
     expect(controller.setKeepInTray).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts exactly one { enabled, time } for nightly updates', async () => {
+    const { invoke, event, controller } = fixture();
+    await invoke(CHANNELS.setNightly, event, { enabled: true, time: '02:00' });
+    expect(controller.setNightly).toHaveBeenCalledWith({ enabled: true, time: '02:00' });
+    for (const args of [
+      [],
+      [{ enabled: true }],
+      [{ enabled: 'yes', time: '02:00' }],
+      [{ enabled: true, time: '09:00' }],
+      [{ enabled: true, time: '02:00', version: '9.9.9' }],
+      [['enabled', 'time']],
+      [{ enabled: true, time: '02:00' }, 1],
+    ]) {
+      await expect(invoke(CHANNELS.setNightly, event, ...args)).rejects.toThrow('Invalid');
+    }
+    await expect(
+      invoke(CHANNELS.setNightly, { ...event, sender: {} } as IpcMainInvokeEvent, {
+        enabled: true,
+        time: '02:00',
+      }),
+    ).rejects.toThrow('Forbidden');
+    expect(controller.setNightly).toHaveBeenCalledTimes(1);
   });
 
   it('broadcasts only to the exact current status page', () => {

@@ -187,4 +187,7 @@ checked in a Dev Build.
 
 ## 9. Confirmation record
 
-_Waiting for the owner._
+2026-12-03: the owner (Jazz) asked to "just implement and release" after seeing the mock and the status-window mock.
+Recorded as confirmation with the proposed defaults: off by default, install hours 00:00–05:00, the first night after a
+release. Scope at implementation: the Windows background service only (macOS and Enterprise show their reason and are
+follow-ups). Lasting rules and decision log: `docs/nightly-updates.md`.

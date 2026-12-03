@@ -414,6 +414,16 @@ first-admin setup and hourly it reads the app's own state for the milestones `ap
 --fake-wa`), while the access gate is closed or the switch is off (`usage_stats`, `PATCH /api/settings`
 {usageStats}, audit `usage_stats.update` before/after). Logs event names, status and counts only.
 
+**Nightly app updates** (rules and decision log `docs/nightly-updates.md`: read it before changing them). Setting
+`app_updates` {enabled (off), time 00:00–05:00 business time}, `GET/PUT /api/app-updates` (admins) and `GET/PUT
+/api/host/app-updates` (host-only, no session: the desktop Status & Service window through `nightly-client.ts` and IPC
+`wati:set-nightly`), one audit `settings.nightly_updates` {before, after, via}. Only the Windows background service
+installs: `server-host.cts` starts `updater/nightly.ts` in `--mode service` on win32, which meets the server in process
+on the global symbol `ezychat.nightlyUpdates.v1` (`nightlyUpdatesBridge`), checks the feed every 6 h, downloads, and in
+the window with no pending sends emits `app:update-starting`, then runs the verified helper in night mode (Authenticode
+signer `Anchor Sprint Pte. Ltd.`, open windows closed after ~30 s and reopened per person) as SYSTEM through a scheduled
+task; one try a night, a version that does not come up is skipped; the result is read on the next start.
+
 **Events.** `wa-bridge` maps adapter events into services (ingest, status acks, chat/contact upserts).
 Services emit on the typed in-process `Bus` (`bus.ts`); `realtime/socket.ts` fans out to Socket.IO
 rooms (`all`, `admins`, `user:<id>`; QR codes and tunnel status go to `admins` only) and
@@ -900,6 +910,11 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   send queue as the user, from the target chat's own inbox, with the reply window, removed-inbox and per-inbox media
   limit refusals; 30 forwards a minute per user. Audit `message.forwarded` and logs carry ids and counts only.
 - `/api/client-errors` is public but rate-limited per IP and size-capped.
+- Core host-only routes (`/api/host/…`, `http/access.ts`) follow the extension host-only rule: direct loopback peer,
+  loopback `Host`, no `CF-Connecting-IP`, Origin check kept. The nightly-updates host route takes only `{enabled, time}`;
+  nothing a client sends names a version, path or address. A night install needs the feed's SHA-256 and size **and**
+  the publisher's valid Authenticode signature, runs only from the Windows service, and its helper files live in a folder
+  locked to SYSTEM and Administrators.
 
 ## UI rules (apps/web)
 

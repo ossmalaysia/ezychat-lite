@@ -53,6 +53,7 @@ export interface BusEvents {
    * their inbox rooms and clients reload the inbox list.
    */
   'inboxes:changed': [];
+  'app:update-starting': [{ version: string }];
   'tunnel:status': [TunnelStatus];
   'user:disabled': [number];
   'user:sessions-revoked': [number];

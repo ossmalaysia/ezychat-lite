@@ -11,6 +11,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const SHUTDOWN_MESSAGE = 'wati:shutdown';
 
@@ -197,6 +198,47 @@ export function applyRuntimeVersion(entry: string, env: NodeJS.ProcessEnv): void
   }
 }
 
+/**
+ * The night runner module (dist/updater/nightly.js) next to this launcher. The packaged launcher runs from
+ * app.asar.unpacked; the module stays in app.asar, which Electron reads in ELECTRON_RUN_AS_NODE as well.
+ */
+export function nightlyModulePath(hostFile: string): string {
+  return join(
+    dirname(hostFile).replace(/app\.asar\.unpacked(?=[\\/]|$)/u, 'app.asar'),
+    'updater',
+    'nightly.js',
+  );
+}
+
+/**
+ * Nightly app updates (docs/nightly-updates.md): only the Windows background service runs the night runner. It
+ * never stops the server: a failure to load it is logged and the server starts as usual.
+ */
+export function startNightly(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+  load: (
+    url: string,
+  ) => Promise<{
+    startNightlyUpdates(a: readonly string[], e: NodeJS.ProcessEnv): Promise<unknown>;
+  }> = (url) => import(url) as never,
+  log: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
+): Promise<void> | null {
+  if (
+    platform !== 'win32' ||
+    flagValue(args, 'mode') !== 'service' ||
+    env.WATI_NIGHTLY_UPDATES === '0'
+  )
+    return null;
+  return load(pathToFileURL(nightlyModulePath(__filename)).href)
+    .then((m) => m.startNightlyUpdates(args, env))
+    .then(() => undefined)
+    .catch((err: unknown) =>
+      log(`server-host: nightly updates unavailable: ${(err as Error)?.message ?? String(err)}`),
+    );
+}
+
 async function main(): Promise<void> {
   const [entry, ...rest] = process.argv.slice(2);
   if (!entry) {
@@ -228,6 +270,7 @@ async function main(): Promise<void> {
   }
   const entryPath = resolve(entry);
   applyRuntimeVersion(entryPath, process.env);
+  void startNightly(args, process.env);
   process.argv = [process.argv[0] ?? process.execPath, entryPath, ...args];
   require(entryPath);
 }

@@ -44,6 +44,32 @@
           <button id="updates-cancel" data-i18n="cancelButton" hidden>Cancel download</button>
           <button id="updates-release" data-i18n="releaseButton" hidden>Release details</button>
         </div>
+        <!-- Nightly app updates (docs/nightly-updates.md): same setting as Settings → General → App updates. -->
+        <div class="nightly" id="nightly" hidden>
+          <label class="check">
+            <input type="checkbox" id="nightly-on" />
+            <span data-i18n="nightly.enable">Install updates every night</span>
+          </label>
+          <div class="nightly-time" id="nightly-time-row">
+            <label for="nightly-time" data-i18n="nightly.at">Install at</label>
+            <select id="nightly-time">
+              <option>00:00</option>
+              <option>01:00</option>
+              <option>02:00</option>
+              <option>03:00</option>
+              <option>04:00</option>
+              <option>05:00</option>
+            </select>
+            <span class="note-inline" id="nightly-zone"></span>
+          </div>
+          <p class="notice info" id="nightly-blocked" hidden></p>
+          <p class="notice success" id="nightly-last" hidden></p>
+          <p class="notice warning" id="nightly-failed" hidden></p>
+          <p class="note" id="nightly-state" role="status" aria-live="polite"></p>
+          <p class="note" data-i18n="nightly.shared">
+            Same setting as Settings → General → App updates in the inbox.
+          </p>
+        </div>
         <p class="note" id="updates-help" data-i18n="updatesHelp">
           Updates are managed on this hosting computer. Install the new release when your team can
           briefly pause work. Your accounts, chats and settings are preserved.

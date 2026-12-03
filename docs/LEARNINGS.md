@@ -1340,6 +1340,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - One-shot CLI commands that exit right away log through a synchronous pino destination; the rotating server logger
   opens its file asynchronously and loses the last lines.
 - A migration that rebuilds a table other tables reference with ON DELETE CASCADE must copy and restore those rows (`INSERT OR IGNORE`): migrations run with foreign keys on. Tests that rewind `user_version` must also undo the later migrations' columns and indexes.
+- PowerShell built inside a TS template literal loses every lone backslash (`\s` becomes `s`, `'\'` becomes `''`):
+  write `\\` in the source, and test the exact generated line (`toContain` the whole fragment), not just a keyword.
+  ESLint `no-useless-escape` flags the lost ones; never write such code through a shell heredoc that eats escapes.
 
 ## Security
 
@@ -2505,6 +2508,12 @@ htmlFor>`, `min-h-11 min-w-11`). Desktop-only text (`window.watiNotifications`) 
 - Every in-app `<Link>` that leaves an open chat (also one inside a message bubble) takes `onClick` from
   `useGuardedLinkClick`, or the Customer panel's unsaved edits are lost; put the hook in a small child component rendered
   only with the link, because it needs a Router and bubbles render in tests without one.
+- The desktop shell never imports `@ezychat/shared` at runtime (only types): a value it needs from shared code
+  (e.g. "is now inside the night window") comes from the server over the in-process bridge, not a copied helper.
+- A client in another package (desktop) tests the real server from its own test folder (`../../../packages/server/test/
+helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot import a desktop module.
+- Unattended work started from the Windows service (the night install) runs its helper through a SYSTEM scheduled task:
+  a `Start-Process` child of the service still belongs to WinSW's stop path; the task does not.
 
 ## Internationalization
 
