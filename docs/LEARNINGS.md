@@ -2152,6 +2152,14 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A screen review of the real app at 360 px cannot use a Chrome window (it stops near 500 px). Run a Playwright
+  script against the Dev Build with `viewport` and `colorScheme` per view, read `scrollWidth - innerWidth` and page
+  errors, then open the PNG files and look at them: the numbers are not the review. When the state needs a model
+  (an Ask Ezy card), ask one real question per view and end each run with Undo, then assert the data is as before.
+- Screenshots taken on the owner test data are review evidence only: they hold names from real tests. Never copy
+  them to `docs/screenshots/` (demo data only, `e2e/marketing-screenshots.mjs`); say in the workbook that the
+  library was not refreshed.
+
 - A new card on a page whose test mocks every section (e.g. `SettingsPage.test.tsx`) needs its own `vi.mock` in that test, or every test of the page fails with "No QueryClient set".
 - A length rule on a form that another service also checks (Send feedback → licence portal `/v1/feedback`) is relaxed in the receiver first, deployed, then in the apps; otherwise the app accepts what the receiver still answers 400 to.
 
