@@ -440,6 +440,13 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- When the owner says "merge <n> and release" for a feature PR, make that PR the release PR too (version bump, the
+  lockfile's version lines, CHANGELOG section, as Enterprise does): the merge gate counts the word for PR <n> only.
+  Commit it on the PR's own branch: `build-summary.mjs record` writes `docs/workbooks/<current branch>.md`, so a
+  temporary branch adds a stray workbook. Push the docs with the release commit: each later push restarts CI.
+- `gh pr checks --watch` right after a push ends at once ("no checks reported"): watch the run itself
+  (`gh run list --branch …` for the id, then `gh run watch <id> --exit-status`).
+
 - A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
   one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
   `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.
