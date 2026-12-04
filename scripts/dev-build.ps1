@@ -97,7 +97,7 @@ try {
       # published core back, so later tests there never pass on an unreleased core by mistake.
       Write-Host 'Putting the published core back in the Enterprise checkout (npm ci)…'
       npm ci --no-audit --no-fund | Out-Null
-      if ($LASTEXITCODE -ne 0) { Write-Warning "npm ci failed in $buildDir: run it there before any test." }
+      if ($LASTEXITCODE -ne 0) { Write-Warning "npm ci failed in ${buildDir}: run it there before any test." }
     }
   }
 } finally {
