@@ -271,6 +271,9 @@ into AGENTS.md.
   not the `ezc_pat_` + 43 shape (also the normal first probe of an OAuth client); `unknown`/`revoked` = a real
   token the app refuses. The zip name `wa-team-inbox-logs` and the field `app: wa-team-inbox` do not name the
   edition (Enterprise uses both): read the edition from a stack path (`Program Files\EzyChat …`) before saying which.
+  "The AI does not answer" on the live install: read the chat's assignee and history first (EzyChat MCP
+  `get_chat`, read only): a teammate's reply makes the chat theirs and the AI stays out. The service's data
+  folder is locked to SYSTEM/Administrators; never work around it, use the read tools or the owner's log export.
 - When a screen breaks only in the app window, suspect the PWA service-worker cache first (F12,
   Ctrl+Shift+R). The same applies to a mock the owner opens on a reused `localhost` port: an older app's
   `sw.js` keeps serving its build (`/assets/index-*.js` instead of Vite's modules), so the new feature is
