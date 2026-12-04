@@ -269,7 +269,8 @@ into AGENTS.md.
   owner's support zip in Downloads can still be downloading (locked, a damaged entry): check its size settles
   and copy it with shared read before unpacking. `mcp auth failed` reason `malformed` = no `Bearer` header or
   not the `ezc_pat_` + 43 shape (also the normal first probe of an OAuth client); `unknown`/`revoked` = a real
-  token the app refuses.
+  token the app refuses. The zip name `wa-team-inbox-logs` and the field `app: wa-team-inbox` do not name the
+  edition (Enterprise uses both): read the edition from a stack path (`Program Files\EzyChat …`) before saying which.
 - When a screen breaks only in the app window, suspect the PWA service-worker cache first (F12,
   Ctrl+Shift+R). The same applies to a mock the owner opens on a reused `localhost` port: an older app's
   `sw.js` keeps serving its build (`/assets/index-*.js` instead of Vite's modules), so the new feature is
