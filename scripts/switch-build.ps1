@@ -100,6 +100,11 @@ function Select-WinAsset($Feed, [hashtable]$Info) {
   return $result
 }
 
+<# A dev-build.ps1 installer: …-win-x64-DEV-<commit>[-core-<lite commit>].exe (never a release file name). #>
+function Test-DevInstallerName([string]$Path) {
+  return [IO.Path]::GetFileName($Path) -match '-win-x64-DEV-[0-9a-f]{7,40}(-core-[0-9a-f]{7,40})?\.exe$'
+}
+
 <# The publisher check of the nightly updater (apps/desktop/src/updater/nightly.ts): the subject's CN exactly. #>
 function Test-Signer([string]$Subject) {
   return $Subject -match '(^|,\s*)CN="?Anchor Sprint Pte\. Ltd\."?(,|$)'
@@ -162,6 +167,10 @@ if ($SelfTest) {
   Assert-That (-not (Test-Signer 'CN=Evil Ltd, O=Anchor Sprint Pte. Ltd.')) 'signer: O only'
   Assert-That (-not (Test-Signer 'CN=XAnchor Sprint Pte. Ltd.')) 'signer: prefix'
   Assert-That (-not (Test-Signer 'CN=Anchor Sprint Pte. Ltd.Evil')) 'signer: suffix'
+  Assert-That (Test-DevInstallerName 'D:\b\EzyChat-Enterprise-0.1.43-win-x64-DEV-aed7204-core-cf2a3715.exe') 'dev name: Enterprise'
+  Assert-That (Test-DevInstallerName 'EzyChat-Lite-0.1.98-win-x64-DEV-cf2a3715.exe') 'dev name: Lite'
+  Assert-That (-not (Test-DevInstallerName 'EzyChat-Enterprise-0.1.43-win-x64.exe')) 'dev name: a release file'
+  Assert-That (-not (Test-DevInstallerName 'EzyChat-Lite-0.1.98-win-x64-DEV-evil.exe')) 'dev name: not a commit'
   Assert-That (Test-IsUnder 'C:\ProgramData\x-switch\20261204-120000' 'C:\ProgramData\x-switch') 'path inside'
   Assert-That (-not (Test-IsUnder 'C:\ProgramData\x-switch\..\x\data' 'C:\ProgramData\x-switch')) 'path with ..'
   Assert-That (-not (Test-IsUnder 'C:\ProgramData\x-switch2' 'C:\ProgramData\x-switch')) 'sibling with the same prefix'
@@ -465,7 +474,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Build') {
   $meta = Get-Content -LiteralPath (Join-Path $folder 'build.json') -Raw | ConvertFrom-Json
   if ($meta.edition -ne $Edition) { throw "This is a $($meta.edition) build, not $Edition" }
   $installer = Join-Path $folder ([IO.Path]::GetFileName([string]$meta.installer.name))
-  if ($installer -notmatch '-win-x64-DEV-[0-9a-f-]+\.exe$') { throw 'Not a dev build installer (…-win-x64-DEV-<commit>.exe): use -Latest for a release.' }
+  if (-not (Test-DevInstallerName $installer)) { throw 'Not a dev build installer (…-win-x64-DEV-<commit>.exe): use -Latest for a release.' }
   Assert-NotLink $installer
   $wantInstaller = ([string]$meta.installer.sha256).ToLowerInvariant()
   $wantAsar = ([string]$meta.appAsarSha256).ToLowerInvariant()
