@@ -915,6 +915,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Build, tooling and Windows
 
+- PowerShell under `Set-StrictMode`: `[string](git …)` with no output is `$null` (a detached HEAD has no branch), so
+  `.Trim()` throws; write `"$(git …)".Trim()`. A function that returns `@()` gives `$null` to its caller: wrap the
+  call in `@(...)` before `.Count`. Run a new script once on a detached checkout and with no service before handing it on.
+- Before reading a live install's logs against a release, read the version it runs (`/api/health` or
+  `resources\app.asar.unpacked\dist\package.json`): the owner's Enterprise still ran 0.1.42 a day after 0.1.43.
 - To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
   with `--mode dev --fake-wa --max-inboxes 3 --max-agents 3`; Lite's limit of 1 hides every "new agent" path.
 
