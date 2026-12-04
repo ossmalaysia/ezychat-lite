@@ -18,7 +18,7 @@ export interface InboxRow {
 /** Chip colours in creation order; the fifth inbox starts again. */
 const TONES: readonly InboxTone[] = ['primary', 'warning', 'info', 'success'];
 
-/** Folder of a new inbox's Baileys files: a sibling of wa-auth/, never inside it (wipe is rm -rf). */
+/** Folder of a new inbox's Baileys files: a sibling of wa-auth/, never inside it (a logout moves the whole folder aside). */
 export function inboxAuthDir(id: number): string {
   return `wa-auth-inboxes/${id}`;
 }

@@ -49,6 +49,22 @@ describe('runBackup', () => {
     expect(hasBackupFor(dir, new Date(2026, 9, 3))).toBe(false);
   });
 
+  it('copies each live inbox login but not the moved-aside ones, which stay untouched', () => {
+    const inboxes = join(dir, 'wa-auth-inboxes');
+    for (const name of ['2', '2.bak-logout-1700000000000', '3.removed-1700000000001']) {
+      mkdirSync(join(inboxes, name), { recursive: true });
+      writeFileSync(join(inboxes, name, 'creds.json'), name);
+    }
+    runBackupSync(dir, db, new Date(2026, 9, 2, 3, 0));
+    expect(readdirSync(join(dir, 'backups', 'wa-auth-inboxes-20261002'))).toEqual(['2']);
+    // The moved-aside logins themselves are never touched.
+    expect(readdirSync(inboxes).sort()).toEqual([
+      '2',
+      '2.bak-logout-1700000000000',
+      '3.removed-1700000000001',
+    ]);
+  });
+
   it('overwrites a same-day backup', async () => {
     const now = new Date(2026, 9, 2, 3, 0);
     await runBackup(dir, db, now);

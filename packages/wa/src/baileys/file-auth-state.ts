@@ -73,7 +73,7 @@ const errCode = (err: unknown): string | undefined => (err as NodeJS.ErrnoExcept
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Renames, retrying with backoff on Windows locks (antivirus, indexer) for up to RENAME_RETRY_FOR_MS. */
-async function renameWithRetry(
+export async function renameWithRetry(
   from: string,
   to: string,
   retryForMs = RENAME_RETRY_FOR_MS,

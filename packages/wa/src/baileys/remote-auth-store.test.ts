@@ -36,8 +36,9 @@ describe('durable external authentication storage', () => {
     const aa = await a.load(),
       bb = await b.load();
     expect(aa.state.creds.noiseKey).not.toEqual(bb.state.creds.noiseKey);
-    await a.wipe();
+    expect(await a.archive()).toBe('backup-1');
     expect(first.values.size).toBe(0);
+    expect(first.backups[0]!.has('creds')).toBe(true);
     expect(second.values.has('creds')).toBe(true);
     expect((await b.load()).state.creds.noiseKey).toEqual(bb.state.creds.noiseKey);
   });
@@ -62,7 +63,7 @@ describe('durable external authentication storage', () => {
     expect((await resumed.state.keys.get('pre-key', ['missing']))['missing']).toBeNull();
   });
 
-  it('preserves protobuf keys, deletes keys, backs up and wipes only the selected storage', async () => {
+  it('preserves protobuf keys, deletes keys, and archives the whole login before clearing it', async () => {
     const { storage, values, backups } = memoryStorage();
     const store = createAuthStore('remote-scope', storage);
     const auth = await store.load();
@@ -71,13 +72,53 @@ describe('durable external authentication storage', () => {
     const restored = (await auth.state.keys.get('app-state-sync-key', ['app:1']))['app:1'];
     expect(restored).toBeInstanceOf(proto.Message.AppStateSyncKeyData);
     expect(Buffer.from(restored!.keyData!)).toEqual(Buffer.from('app-key'));
-    expect(await store.backup()).toBe('backup-1');
-    expect(backups[0]!.size).toBeGreaterThan(1);
-    await auth.state.keys.set({ 'app-state-sync-key': { 'app:1': null } });
-    expect((await auth.state.keys.get('app-state-sync-key', ['app:1']))['app:1']).toBeNull();
-    await store.wipe();
+    const before = new Map(values);
+    expect(await store.archive()).toBe('backup-1');
+    // The backup holds the full login as it was; only then is the live copy cleared.
+    expect(backups[0]).toEqual(before);
     expect(values.size).toBe(0);
-    expect(backups[0]!.size).toBeGreaterThan(1);
+  });
+
+  it('a write queued during the archive lands after the clear, never lost between them', async () => {
+    const { storage, values, backups } = memoryStorage();
+    const store = createAuthStore('remote-scope', storage);
+    const auth = await store.load();
+    let releaseBackup!: () => void;
+    const realBackup = storage.backup.bind(storage);
+    storage.backup = async () => {
+      await new Promise<void>((r) => (releaseBackup = r));
+      return realBackup();
+    };
+    const archived = store.archive();
+    await new Promise((r) => setImmediate(r));
+    // A late key write from the closing socket while the backup is still running.
+    const late = auth.state.keys.set({
+      'pre-key': { '9': { private: Buffer.from('p'), public: Buffer.from('q') } },
+    });
+    releaseBackup();
+    expect(await archived).toBe('backup-1');
+    await late;
+    // It was neither in the snapshot nor cleared away: it waited for the clear.
+    expect([...backups[0]!.keys()].some((k) => k.includes('"9"'))).toBe(false);
+    expect([...values.keys()].some((k) => k.includes('"9"'))).toBe(true);
+  });
+
+  it('never clears the login when the backup fails', async () => {
+    const { storage, values } = memoryStorage();
+    await createAuthStore('remote-scope', storage).load();
+    const before = new Map(values);
+    let cleared = false;
+    storage.backup = async () => {
+      throw new Error('backup_failed');
+    };
+    storage.clear = async () => {
+      cleared = true;
+    };
+    await expect(createAuthStore('remote-scope', storage).archive()).rejects.toThrow(
+      'backup_failed',
+    );
+    expect(cleared).toBe(false);
+    expect(values).toEqual(before);
   });
 
   it('never replaces credentials when storage is unavailable or corrupt', async () => {

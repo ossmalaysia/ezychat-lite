@@ -159,6 +159,14 @@ describe('inbox foundation', () => {
     expect(removed).toEqual([2]);
     expect(wa2.status.state).toBe('logged_out');
     expect(existsSync(join(dataDir, 'wa-auth-inboxes', '2'))).toBe(false);
+    // Owner rule 2026-12-04: the removed inbox's login is moved aside whole, never deleted.
+    const kept = readdirSync(join(dataDir, 'wa-auth-inboxes')).filter((n) =>
+      n.startsWith('2.removed-'),
+    );
+    expect(kept).toHaveLength(1);
+    expect(readFileSync(join(dataDir, 'wa-auth-inboxes', kept[0]!, 'creds.json'), 'utf8')).toBe(
+      'two',
+    );
     expect(readFileSync(join(dataDir, 'wa-auth', 'creds.json'), 'utf8')).toBe('one');
     expect(() => connections.adapter(2)).toThrow();
     expect(repo.active().map((r) => r.id)).toEqual([1]);

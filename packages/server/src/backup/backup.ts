@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { isArchivedLoginName } from '@ezychat/wa';
 import type { DB } from '../db/index.js';
 
 /** Number of backups of each kind (db file, wa-auth dir, wa-auth-inboxes dir) that are kept. */
@@ -103,7 +104,11 @@ export function runBackupSync(
     if (!existsSync(src)) continue;
     const dst = join(dir, `${folder}-${stamp}`);
     if (!labelled) rmSync(dst, { recursive: true, force: true });
-    cpSync(src, dst, { recursive: true });
+    // A moved-aside login (Log out, Link again, removed inbox) is not copied again every night.
+    cpSync(src, dst, {
+      recursive: true,
+      filter: (p) => !(dirname(p) === src && isArchivedLoginName(basename(p))),
+    });
   }
 
   prune(dir, /^app-\d{8}\.db$/, BACKUP_KEEP);

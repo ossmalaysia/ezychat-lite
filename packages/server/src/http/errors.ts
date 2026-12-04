@@ -72,6 +72,10 @@ export function errorHandler(
   if ((err as { code?: string }).code === 'wa_unavailable') {
     return sendError(reply, 503, ErrorCode.WA_UNAVAILABLE, err.message);
   }
+  // A WhatsApp login could not be moved aside (Log out, Link again, a fresh QR): it is still in place.
+  if ((err as { code?: string }).code === 'login_archive_failed') {
+    return sendError(reply, 503, 'login_archive_failed', err.message);
+  }
   const status = (err as FastifyError).statusCode;
   if (typeof status === 'number' && status >= 400 && status < 500) {
     return sendError(
