@@ -923,6 +923,14 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   made (the first switch refused its own `-DEV-<commit>-core-<commit>` installer). On Windows a request to a local port
   where nothing listens also ends as a ~2 s timeout: read the server log before calling a timeout "slow". A switch
   that closed the app's windows reopens them (unelevated) or says so.
+- A Windows service that "does not answer": read WinSW's own logs (`<data>\service\logs\*.wrapper.log`,
+  `*.out.log`, `*.err.log`: start/stop/child pids) and every `logs\server.*.log` by the `time` inside it (a file a
+  program keeps open shows an old write time). Run elevated reads as a `-File` script that always writes a report;
+  an inline `-Command` breaks on quotes and fails silently. No server line at all from a running process = its
+  event loop was blocked (pino's buffer never flushed before the kill).
+- `async function f() { return syncWork() }` still blocks the event loop: the startup backup (`runBackup` →
+  `VACUUM INTO` + `cpSync` of every login file, 10 s after the first start of a day) froze a start past the health
+  check. Heavy file or database work on the server goes to async APIs (`db.backup()`, `fs.promises.cp`) or a worker.
 - Before reading a live install's logs against a release, read the version it runs (`/api/health` or
   `resources\app.asar.unpacked\dist\package.json`): the owner's Enterprise still ran 0.1.42 a day after 0.1.43.
 - To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
