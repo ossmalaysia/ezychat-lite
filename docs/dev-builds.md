@@ -82,7 +82,25 @@ the final real-WhatsApp check. Watch the server log after the switch and record 
 `docs/dev-build-checks.md`. Never two programs on one login: WhatsApp replaces one with the other and their keys
 split.
 
+## Reading the logs of a dev install
+
+With the PC owner's yes, the developer's own account gets **read-only** access to the service's data `logs\`
+folder, so the log of a dev build is read directly after a switch, without an Administrator prompt:
+
+```powershell
+# as Administrator; <sid> = the developer's own SID ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+icacls C:\ProgramData\<app>\logs /grant '*<sid>:(OI)(CI)RX'
+icacls C:\ProgramData\<app>\logs /remove '*<sid>'      # to take it back
+```
+
+Only `logs\`: never anything under `service\` (the updater and the service controls refuse any extra access there,
+even read, so updates would stop), never the database or the WhatsApp logins. A service reinstall resets the
+data folder's access, which removes the grant. WinSW's own logs (`service\logs\`) still need an Administrator read.
+
 ## Decision log
+
+- 2026-12-04 (owner): "the reason we need dev build so you can check directly": read-only log access for the
+  developer's account on the data `logs\` folder only (not `service\`, which the updater keeps locked).
 
 - 2026-12-04 (owner): "build in new program folder, stop the program, and start it, and it also allow us to
   download from latest". Chosen: an installer per build folder and the update helper's steps, not a hand copy of

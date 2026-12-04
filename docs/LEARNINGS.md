@@ -1395,6 +1395,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   and write rights first (SYSTEM/Administrators only) and a hash it recorded itself: any user may create folders
   there, so a planted "old program" would otherwise be installed and run as SYSTEM. Restores are mirror copies
   checked by hash, never delete-then-copy (a locked file nests the copy and mixes versions).
+- To read a dev install's logs without a prompt, grant the developer's own SID read-only (`RX`) on the data
+  `logs\` folder only, with the owner's yes. Never any access under `<data>\service\`: the updater and the service
+  controls run `Assert-Locked <service> -Recurse`, which refuses even a read entry, so updates would stop. A service
+  reinstall resets the data folder's access (the grant is gone then).
 
 - A flow that must finish on 127.0.0.1 (Google sign-in callback, Google's file picker) cannot be started from a
   remote or LAN browser: the page opened a tab on the visitor's own 127.0.0.1 ("refused to connect"). Decide "on this
