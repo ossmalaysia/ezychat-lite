@@ -76,7 +76,28 @@ if ($Edition -eq 'lite') {
 $out = Join-Path $OutRoot $name
 if (Test-Path -LiteralPath $out) { throw "Build folder already exists: $out" }
 New-Item -ItemType Directory -Path $out -Force | Out-Null
-Write-Host "Building $Edition $version into $out"
+
+# The app shows "<version>+dev.<commit>" in About, Status & Service and /api/health, so a dev build is never
+# mistaken for a release. Semver build metadata (`+…`) does not change the order: the updater does not offer the
+# same release again (it lacks the dev code) but does offer the next one.
+$devTag = if ($Edition -eq 'lite') { "dev.$($lite.commit)" } else { "dev.$($enterprise.commit).core.$($lite.commit)" }
+$devVersion = "$version+$devTag"
+# Stamp it only for the build: every tracked package.json with this version, put back in `finally`.
+$stamped = @{}
+foreach ($rel in @(git -C $buildDir ls-files -- 'package.json' '*/package.json')) {
+  $path = Join-Path $buildDir $rel
+  $text = [IO.File]::ReadAllText($path)
+  $needle = "`"version`": `"$version`""
+  $at = $text.IndexOf($needle)
+  if ($at -lt 0) { continue }
+  $stamped[$path] = $text
+  [IO.File]::WriteAllText($path, $text.Substring(0, $at) + "`"version`": `"$devVersion`"" + $text.Substring($at + $needle.Length))
+}
+function Restore-Stamped {
+  foreach ($path in @($script:stamped.Keys)) { [IO.File]::WriteAllText($path, $script:stamped[$path]); $script:stamped.Remove($path) }
+}
+if ($stamped.Count -eq 0) { throw "No package.json with version $version in $buildDir" }
+Write-Host "Building $Edition $devVersion into $out ($($stamped.Count) package.json stamped for the build)"
 
 Push-Location -LiteralPath $buildDir
 try {
@@ -93,6 +114,7 @@ try {
     try {
       Invoke-Checked 'Enterprise build' { npm run dist -- "--config.directories.output=$out" }
     } finally {
+      Restore-Stamped # before npm ci: it must see the checkout's own package.json files
       # use-local-core left this checkout on the local core under the pinned version number: put the
       # published core back, so later tests there never pass on an unreleased core by mistake.
       Write-Host 'Putting the published core back in the Enterprise checkout (npm ci)…'
@@ -101,6 +123,7 @@ try {
     }
   }
 } finally {
+  Restore-Stamped
   Pop-Location
 }
 
@@ -118,7 +141,8 @@ if (-not (Test-Path -LiteralPath $asar)) { throw "Missing $asar" }
 $build = [ordered]@{
   schema = 1
   edition = $Edition
-  version = $version
+  version = $devVersion
+  baseVersion = $version
   builtAt = (Get-Date).ToUniversalTime().ToString('o')
   lite = $lite
   enterprise = $enterprise
