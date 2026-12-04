@@ -459,6 +459,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   exact sentence to send, not a report with the sentence at the end: he asked three times before he got it. A chain
   of merges with CI between them outlives the word (his next message, even "done?", replaces it): ask for the word
   of each PR when that PR is green and current with `main`, or say in the first line that he must send it again.
+  This holds for a two-edition release too: "merge 453 and release. merge 161 and release." covered the Enterprise PR
+  only until his next question ("I can see update available in enterprise?"); answer such a question with the
+  Enterprise merge line first, since its pins can only move after Lite's npm publish.
   A merge word that arrives while the agent is working (shown inside the running turn) does not count either: the
   gate reads only a user entry of its own, and that message sits in a tool result. Do not retry the merge: end the
   turn and ask him to send the line when the agent is idle. Never widen the gate to read such messages yourself.
