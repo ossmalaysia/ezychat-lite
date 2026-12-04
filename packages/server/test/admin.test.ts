@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VERSION_REFUSED_GUARD_MS } from '../src/routes/wa.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WA_ERROR, type WaIncomingMessage } from '@ezychat/wa';
+import { WA_ERROR, WaLoginArchiveError, type WaIncomingMessage } from '@ezychat/wa';
 import { makeTestApp, type TestApp } from './helpers.js';
 import { authHeaders, createUserAndLogin } from './auth-helpers.js';
 
@@ -218,6 +218,23 @@ describe('wa control', () => {
       }>
     ).map((r) => r.action);
     expect(actions).toEqual(expect.arrayContaining(['wa.logout', 'wa.relink', 'wa.takeover']));
+  });
+
+  it('Link again stops when the old login cannot be moved aside, and links nothing on top', async () => {
+    t = await makeTestApp();
+    const admin = await createUserAndLogin(t, { role: 'admin' });
+    const h = authHeaders(admin.cookie);
+    vi.spyOn(t.wa, 'logout').mockRejectedValueOnce(new WaLoginArchiveError(new Error('EPERM')));
+    const connect = vi.spyOn(t.wa, 'connect');
+    const res = await t.app.inject({ method: 'POST', url: '/api/wa/relink', headers: h });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('login_archive_failed');
+    expect(connect).not.toHaveBeenCalled();
+    // The same refusal reaches a plain Log out as a 503 too, never a 500.
+    vi.spyOn(t.wa, 'logout').mockRejectedValueOnce(new WaLoginArchiveError());
+    const out = await t.app.inject({ method: 'POST', url: '/api/wa/logout', headers: h });
+    expect(out.statusCode).toBe(503);
+    expect(out.json().error.code).toBe('login_archive_failed');
   });
 
   it('the version-refused guard lifts after 15 minutes, so the admin is never stuck', async () => {

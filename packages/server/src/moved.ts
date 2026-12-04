@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { MovedMarker } from '@ezychat/shared';
+import { isArchivedLoginName } from '@ezychat/wa';
 
 export const MOVED_FILE = 'moved.json';
 export const MOVED_SUFFIX = '.moved';
@@ -59,7 +60,8 @@ export function authFolders(dataDir: string): string[] {
   const inboxes = join(dataDir, AUTH_INBOXES_DIR);
   if (isDir(inboxes)) {
     for (const name of readdirSync(inboxes).sort()) {
-      if (name.endsWith(MOVED_SUFFIX)) continue;
+      // A moved-aside login is not a live login folder: never hand it over as one.
+      if (name.endsWith(MOVED_SUFFIX) || isArchivedLoginName(name)) continue;
       if (isDir(join(inboxes, name))) out.push(`${AUTH_INBOXES_DIR}/${name}`);
     }
   }

@@ -295,7 +295,16 @@ export const WA_ERROR = {
   versionRefused: 'version_refused',
   /** The saved login files (and their previous copy) cannot be read: link again. */
   authCorrupt: 'auth_corrupt',
+  /** The old login could not be moved aside (a file stayed locked): it is still in place, nothing changed. */
+  loginArchiveFailed: 'login_archive_failed',
 } as const;
+
+/**
+ * Connects after WhatsApp ended a login (401) that still try the kept login before a connect moves it
+ * aside for a fresh QR (owner rule 2026-12-04: a login is never deleted and may resume any time; a 401
+ * has been wrong before). A restart of the app always tries the kept login again first.
+ */
+export const LOGGED_OUT_RESUME_TRIES = 1;
 
 /**
  * Closes of an unscanned QR code (one QR session ends after several codes) before the adapter stops
@@ -524,7 +533,7 @@ export interface WaAdapter {
   connect(): Promise<void>;
   /** close socket, keep auth */
   disconnect(): Promise<void>;
-  /** unlink device + wipe auth */
+  /** unlink device + move the login aside (archived, never deleted) */
   logout(): Promise<void>;
   /** reconnect after 'replaced' */
   takeover(): Promise<void>;
@@ -639,9 +648,19 @@ export interface WaAuthStorage {
   get(keys: readonly string[]): Promise<Readonly<Record<string, string | null>>>;
   /** Null deletes a record. Resolve only after the complete batch is durable. */
   set(changes: Readonly<Record<string, string | null>>): Promise<void>;
+  /** Called only right after a successful `backup()`: the login moves aside, it is never just wiped. */
   clear(): Promise<void>;
   /** Keep a durable backup and return its opaque reference, never its contents. */
   backup(): Promise<string>;
+}
+
+/** The login could not be moved aside: it stays in place and nothing else was changed. */
+export class WaLoginArchiveError extends Error {
+  readonly code = WA_ERROR.loginArchiveFailed;
+  constructor(cause?: unknown) {
+    super('The old WhatsApp login could not be moved aside', { cause });
+    this.name = 'WaLoginArchiveError';
+  }
 }
 
 export class WaUnavailableError extends Error {

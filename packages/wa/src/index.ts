@@ -7,4 +7,10 @@ export {
   type WaCanaryResult,
 } from './baileys/index.js';
 export { readStoredLidMappings } from './baileys/stored-lid-mappings.js';
+export {
+  archiveFolder,
+  BACKUP_MARK,
+  isArchivedLoginName,
+  REMOVED_MARK,
+} from './baileys/auth-store.js';
 export { contactAliasPair, normalizeContactJid } from './baileys/contact-aliases.js';

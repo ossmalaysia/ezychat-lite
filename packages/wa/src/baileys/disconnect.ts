@@ -30,7 +30,8 @@ export function classifyDisconnect(statusCode: number | undefined): DisconnectAc
       return 'blocked';
     // badSession (500) too: Baileys reports every stream error it does not know (e.g.
     // `<ack class="status" type="media"/>`) as 500 although the login is valid. A login WhatsApp
-    // really ended comes as 401, which wipes it. Never wipe on 500 (2026-12-01, 2 numbers relinked).
+    // really ended comes as 401; even then the login stays in place (owner rule 2026-12-04). Never a
+    // wipe on 500 either (2026-12-01: 2 numbers had to relink).
     // restartRequired, timedOut/connectionLost, connectionClosed, unavailableService, unknown
     default:
       return 'reconnect';

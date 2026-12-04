@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { PairingCodeBody, type PairingCodeResponse } from '@ezychat/shared';
 import { z } from 'zod';
-import { WA_ERROR, WaUnavailableError, type WaAdapter } from '@ezychat/wa';
+import { WA_ERROR, WaLoginArchiveError, WaUnavailableError, type WaAdapter } from '@ezychat/wa';
 import { HttpError, errors, parse } from '../http/errors.js';
 import { requireAdmin, requireUser } from '../auth/guards.js';
 import type { AppContext } from '../context.js';
@@ -92,6 +92,12 @@ export function registerWaActions(
     try {
       await wa.logout();
     } catch (err) {
+      // The old login could not be moved aside: it is still in place, so a "fresh" link would only
+      // reuse it. Stop here; nothing was deleted (owner rule 2026-12-04).
+      if (err instanceof WaLoginArchiveError) {
+        ctx.log.error({ err, inboxId }, 'relink stopped: old login could not be moved aside');
+        throw new HttpError(503, WA_ERROR.loginArchiveFailed, err.message);
+      }
       // already unlinked / socket closed: still start a fresh link
       ctx.log.warn({ err, inboxId }, 'wa logout before relink failed');
     } finally {

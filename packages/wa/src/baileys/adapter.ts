@@ -26,8 +26,10 @@ import {
 import { pino, type Logger } from 'pino';
 import type { WaStatus } from '@ezychat/shared';
 import {
+  LOGGED_OUT_RESUME_TRIES,
   QR_EXPIRED_STOP_AFTER,
   WA_ERROR,
+  WaLoginArchiveError,
   WaUnavailableError,
   type SendResult,
   type WaDroppedMessage,
@@ -52,6 +54,7 @@ import {
 } from '../types.js';
 import { createAuthStore, type AuthStore } from './auth-store.js';
 import { DisconnectCode, backoffMs, classifyDisconnect } from './disconnect.js';
+import { ackStatusStanzas } from './status-ack.js';
 import { installSignalLogGuard } from './signal-log-guard.js';
 import { Lru } from './lru.js';
 import { createWaVersionSource, fetchNewestWaVersion } from './wa-version.js';
@@ -299,11 +302,12 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   /** True while resyncContacts runs. */
   private resyncing = false;
   /**
-   * Bumped by every public connect, logout and disconnect. A connect still loading the login, or a
-   * 401 wipe still copying its backup, checks it and gives up when someone started something newer,
-   * so a wiped login is never reused and a new link's folder is never deleted.
+   * Bumped by every public connect, logout and disconnect. A connect still loading the login checks it
+   * and gives up when someone started something newer, so a login moved aside is never reused.
    */
   private lifecycle = 0;
+  /** 401s in a row since the last open (LOGGED_OUT_RESUME_TRIES); 0 again after a move aside. */
+  private refusedLogins = 0;
   /** `lifecycle` when the in-flight `connecting` started. */
   private connectingLifecycle = -1;
   /** The announced version a 405 already forced a version lookup for. */
@@ -362,6 +366,13 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   async connect(): Promise<void> {
     this.qrExpiries = 0;
     this.lifecycle++;
+    // WhatsApp refused the kept login more than LOGGED_OUT_RESUME_TRIES times in a row: a person
+    // wants a fresh QR now (Admin → Inboxes starts one by itself), so move the old login aside first.
+    if (this.refusedLogins > LOGGED_OUT_RESUME_TRIES) {
+      const lifecycle = this.lifecycle;
+      await this.moveLoginAside();
+      if (lifecycle !== this.lifecycle) return; // a newer logout/connect took over meanwhile
+    }
     return this.start();
   }
 
@@ -371,7 +382,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     if (this.sock) return;
     if (this.connecting) {
       if (this.connectingLifecycle === this.lifecycle) return this.connecting;
-      // An older connect is still loading a login that a logout may have wiped: let it give up first.
+      // An older connect is still loading a login that a logout may have moved aside: let it give up first.
       await this.connecting.catch(() => undefined);
       // Another call may have started a newer connect while this one waited.
       const newer = this.connecting as Promise<void> | null;
@@ -429,12 +440,36 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       try {
         await sock.logout();
       } catch (err) {
-        this.logger.warn({ err }, 'wa logout request failed; wiping auth anyway');
+        this.logger.warn({ err }, 'wa logout request failed; moving the login aside anyway');
       }
     }
     await this.closeSocket();
-    await this.auth.wipe();
+    // Never deleted (owner rule 2026-12-04): the login moves aside, the next link starts fresh.
+    await this.moveLoginAside();
     this.setStatus({ state: 'logged_out', me: null, qr: null });
+  }
+
+  /**
+   * Moves the whole login aside (`AuthStore.archive`, never a delete). A failure leaves it in place,
+   * shows `logged_out` with `login_archive_failed` and throws WaLoginArchiveError, so no caller
+   * starts a "fresh" link on top of the old login.
+   */
+  private async moveLoginAside(): Promise<void> {
+    try {
+      const archived = await this.auth.archive();
+      this.refusedLogins = 0;
+      if (archived) this.logger.warn({ archived }, 'logged out: login moved aside');
+    } catch (err) {
+      this.stopped = true;
+      this.logger.error({ err }, 'moving the login aside failed: it stays in place');
+      this.setStatus({
+        state: 'logged_out',
+        me: null,
+        qr: null,
+        lastError: WA_ERROR.loginArchiveFailed,
+      });
+      throw new WaLoginArchiveError(err);
+    }
   }
 
   async takeover(): Promise<void> {
@@ -553,7 +588,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.announcedTriple = version ? [version[0], version[1], version[2]] : undefined;
 
     // disconnect(), logout() or a newer connect() happened while loading: never build a socket from
-    // a login that may have been wiped meanwhile.
+    // a login that may have been moved aside meanwhile.
     if (this.stopped || lifecycle !== this.lifecycle) return;
 
     const blog = this.logger.child({ module: 'baileys' }) as unknown as ILogger;
@@ -578,6 +613,9 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.startConnectTimer(sock);
 
     const alive = () => !this.stopped && this.sock === sock;
+
+    // Baileys never acks top-level <status> stanzas: WhatsApp then stalls and drops us every 50 min.
+    ackStatusStanzas(sock, this.logger, alive);
 
     sock.ev.on('creds.update', () => {
       if (!alive()) return;
@@ -665,6 +703,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     );
     this.attempt = 0;
     this.qrExpiries = 0;
+    this.refusedLogins = 0;
     if (this.announcedTriple) {
       // WhatsApp accepted this version: the host saves it for the first connect after a restart.
       try {
@@ -729,20 +768,13 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
         return;
       case 'logged_out': {
         this.stopped = true;
+        this.refusedLogins++;
         this.clearContactAliases();
-        const lifecycle = this.lifecycle;
-        // Keep a copy first: a wrong 401 must never lose a login for good (kept: the last 3).
-        await this.auth
-          .backup()
-          .then((bak) => this.logger.warn({ bak }, 'logged out: auth backed up before wipe'))
-          .catch((e) => this.logger.error({ err: e }, 'auth backup before wipe failed'));
-        if (lifecycle !== this.lifecycle) {
-          // A relink or connect started while the backup was copied: its new login lives in the same
-          // folder now, and a logout wipes by itself. Never delete it from here.
-          this.logger.warn({}, 'logged out: a new link started during the backup, wipe skipped');
-          return;
-        }
-        await this.auth.wipe().catch((e) => this.logger.error({ err: e }, 'auth wipe failed'));
+        // Owner rule 2026-12-04: the login stays exactly where it is, so a reconnect or a restart can
+        // resume it any time (a 401 has been wrong before). It moves aside (kept, never deleted) only
+        // on the admin's Log out / Link again, or on a connect after WhatsApp refused it again
+        // (LOGGED_OUT_RESUME_TRIES), so a link screen gets its fresh QR instead of a 401 loop.
+        this.logger.warn({}, 'logged out by WhatsApp: login kept in place');
         this.setStatus({ state: 'logged_out', me: null, qr: null, lastError: message });
         return;
       }

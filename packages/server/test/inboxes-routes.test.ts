@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DirectoryUserSchema,
@@ -338,6 +338,10 @@ describe('several inboxes', () => {
     expect(primaryLogout).not.toHaveBeenCalled();
     expect(existsSync(join(dataDir, 'wa-auth', 'creds.json'))).toBe(true);
     expect(existsSync(join(dataDir, 'wa-auth-inboxes', '2'))).toBe(false);
+    // never deleted: moved aside whole (owner rule 2026-12-04)
+    expect(
+      readdirSync(join(dataDir, 'wa-auth-inboxes')).some((n) => n.startsWith('2.removed-')),
+    ).toBe(true);
     expect(t.ctx.inboxes.repo.get(2)!.removed_at).not.toBeNull();
     expect(auditRows(t, 'inbox.remove')).toEqual([{ userId: admin.user.id, meta: { inboxId: 2 } }]);
     // a second delete finds nothing to remove

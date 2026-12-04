@@ -1583,7 +1583,16 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A `logged_out` adapter is stopped (no socket): a screen that shows "Waiting for QR code" for it must start a
   link (`takeover`/`connect`) itself, or the QR never comes (Admin → Inboxes did not, 2026-12-01).
 - Baileys reports every stream error it does not know (e.g. `<ack class="status" type="media"/>`) as 500
-  `badSession`: never wipe a login on 500 (Cloud's rule). Only 401 ends a login, and it backs up first (last 3 kept).
+  `badSession`. A login is never deleted at all (owner rule, AGENTS.md security invariants): a 401 keeps it in
+  place, the admin's own Log out / Link again moves it aside whole, and nothing prunes the copies.
+- `<stream:error><ack class="status" …/>` (500, the same id every 50 min) = a top-level `<status>` stanza Baileys
+  never acked (rc14 has no `CB:status` handler; upstream #2858): WhatsApp also holds back new messages meanwhile, so
+  the number looks connected but nothing comes in. `status-ack.ts` acks them. Before blaming the network, group the
+  log's `stream errored out` lines by `reasonNode` and by message id: a repeating id points at a stanza never acked.
+- A real-WhatsApp Dev Build check links its own new device (one QR scan, temp data); never a copy of a live login:
+  two programs on one login replace each other (440) and split its Signal keys, which can lose the live login.
+  Moving a login between installs works only one at a time, as a move of the whole folder there and back (an old
+  copy has stale keys), and the live inbox misses every message that arrives meanwhile.
 - A 405 "Connection Failure" before any QR is a refused WhatsApp Web version: look the version up again with
   `refresh({ force: true })` before the next attempt, and never let Baileys' GitHub fallback replace a known version
   (2026-12-01: 4 h down on 3 numbers until a restart; the admin's Link again then wiped a valid login).
@@ -1703,6 +1712,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   for another file, and its test failed on Windows only now and then). Use `ctimeNs`, not `ctimeMs`.
 
 ## AI sales agent
+
+- A request the client aborts on purpose (Writing help while the person types: `AI reply cancelled`, an AbortError)
+  is not a server fault: answer it quietly, never as a level-50 `unhandled error`. In production it was 91 of the 92
+  errors in an hour and hid the real ones from every log check; count errors by message before trusting a total.
 
 - "The AI says it has no tools" is a set-up timeout, not a model fault: the log has "connector too slow, left out of
   turn" (Enterprise 7 s) or `ai_tools_setup_timeout` (core `AGENT_TOOLS_SETUP_MS`). Measure the partner's open +

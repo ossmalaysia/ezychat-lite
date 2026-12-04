@@ -1,41 +1,60 @@
-import { cp, mkdir, readdir, rm } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { access, mkdir } from 'node:fs/promises';
 import type { AuthenticationState } from 'baileys';
 import type { WaAuthStorage } from '../types.js';
-import { useFileAuthState } from './file-auth-state.js';
+import { renameWithRetry, useFileAuthState } from './file-auth-state.js';
 import { createRemoteAuthStore } from './remote-auth-store.js';
 
 export interface AuthStore {
   readonly dir: string;
   /** Load (or create) the multi-file auth state (crash-safe writes, see file-auth-state.ts). */
   load(): Promise<{ state: AuthenticationState; saveCreds: () => Promise<void> }>;
-  /** Remove all auth/session files. */
-  wipe(): Promise<void>;
-  /** Copy the auth dir to `${dir}.bak-<ts>` (the last AUTH_BACKUPS_KEPT are kept); returns the backup path. */
-  backup(): Promise<string>;
+  /**
+   * Moves the whole login aside (never deletes it) so the next link starts with a fresh one, and
+   * returns where it went ('' when there was nothing to move). Owner rule 2026-12-04: no code path
+   * removes or wipes a WhatsApp login; a wrong 401 or Log out must always be recoverable.
+   */
+  archive(): Promise<string>;
 }
+
+/** Name part of a moved-aside login: `<dir>.bak-logout-<epoch ms>`. Never pruned. */
+export const BACKUP_MARK = '.bak-logout-';
+/** Name part of a removed inbox's login folder: `<dir>.removed-<epoch ms>`. Never pruned. */
+export const REMOVED_MARK = '.removed-';
 
 /**
- * Backups this code makes and prunes. Older `.bak-<ts>` folders (the 500 wipe before 0.1.91) may hold
- * the only copy of a login that still works: they are never pruned.
+ * True for a folder name that `archiveFolder` made (a moved-aside login). Such a folder is not a live
+ * login: the nightly backup and the Lite→Enterprise hand-over skip it, so each copy exists once.
  */
-export const BACKUP_MARK = '.bak-logout-';
-
-/** Login backups kept per auth folder: each one holds full credentials, so never keep them all. */
-export const AUTH_BACKUPS_KEPT = 3;
-
-/** Removes all but the newest `keep` `${dir}.bak-<ts>` folders. */
-export async function pruneAuthBackups(dir: string, keep = AUTH_BACKUPS_KEPT): Promise<string[]> {
-  const prefix = `${basename(dir)}${BACKUP_MARK}`;
-  const parent = dirname(dir);
-  const names = await readdir(parent).catch(() => [] as string[]);
-  const old = names
-    .filter((n) => n.startsWith(prefix) && /^\d+$/.test(n.slice(prefix.length)))
-    .sort((a, b) => Number(b.slice(prefix.length)) - Number(a.slice(prefix.length)))
-    .slice(keep);
-  for (const name of old) await rm(join(parent, name), { recursive: true, force: true });
-  return old;
+export function isArchivedLoginName(name: string): boolean {
+  return /\.(bak-logout|removed)-\d+$/.test(name);
 }
+
+const errCode = (err: unknown): string | undefined => (err as NodeJS.ErrnoException)?.code;
+
+/**
+ * Renames `dir` to `<dir><mark><ts>` (retrying Windows locks); '' when `dir` does not exist.
+ * A taken name gets the next millisecond, so an archive never replaces an older one.
+ */
+export async function archiveFolder(dir: string, mark = BACKUP_MARK): Promise<string> {
+  let ts = Date.now();
+  // A taken name (two archives in one millisecond) moves on: Windows reports a rename onto an
+  // existing folder as EPERM, so look first instead of reading the error.
+  while (await exists(`${dir}${mark}${ts}`)) ts++;
+  const target = `${dir}${mark}${ts}`;
+  try {
+    await renameWithRetry(dir, target);
+    return target;
+  } catch (err) {
+    if (errCode(err) === 'ENOENT') return '';
+    throw err;
+  }
+}
+
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
 
 export function createAuthStore(dir: string, storage?: WaAuthStorage): AuthStore {
   if (storage) return createRemoteAuthStore(dir, storage);
@@ -45,18 +64,6 @@ export function createAuthStore(dir: string, storage?: WaAuthStorage): AuthStore
       await mkdir(dir, { recursive: true });
       return useFileAuthState(dir);
     },
-    async wipe() {
-      await rm(dir, { recursive: true, force: true });
-    },
-    async backup() {
-      const target = `${dir}${BACKUP_MARK}${Date.now()}`;
-      await cp(dir, target, { recursive: true, force: true }).catch(
-        (err: NodeJS.ErrnoException) => {
-          if (err.code !== 'ENOENT') throw err;
-        },
-      );
-      await pruneAuthBackups(dir);
-      return target;
-    },
+    archive: () => archiveFolder(dir),
   };
 }

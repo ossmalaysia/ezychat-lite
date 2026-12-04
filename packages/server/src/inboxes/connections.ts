@@ -1,8 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { LINKED_PHONE, type WaStatus } from '@ezychat/shared';
-import { FakeWaAdapter, type WaAdapter, type WaAdapterOptions } from '@ezychat/wa';
+import {
+  FakeWaAdapter,
+  REMOVED_MARK,
+  archiveFolder,
+  type WaAdapter,
+  type WaAdapterOptions,
+} from '@ezychat/wa';
 import type { Logger } from 'pino';
 import { PRIMARY_INBOX_ID, inboxOfKey } from './keys.js';
 import { inboxAuthDir, type InboxRepo, type InboxRow } from './repo.js';
@@ -190,8 +195,9 @@ export class InboxConnections {
   }
 
   /**
-   * Unlinks an inbox's phone (logout wipes its session) or, for another type, disconnects it and
-   * calls the type's detach; drops its adapter and deletes its own folder under wa-auth-inboxes/.
+   * Unlinks an inbox's phone (logout moves its login aside) or, for another type, disconnects it and
+   * calls the type's detach; drops its adapter and moves its own folder under wa-auth-inboxes/ aside
+   * (`<folder>.removed-<ts>`). Owner rule 2026-12-04: a login folder is never deleted.
    * Never touches wa-auth/: inbox 1 cannot be removed. The caller marks the row removed.
    */
   async remove(inboxId: number): Promise<void> {
@@ -201,15 +207,22 @@ export class InboxConnections {
     this.adapters.delete(inboxId);
     const row = this.repo.get(inboxId);
     await this.release(inboxId, wa, row?.type ?? LINKED_PHONE);
-    if (this.dataDir && row && row.auth_dir === inboxAuthDir(inboxId))
-      await rm(join(this.dataDir, row.auth_dir), { recursive: true, force: true });
+    if (this.dataDir && row && row.auth_dir === inboxAuthDir(inboxId)) {
+      const archived = await archiveFolder(join(this.dataDir, row.auth_dir), REMOVED_MARK).catch(
+        (err: unknown) => {
+          this.log.warn({ err, inboxId }, 'removed inbox: login folder left in place');
+          return '';
+        },
+      );
+      if (archived) this.log.info({ inboxId }, 'removed inbox: login folder moved aside');
+    }
     this.emit('removed', inboxId, wa, 'removed');
   }
 
   /**
    * The inbox's type changed (its row already says the new one): builds the new adapter first (a
    * failure changes nothing), then lets go of the old one (`logout()` for a linked phone, which
-   * wipes its auth folder, `wa-auth/` for inbox 1, as an unlink does; else `disconnect()` and the
+   * moves its login folder aside, `wa-auth/` for inbox 1, as an unlink does; else `disconnect()` and the
    * old type's detach), emits `removed` ('replaced') then `added`, and connects the new adapter when
    * the server already started. Chats, keys and queued sends stay with the inbox.
    */

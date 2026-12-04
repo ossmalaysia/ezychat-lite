@@ -137,7 +137,7 @@ when the customer changes a message mid-reply. Dev: `POST /api/dev/fake-edit`, `
 number is an inbox (table `inboxes`, linked phone). `InboxConnections` (`inboxes/connections.ts`) holds one
 `WaAdapter`, one bridge and one `SendQueue` per active inbox; `ctx.wa` is inbox 1 and `/api/wa/*` stays
 inbox 1. Inbox 1 keeps `wa-auth/`, its chat keys and message ids (no relink, no data move); other inboxes
-keep `wa-auth-inboxes/<id>/` (never inside `wa-auth/`: logout wipes the folder) and get keys
+keep `wa-auth-inboxes/<id>/` (never inside `wa-auth/`: a logout moves that whole folder aside) and get keys
 `<waJid>#<id>` / `<waId>#<id>` (`inboxes/keys.ts`). A chat key is opaque: read `chats.wa_jid`, send
 `waJid`/`waMessageId` to WhatsApp. Alias routing and merges stay inside one inbox; `contacts` and
 `jid_aliases` are shared. The limit comes from the edition: `runCli({ maxInboxes })` (Lite 1, 409
@@ -806,6 +806,17 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `Origin` host == `Host` (`http/origin.ts`); Socket.IO checks Origin too.
 - Media (`routes/media.ts`) renders inline only for an allowlist of raster/audio/video types;
   everything else is an attachment, served with a `sandbox` CSP and `nosniff`.
+- **A WhatsApp login is never deleted** (owner rule 2026-12-04, "never ever remove or wipe the credential
+  file … so we can resume anytime"): no code path removes `wa-auth/`, `wa-auth-inboxes/<id>/` or a copy of
+  them. A 401 from WhatsApp keeps the folder in place (a reconnect or restart resumes it); only the admin's
+  Log out / Link again, a type change, an inbox removal and a connect after WhatsApp refused the kept login
+  again (`LOGGED_OUT_RESUME_TRIES`, so a link screen gets a QR, not a 401 loop) move it aside whole
+  (`AuthStore.archive()`, `archiveFolder`: `<dir>.bak-logout-<ts>` / `<dir>.removed-<ts>`); a failed move
+  leaves it in place and nothing links on top (`WaLoginArchiveError`, 503 `login_archive_failed`). Nothing
+  prunes those copies; remote storage clears only after its `backup()` succeeded. The nightly
+  `backups/wa-auth-*-YYYYMMDD` are rolling snapshots of a login that still exists (7 kept, they skip moved-aside
+  copies); Signal key rotation inside a live login (Baileys' `keys.set(null)`) and unfinished `*.tmp-*` writes
+  are not logins and stay as they are.
 - Session tokens are stored as SHA-256 hashes; passwords use argon2; login lockout after 5 failures.
 - After asynchronous credential hashing/verification, recheck the current password, disabled state,
   authorizing session and role as appropriate; do not yield between the final check and commit.

@@ -7,7 +7,7 @@ import type * as Baileys from 'baileys';
 import { proto } from 'baileys';
 import { pino } from 'pino';
 import { createBaileysAdapter } from '../index.js';
-import { WaUnavailableError } from '../types.js';
+import { WaLoginArchiveError, WaUnavailableError } from '../types.js';
 import type {
   WaContactAlias,
   WaContactInfo,
@@ -619,14 +619,14 @@ describe('contact identity mapping', () => {
       signalRepository: { lidMapping: { getLIDForPN: vi.fn() } },
     };
     socketFactory.mockReturnValueOnce(sock);
-    const wipe = vi.fn(async () => {});
+    const archive = vi.fn(async () => 'wa-auth.bak-logout-1');
     Object.assign(a, {
       auth: {
         load: async () => ({
           state: { creds: {}, keys: { get: async () => ({}), set: async () => {} } },
           saveCreds: async () => {},
         }),
-        wipe,
+        archive,
       },
     });
     await a.connect();
@@ -642,7 +642,7 @@ describe('contact identity mapping', () => {
     await expect(a.getContactAliases([PN])).resolves.toEqual([]);
     await expect(a.downloadMedia('OLD-ACCOUNT')).resolves.toBeNull();
     expect(contacts.at(-1)?.savedName).toBe('New name');
-    expect(wipe).toHaveBeenCalledOnce();
+    expect(archive).toHaveBeenCalledOnce();
     expect(sock.signalRepository.lidMapping.getLIDForPN).not.toHaveBeenCalled();
   });
 });
@@ -737,7 +737,7 @@ describe('forwarding and large files', () => {
           state: { creds: {}, keys: { get: async () => ({}), set: async () => {} } },
           saveCreds: async () => {},
         }),
-        wipe: async () => {},
+        archive: async () => '',
       },
     });
     await b.connect();
@@ -964,30 +964,78 @@ describe('closes that must keep the login', () => {
     await a.disconnect();
   });
 
-  it('a relink during the 401 backup is never wiped by the late wipe', async () => {
+  it('a 401 keeps the login in place, and a reconnect resumes it with the same login', async () => {
     vi.useFakeTimers();
     const { a, socks, warn, records } = connectHarness();
     await a.connect();
     await vi.advanceTimersByTimeAsync(0);
-    const auth = (
-      a as unknown as { auth: { backup: () => Promise<string>; wipe: () => Promise<void> } }
-    ).auth;
-    let release!: (v: string) => void;
-    auth.backup = () => new Promise<string>((r) => (release = r));
-    const wipe = vi.spyOn(auth, 'wipe');
+    const savedLogin = records.get('creds');
+    expect(savedLogin).toBeDefined();
+    const archive = vi.spyOn(
+      (a as unknown as { auth: { archive: () => Promise<string> } }).auth,
+      'archive',
+    );
     socks[0]!.ev.emit('connection.update', closeWith(401, 'Connection Failure'));
     await vi.advanceTimersByTimeAsync(0);
-    await a.connect(); // the admin links again while the backup is still copying
-    release('backup-ref');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(wipe).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledWith(
-      {},
-      'logged out: a new link started during the backup, wipe skipped',
-    );
-    expect(records.has('creds')).toBe(true);
-    expect(a.status.state).not.toBe('logged_out');
+    expect(a.status.state).toBe('logged_out');
+    expect(warn).toHaveBeenCalledWith({}, 'logged out by WhatsApp: login kept in place');
+    // Owner rule 2026-12-04: nothing moved or deleted, so it can resume any time.
+    expect(archive).not.toHaveBeenCalled();
+    expect(records.get('creds')).toBe(savedLogin);
+    // It does not retry by itself...
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(socks).toHaveLength(1);
+    // ...but a reconnect (or a restart) loads the very same login.
+    await a.connect();
+    expect(socks).toHaveLength(2);
+    expect(records.get('creds')).toBe(savedLogin);
+    socks[1]!.ev.emit('connection.update', { connection: 'open' });
+    expect(a.status.state).toBe('open');
     await a.disconnect();
+  });
+
+  it('after WhatsApp refuses the kept login again, the next connect moves it aside for a fresh QR', async () => {
+    vi.useFakeTimers();
+    const { a, socks, warn, records } = connectHarness();
+    await a.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    const savedLogin = records.get('creds');
+    // 401, then the resume try (LOGGED_OUT_RESUME_TRIES = 1) is refused too.
+    socks[0]!.ev.emit('connection.update', closeWith(401, 'Connection Failure'));
+    await vi.advanceTimersByTimeAsync(0);
+    await a.connect();
+    expect(records.get('creds')).toBe(savedLogin);
+    socks[1]!.ev.emit('connection.update', closeWith(401, 'Connection Failure'));
+    await vi.advanceTimersByTimeAsync(0);
+    // A link screen asks again: the old login moves aside (kept as a backup), a fresh one starts.
+    await a.connect();
+    expect(warn).toHaveBeenCalledWith({ archived: 'backup-ref' }, 'logged out: login moved aside');
+    expect(socks).toHaveLength(3);
+    expect(records.get('creds')).toBeDefined();
+    expect(records.get('creds')).not.toBe(savedLogin);
+    // A fresh login that opens resets the count: its own first 401 is kept in place again.
+    socks[2]!.ev.emit('connection.update', { connection: 'open' });
+    socks[2]!.ev.emit('connection.update', closeWith(401, 'Connection Failure'));
+    await vi.advanceTimersByTimeAsync(0);
+    const fresh = records.get('creds');
+    await a.connect();
+    expect(records.get('creds')).toBe(fresh);
+    await a.disconnect();
+  });
+
+  it('a Log out whose move aside fails keeps the login, says so and throws', async () => {
+    vi.useFakeTimers();
+    const { a, records } = connectHarness();
+    await a.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    const savedLogin = records.get('creds');
+    const auth = (a as unknown as { auth: { archive: () => Promise<string> } }).auth;
+    auth.archive = async () => {
+      throw Object.assign(new Error('locked'), { code: 'EPERM' });
+    };
+    await expect(a.logout()).rejects.toBeInstanceOf(WaLoginArchiveError);
+    expect(a.status).toMatchObject({ state: 'logged_out', lastError: 'login_archive_failed' });
+    expect(records.get('creds')).toBe(savedLogin);
   });
 
   it('a 405 forces the version lookup once per refused version, not on every retry', async () => {
@@ -1050,21 +1098,14 @@ describe('closes that must keep the login', () => {
     await a.disconnect();
   });
 
-  it('backs the login up before a 401 wipes it', async () => {
+  it("the admin's Log out moves the login aside through a backup, never just deletes it", async () => {
     vi.useFakeTimers();
-    const { a, socks, warn, records } = connectHarness();
+    const { a, warn } = connectHarness();
     await a.connect();
     await vi.advanceTimersByTimeAsync(0);
-    socks[0]!.ev.emit('connection.update', closeWith(401, 'Stream Errored (conflict)'));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(warn).toHaveBeenCalledWith(
-      { bak: 'backup-ref' },
-      'logged out: auth backed up before wipe',
-    );
-    expect(records.size).toBe(0);
+    await a.logout();
+    expect(warn).toHaveBeenCalledWith({ archived: 'backup-ref' }, 'logged out: login moved aside');
     expect(a.status.state).toBe('logged_out');
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(socks).toHaveLength(1);
   });
 
   it('retries a connect that fails before any socket instead of staying "connecting"', async () => {

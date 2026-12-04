@@ -61,13 +61,21 @@ export function createRemoteAuthStore(dir: string, storage: WaAuthStorage): Auth
         saveCreds: () => write({ creds: JSON.stringify(creds, BufferJSON.replacer) }),
       };
     },
-    async wipe() {
-      await pending;
-      await storage.clear();
-    },
-    async backup() {
-      await pending;
-      return storage.backup();
+    archive() {
+      // Keep the login first; clear only after the host confirmed a durable backup, so a failed
+      // backup leaves everything in place (owner rule 2026-12-04: never wipe a login). Both run in
+      // the write queue: a write queued meanwhile lands before the backup or after the clear, never
+      // between them (where the clear would drop it from both).
+      const run = pending.then(async () => {
+        const ref = await storage.backup();
+        await storage.clear();
+        return ref;
+      });
+      pending = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
     },
   };
 }
