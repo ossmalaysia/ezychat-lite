@@ -1713,6 +1713,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- A request the client aborts on purpose (Writing help while the person types: `AI reply cancelled`, an AbortError)
+  is not a server fault: answer it quietly, never as a level-50 `unhandled error`. In production it was 91 of the 92
+  errors in an hour and hid the real ones from every log check; count errors by message before trusting a total.
+
 - "The AI says it has no tools" is a set-up timeout, not a model fault: the log has "connector too slow, left out of
   turn" (Enterprise 7 s) or `ai_tools_setup_timeout` (core `AGENT_TOOLS_SETUP_MS`). Measure the partner's open +
   tool list time (connector Check now) before changing the prompt; an expired sign-in adds a refresh on top.
