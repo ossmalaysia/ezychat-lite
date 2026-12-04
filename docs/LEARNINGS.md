@@ -737,6 +737,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   plugin-injected CLAUDE.md block out of commits. One path that no longer exists (e.g. a folder whose deletion
   is already staged) makes `git add` stage nothing: chain `git add … && git commit`, never with `;`, and read
   `git show --stat HEAD` after the commit.
+- Before preparing the Enterprise release change, list the open Enterprise PRs (`gh pr list -R
+  anchorsprint/ezychat-enterprise`): another session may already have opened a release PR for the same version on the
+  new core (0.1.43 got two: #161 with the feature and #162 with pins only). One PR per release: pick one with the
+  owner, close the other on his word, and never let a pins-only PR merge ahead of the feature it should carry.
 - A release PR opened before later merges is rebuilt on a fresh `origin/main` (bump, `version:sync`, lockfile,
   changelog heading), never rebased. When its number must stay (the owner's merge word names it), merge
   `origin/main` into its branch instead and prove the same result: `git diff origin/main --stat` shows only the
