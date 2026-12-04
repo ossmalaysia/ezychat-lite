@@ -9,7 +9,7 @@ Branch: `fix/wa-reliability-status-ack` · Every agent updates its stage with
 | Dev | done | status-ack + never delete a login (code review 5 fixed) + non-blocking daily backup (db.backup + fs.promises.cp, .tmp then rename) found when a dev build start froze on the startup backup | cf2a371 | 2026-12-04 |
 | Unit tests | pass | wa 24 files/298 tests + server 9 files/122 tests pass; wa + server typecheck; eslint/prettier clean | c78c1b3 | 2026-12-04 |
 | E2E | todo |  |  |  |
-| Dev Build | todo |  |  |  |
+| Dev Build | pass | Real WhatsApp, owner's live Enterprise (3 numbers) via switch-build: status stanzas acked, 0 drops 17:18-17:54 (was a 500 drop per ~50 min); log read directly. Watching continues hourly. | 9e22deb | 2026-12-04 |
 | Screen review | skip | No screen changes | c78c1b3 | 2026-12-04 |
 
 ## Log
