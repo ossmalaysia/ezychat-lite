@@ -265,6 +265,11 @@ into AGENTS.md.
 - Debug from evidence: read the server log (whole files, merged across rotations and sorted by time) and
   the DB before proposing a cause; if the failure isn't logged, add structured logging first, reproduce,
   then read it. Browser errors reach the log through `/api/client-errors` and route `ErrorBoundary`s.
+  A log file's number is not its age (`server.2.log` can hold today): read each file's last time first. An
+  owner's support zip in Downloads can still be downloading (locked, a damaged entry): check its size settles
+  and copy it with shared read before unpacking. `mcp auth failed` reason `malformed` = no `Bearer` header or
+  not the `ezc_pat_` + 43 shape (also the normal first probe of an OAuth client); `unknown`/`revoked` = a real
+  token the app refuses.
 - When a screen breaks only in the app window, suspect the PWA service-worker cache first (F12,
   Ctrl+Shift+R). The same applies to a mock the owner opens on a reused `localhost` port: an older app's
   `sw.js` keeps serving its build (`/assets/index-*.js` instead of Vite's modules), so the new feature is
