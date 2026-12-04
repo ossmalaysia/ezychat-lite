@@ -918,6 +918,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - PowerShell under `Set-StrictMode`: `[string](git …)` with no output is `$null` (a detached HEAD has no branch), so
   `.Trim()` throws; write `"$(git …)".Trim()`. A function that returns `@()` gives `$null` to its caller: wrap the
   call in `@(...)` before `.Count`. Run a new script once on a detached checkout and with no service before handing it on.
+  Avoid `.GetNewClosure()` on a block that calls the script's own functions (it binds to a new module that may not see
+  them): pass values through `$script:` variables instead.
 - Before reading a live install's logs against a release, read the version it runs (`/api/health` or
   `resources\app.asar.unpacked\dist\package.json`): the owner's Enterprise still ran 0.1.42 a day after 0.1.43.
 - To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
@@ -1377,6 +1379,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   ESLint `no-useless-escape` flags the lost ones; never write such code through a shell heredoc that eats escapes.
 
 ## Security
+
+- An elevated script that reads back anything from `%ProgramData%` (a stage, a kept program copy) checks its owner
+  and write rights first (SYSTEM/Administrators only) and a hash it recorded itself: any user may create folders
+  there, so a planted "old program" would otherwise be installed and run as SYSTEM. Restores are mirror copies
+  checked by hash, never delete-then-copy (a locked file nests the copy and mixes versions).
 
 - A flow that must finish on 127.0.0.1 (Google sign-in callback, Google's file picker) cannot be started from a
   remote or LAN browser: the page opened a tab on the visitor's own 127.0.0.1 ("refused to connect"). Decide "on this
