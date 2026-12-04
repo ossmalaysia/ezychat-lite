@@ -1047,6 +1047,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   submit." (nothing was sent; the script then stops on its 480 s wait). Read `after.png` before any rerun, then rerun
   the same command: `results.json` skips what went out. From a Mac, `mcafee-submit.mjs --only mac-arm64,mac-x64`
   checks the app inside each `.dmg` and only then names the Developer ID and notarization in the report.
+- Run `mcafee-submit.mjs` in the foreground (timeout 600000 ms; one edition is about 5 minutes) on the owner's PC:
+  Claude Code stops an idle session's background shells when memory runs low (Enterprise 0.1.43 lost its two Mac
+  reports after the Windows one). After such a stop, record only what `results.json` lists, mark the rest
+  Not submitted, and rerun only when the owner asks.
 - A cloud container (Linux) can run `mcafee-submit.mjs` (headless Chromium from `/opt/pw-browsers/chromium` through
   `HTTPS_PROXY`, details from `MCAFEE_REPORTER_JSON`, signature by `osslsigncode`; without it the report claims none), but
   www.mcafee.com answered it with HTTP/2 INTERNAL_ERROR, 403 and timeouts (2026-11-20, edge block of the egress): that is
