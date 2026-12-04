@@ -6,7 +6,7 @@ Branch: `fix/wa-reliability-status-ack` · Every agent updates its stage with
 | Stage | Status | Detail | Commit | Updated |
 | --- | --- | --- | --- | --- |
 | Design | skip | No UI. Cause from production logs (Enterprise 2026-12-02..04): 126 of 228 drops are stream:error ack class=status from unacked status stanzas (Baileys rc14, upstream #2858); owner rule: never delete a login | c78c1b3 | 2026-12-04 |
-| Dev | done | status-ack.ts acks CB:status; AuthStore.archive() replaces wipe/backup/prune; 401 keeps the login (one resume try, then a connect moves it aside for a QR); failed move = WaLoginArchiveError/503, relink links nothing on top; backup + hand-over skip moved-aside copies; code review (5 findings) fixed | c78c1b3 | 2026-12-04 |
+| Dev | done | status-ack + never delete a login (code review 5 fixed) + non-blocking daily backup (db.backup + fs.promises.cp, .tmp then rename) found when a dev build start froze on the startup backup | cf2a371 | 2026-12-04 |
 | Unit tests | pass | wa 24 files/298 tests + server 9 files/122 tests pass; wa + server typecheck; eslint/prettier clean | c78c1b3 | 2026-12-04 |
 | E2E | todo |  |  |  |
 | Dev Build | todo |  |  |  |
@@ -21,3 +21,4 @@ Branch: `fix/wa-reliability-status-ack` · Every agent updates its stage with
 - 2026-12-04 Screen review: skip — No screen changes (c78c1b3)
 - 2026-12-04 Dev: done — status-ack.ts acks CB:status; AuthStore.archive() replaces wipe/backup/prune; 401 keeps the login (one resume try, then a connect moves it aside for a QR); failed move = WaLoginArchiveError/503, relink links nothing on top; backup + hand-over skip moved-aside copies; code review (5 findings) fixed (c78c1b3)
 - 2026-12-04 Unit tests: pass — wa 24 files/298 tests + server 9 files/122 tests pass; wa + server typecheck; eslint/prettier clean (c78c1b3)
+- 2026-12-04 Dev: done — status-ack + never delete a login (code review 5 fixed) + non-blocking daily backup (db.backup + fs.promises.cp, .tmp then rename) found when a dev build start froze on the startup backup (cf2a371)

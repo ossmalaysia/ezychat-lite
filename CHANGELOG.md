@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The daily backup no longer freezes EzyChat. Right after a start (or an update) on a day without a backup yet, the copy of the database and of the WhatsApp login files could stop the server from answering for more than a minute, so an update could fail and go back to the old version. The backup now runs in the background, and a backup that is cut off is simply made again.
 - WhatsApp no longer drops the connection every 50 minutes, and no longer holds back new incoming messages, when a contact posts a Status (story). EzyChat now confirms each Status to WhatsApp, as the phone does; the Status itself is not read, stored or shown.
 
 ### Changed

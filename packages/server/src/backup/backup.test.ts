@@ -34,7 +34,7 @@ describe('runBackup', () => {
     expect(backupStamp(new Date(2026, 0, 5, 23, 59))).toBe('20260105');
   });
 
-  it('writes a VACUUM INTO copy and the wa-auth dir', async () => {
+  it('writes a database copy and the wa-auth dir', async () => {
     const now = new Date(2026, 9, 2, 3, 0);
     const file = await runBackup(dir, db, now);
     expect(file).toBe(join(dir, 'backups', 'app-20261002.db'));
@@ -47,6 +47,40 @@ describe('runBackup', () => {
     );
     expect(hasBackupFor(dir, now)).toBe(true);
     expect(hasBackupFor(dir, new Date(2026, 9, 3))).toBe(false);
+  });
+
+  it('the daily backup never blocks the event loop while it copies', async () => {
+    let ticked = false;
+    const running = runBackup(dir, db, new Date(2026, 9, 2, 3, 0));
+    setImmediate(() => (ticked = true));
+    await running;
+    // A synchronous VACUUM INTO + cpSync finished before any other callback could run.
+    expect(ticked).toBe(true);
+  });
+
+  it('a daily backup that is cut off never counts as today’s, leaves no half copy and touches no login', async () => {
+    const now = new Date(2026, 9, 2, 3, 0);
+    const failing = Object.create(db) as Database.Database;
+    failing.backup = () => Promise.reject(new Error('disk full'));
+    await expect(runBackup(dir, failing, now)).rejects.toThrow('disk full');
+    expect(hasBackupFor(dir, now)).toBe(false);
+    expect(readdirSync(join(dir, 'backups'))).toEqual([]);
+    expect(readFileSync(join(dir, 'wa-auth', 'creds.json'), 'utf8')).toBe('{"a":1}');
+    // The next try writes it completely, with no `.tmp-` leftovers.
+    await runBackup(dir, db, now);
+    expect(hasBackupFor(dir, now)).toBe(true);
+    expect(readdirSync(join(dir, 'backups')).filter((n) => n.includes('.tmp-'))).toEqual([]);
+  });
+
+  it('the daily backup copies each live inbox login but not the moved-aside ones', async () => {
+    const inboxes = join(dir, 'wa-auth-inboxes');
+    for (const name of ['2', '2.bak-logout-1700000000000']) {
+      mkdirSync(join(inboxes, name), { recursive: true });
+      writeFileSync(join(inboxes, name, 'creds.json'), name);
+    }
+    await runBackup(dir, db, new Date(2026, 9, 2, 3, 0));
+    expect(readdirSync(join(dir, 'backups', 'wa-auth-inboxes-20261002'))).toEqual(['2']);
+    expect(readdirSync(inboxes).sort()).toEqual(['2', '2.bak-logout-1700000000000']);
   });
 
   it('copies each live inbox login but not the moved-aside ones, which stay untouched', () => {

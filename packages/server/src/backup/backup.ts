@@ -1,4 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { cp, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { isArchivedLoginName } from '@ezychat/wa';
 import type { DB } from '../db/index.js';
@@ -21,6 +22,10 @@ export function backupsDir(dataDir: string): string {
 export function hasBackupFor(dataDir: string, now: Date = new Date()): boolean {
   return existsSync(join(backupsDir(dataDir), `app-${backupStamp(now)}.db`));
 }
+
+/** A moved-aside login (Log out, Link again, removed inbox) at the top of a copied folder. */
+const copyFilter = (src: string) => (p: string) =>
+  !(dirname(p) === src && isArchivedLoginName(basename(p)));
 
 function prune(dir: string, re: RegExp, keep: number): void {
   const names = readdirSync(dir)
@@ -107,7 +112,7 @@ export function runBackupSync(
     // A moved-aside login (Log out, Link again, removed inbox) is not copied again every night.
     cpSync(src, dst, {
       recursive: true,
-      filter: (p) => !(dirname(p) === src && isArchivedLoginName(basename(p))),
+      filter: copyFilter(src),
     });
   }
 
@@ -118,7 +123,49 @@ export function runBackupSync(
   return dbFile;
 }
 
-/** Nightly backup (see runBackupSync). */
+async function pruneAsync(dir: string, re: RegExp, keep: number): Promise<void> {
+  const names = (await readdir(dir)).filter((n) => re.test(n)).sort();
+  for (const n of names.slice(0, Math.max(0, names.length - keep))) {
+    await rm(join(dir, n), { recursive: true, force: true });
+  }
+}
+
+/**
+ * The daily backup (startup check and every 24 h), the same files as runBackupSync but without blocking the
+ * event loop: the database through SQLite's online backup (`db.backup`, copied in steps) and the WhatsApp folders
+ * through `fs.promises.cp`. A synchronous `VACUUM INTO` + `cpSync` of thousands of login key files froze a server
+ * for more than a minute right after a start (2026-12-04: a start never answered its health check and its logs
+ * were lost). Each copy is written under a `.tmp-` name and renamed when complete, so a backup that is cut off
+ * never counts as today's (`hasBackupFor`) and the next start tries again.
+ */
 export async function runBackup(dataDir: string, db: DB, now: Date = new Date()): Promise<string> {
-  return runBackupSync(dataDir, db, now);
+  const dir = backupsDir(dataDir);
+  await mkdir(dir, { recursive: true });
+  const stamp = backupStamp(now);
+  const tmpMark = `.tmp-${process.pid}`;
+
+  const dbFile = join(dir, `app-${stamp}.db`);
+  const dbTmp = `${dbFile}${tmpMark}`;
+  await rm(dbTmp, { force: true });
+  await db.backup(dbTmp);
+
+  for (const folder of ['wa-auth', 'wa-auth-inboxes']) {
+    const src = join(dataDir, folder);
+    if (!existsSync(src)) continue;
+    const dst = join(dir, `${folder}-${stamp}`);
+    const tmp = `${dst}${tmpMark}`;
+    await rm(tmp, { recursive: true, force: true });
+    await cp(src, tmp, { recursive: true, filter: copyFilter(src) });
+    await rm(dst, { recursive: true, force: true });
+    await rename(tmp, dst);
+  }
+  // The database last: it is what marks today's backup as done.
+  await rm(dbFile, { force: true });
+  await rename(dbTmp, dbFile);
+
+  await pruneAsync(dir, /^app-\d{8}\.db$/, BACKUP_KEEP);
+  await pruneAsync(dir, /^wa-auth-\d{8}$/, BACKUP_KEEP);
+  await pruneAsync(dir, /^wa-auth-inboxes-\d{8}$/, BACKUP_KEEP);
+  prunePremerge(dir, now);
+  return dbFile;
 }
