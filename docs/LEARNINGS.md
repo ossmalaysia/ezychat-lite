@@ -1537,6 +1537,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
+- Read a drop by its spread before blaming code: "error in sending keep alive" then 408 on every inbox in the same
+  second, all back together without a restart, is the host's network; a drop on one inbox (428, 500, a stream error)
+  is that connection. Read a rotated `server.N.log` by each line's `time`, never by its "last seen" clock time alone:
+  one file spans weeks. Group a warning by all its fields before proposing a new log field: `wa message dropped`
+  already carries `reason` and `detail` (the content kind).
 - A chat is keyed by inbox and customer (`chatKey(inboxId, waJid)`, unique `(inbox_id, wa_jid)`), never by our own
   linked number: a different number linked into the same inbox writes into the old number's chat rows. Any feature
   that treats "this number's chats" as a set (hide, archive, reports per number) needs its own number stamp or new

@@ -17,6 +17,7 @@ import { getChatHide } from '../chats/hide.js';
 import { PRIMARY_INBOX_ID, chatKey } from '../inboxes/keys.js';
 import { capabilitiesOf } from '../inboxes/types.js';
 import { rememberOwnIdentity } from '../inboxes/own-identity.js';
+import { undecryptedTracker } from './undecrypted.js';
 
 /**
  * Wires the events of one inbox's WaAdapter into the domain services:
@@ -87,6 +88,7 @@ export function attachWaBridge(
   let detached = false;
   let connectionGeneration = 0;
   const runs = runsOf(ctx);
+  const undecrypted = undecryptedTracker(log, inboxId);
 
   const restoreContactAliases = () => {
     const generation = ++connectionGeneration;
@@ -307,6 +309,7 @@ export function attachWaBridge(
 
   const onMessage = (m: WaIncomingMessage, meta: { source: 'live' | 'history' }) =>
     gate(() => {
+      undecrypted.arrived(m.id, meta?.source ?? 'live');
       messages
         .ingest(m, meta?.source ?? 'live', inboxId)
         .catch((err: unknown) => log.error({ err, id: m.id }, 'ingest failed'));
@@ -377,6 +380,7 @@ export function attachWaBridge(
       { inboxId, id: d.id, reason: d.reason, detail: d.detail, kind: d.kind ?? jidKind(d.chatJid) },
       'wa message dropped',
     );
+    if (d.reason === 'ciphertext') undecrypted.remember(d.id, d.detail);
   };
   let prev: WaStatus = wa.status;
   const onStatus = (s: WaStatus) => {

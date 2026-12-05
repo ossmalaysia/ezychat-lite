@@ -278,6 +278,42 @@ describe('messageDropped', () => {
     expect(JSON.stringify(dropped)).not.toContain('Lunch');
   });
 
+  it('names the kind of an encrypted edit and never reports an album header', () => {
+    const { a, dropped } = adapter();
+    const T = proto.Message.SecretEncryptedMessage.SecretEncType;
+    const secret = (id: string, secretEncType?: number) =>
+      msg({
+        key: { remoteJid: '123@lid', id, fromMe: false },
+        message: {
+          secretEncryptedMessage: {
+            targetMessageKey: { id: 'ORIG' },
+            encPayload: Buffer.from('PAYLOAD-SECRET'),
+            ...(secretEncType === undefined ? {} : { secretEncType }),
+          },
+        },
+      });
+    a.handleUpsert(
+      [
+        secret('S1', T.MESSAGE_EDIT),
+        secret('S2', T.EVENT_EDIT),
+        secret('S3'),
+        secret('S4', 99),
+        msg({
+          key: { remoteJid: '123@lid', id: 'A1', fromMe: false },
+          message: { albumMessage: { expectedImageCount: 3 } },
+        }),
+      ],
+      'notify',
+    );
+    expect(dropped.map((d) => [d.id, d.detail])).toEqual([
+      ['S1', 'secretEncryptedMessage:message_edit'],
+      ['S2', 'secretEncryptedMessage:event_edit'],
+      ['S3', 'secretEncryptedMessage:unknown'],
+      ['S4', 'secretEncryptedMessage:unknown'],
+    ]);
+    expect(JSON.stringify(dropped)).not.toContain('ORIG');
+  });
+
   it('stays quiet for status, newsletters, own messages, housekeeping, notices and history', () => {
     const { a, dropped } = adapter();
     const cipher = {
