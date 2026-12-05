@@ -87,7 +87,15 @@ const QUIET_KINDS = new Set([
   'encReactionMessage',
   'encEventResponseMessage',
   'reactionMessage',
+  // The album's header only: each photo or video of an album arrives as its own message.
+  'albumMessage',
 ]);
+
+/** `secretEncryptedMessage` carries an encrypted edit; its type says what it changes. */
+const SECRET_ENC_TYPES: Record<number, string> = {
+  [proto.Message.SecretEncryptedMessage.SecretEncType.EVENT_EDIT]: 'event_edit',
+  [proto.Message.SecretEncryptedMessage.SecretEncType.MESSAGE_EDIT]: 'message_edit',
+};
 
 /** The app-state collection that carries contact names (contactAction, lidContactAction). */
 export const CONTACT_COLLECTION = 'critical_unblock_low' as const;
@@ -1542,7 +1550,16 @@ function droppedReason(
   // Housekeeping a phone sends with nothing to show (key sharing, poll votes, keep/pin, …).
   if (kinds.length > 0 && kinds.every((k) => QUIET_KINDS.has(k))) return null;
   if (!kinds.length) return { reason: 'empty' };
-  return { reason: 'unsupported', detail: kinds.slice(0, 3).join(',').slice(0, 120) };
+  const names = kinds
+    .slice(0, 3)
+    .map((k) => (k === 'secretEncryptedMessage' ? secretDetail(content[k]) : k));
+  return { reason: 'unsupported', detail: names.join(',').slice(0, 120) };
+}
+
+/** `secretEncryptedMessage:message_edit` and the like: the type only, never the payload. */
+function secretDetail(value: unknown): string {
+  const type = (value as { secretEncType?: number | null } | null)?.secretEncType;
+  return `secretEncryptedMessage:${(type != null && SECRET_ENC_TYPES[type]) || 'unknown'}`;
 }
 
 function ciphertextDetail(m: WAMessage): string {
