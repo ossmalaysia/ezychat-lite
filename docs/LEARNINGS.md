@@ -1541,7 +1541,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   second, all back together without a restart, is the host's network; a drop on one inbox (428, 500, a stream error)
   is that connection. Read a rotated `server.N.log` by each line's `time`, never by its "last seen" clock time alone:
   one file spans weeks. Group a warning by all its fields before proposing a new log field: `wa message dropped`
-  already carries `reason` and `detail` (the content kind).
+  already carries `reason` and `detail` (the content kind). For an `event loop blocked` line, read every line between its
+  trigger (e.g. `wa connection open`) and the block: the step that logs its end just before the block is the cause.
 - A chat is keyed by inbox and customer (`chatKey(inboxId, waJid)`, unique `(inbox_id, wa_jid)`), never by our own
   linked number: a different number linked into the same inbox writes into the old number's chat rows. Any feature
   that treats "this number's chats" as a set (hide, archive, reports per number) needs its own number stamp or new
