@@ -7,7 +7,8 @@ export const AVATAR_CACHE = 'ezy-avatars-v1';
 /** Message files (`/api/media/:id`). */
 export const MEDIA_CACHE = 'ezy-media-v1';
 /** Every version of the per-user caches: removed on sign-out and when another user signs in. */
-export const USER_CACHE_PREFIXES = ['ezy-avatars-', 'ezy-media-'] as const;
+/** `ezy-share-` holds a share from the phone's share sheet until it reaches a chat (pwa/share-target.ts). */
+export const USER_CACHE_PREFIXES = ['ezy-avatars-', 'ezy-media-', 'ezy-share-'] as const;
 /** Message the page posts to the service worker to remove the per-user caches. */
 export const CLEAR_USER_CACHES = 'clear-user-caches';
 
@@ -87,4 +88,23 @@ export async function deleteUserCaches(
 ): Promise<void> {
   const names = await storage.keys();
   await Promise.all(names.filter(isUserCacheName).map((name) => storage.delete(name)));
+}
+
+/**
+ * Android's share sheet posting to the installed app (pwa/share-target.ts): a same-origin POST page
+ * load of exactly `/share`. Every other POST stays with the network.
+ */
+export function isShareTarget(
+  url: URL,
+  request: Pick<Request, 'method' | 'mode'>,
+  origin: string,
+  sharePath: string,
+): boolean {
+  return (
+    url.origin === origin &&
+    request.method === 'POST' &&
+    request.mode === 'navigate' &&
+    url.pathname === sharePath &&
+    !url.search
+  );
 }

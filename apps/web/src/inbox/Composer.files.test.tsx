@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { TUNNEL_UPLOAD_LIMIT_BYTES } from '@ezychat/shared';
 import { Composer, type ComposerHandle } from './Composer';
+import { handShare } from '../pwa/share-target';
 
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: toastError, success: vi.fn() } }));
@@ -225,5 +226,44 @@ describe('Composer attachments', () => {
     expect(container.querySelector('img')).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Remove shop.png' }));
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:thumb');
+  });
+});
+
+describe('Composer: Share to EzyChat', () => {
+  it('puts a share picked for this chat in the box: text after the draft, files in the tray, nothing sent', async () => {
+    const onSend = vi.fn();
+    const onAttach = vi.fn();
+    handShare('c1@s.whatsapp.net', { text: 'Our price list', files: [pdf()] });
+    render(
+      <Composer
+        quickReplies={[]}
+        onSend={onSend}
+        onAttach={onAttach}
+        shareJid="c1@s.whatsapp.net"
+      />,
+    );
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
+    await waitFor(() => expect(box.value).toBe('Our price list'));
+    expect(screen.getByTestId('attachment-tray').textContent).toContain('price-list.pdf');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onAttach).not.toHaveBeenCalled();
+  });
+
+  it('takes a share handed while the chat is open, after what is typed; another chat gets nothing', async () => {
+    render(
+      <Composer
+        quickReplies={[]}
+        onSend={vi.fn()}
+        onAttach={vi.fn()}
+        shareJid="c1@s.whatsapp.net"
+      />,
+    );
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
+    await userEvent.setup().type(box, 'Hi');
+    act(() => handShare('c2@s.whatsapp.net', { text: 'not here', files: [] }));
+    expect(box.value).toBe('Hi');
+    act(() => handShare('c1@s.whatsapp.net', { text: 'https://x.test/menu', files: [] }));
+    await waitFor(() => expect(box.value).toBe('Hi\nhttps://x.test/menu'));
+    expect(screen.queryByTestId('attachment-tray')).toBeNull();
   });
 });

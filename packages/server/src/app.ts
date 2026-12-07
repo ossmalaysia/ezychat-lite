@@ -77,6 +77,12 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       // static files (wildcard:false registers only files present at startup), else SPA fallback
       return reply.header('cache-control', 'no-cache').sendFile('index.html');
     }
+    // Share to EzyChat (apps/web/src/pwa/share-target.ts): the service worker answers the phone's
+    // share POST on the device. Without it (first open), the share never reaches the server: the app
+    // opens with a notice to share again. The body is never read.
+    if (hasWeb && req.method === 'POST' && req.url === '/share') {
+      return reply.header('cache-control', 'no-store').redirect('/?share=failed', 303);
+    }
     return sendError(reply, 404, ErrorCode.NOT_FOUND, `Route ${req.method} ${path} not found`);
   });
 

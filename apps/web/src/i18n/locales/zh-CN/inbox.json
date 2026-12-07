@@ -1446,5 +1446,25 @@
       "sendOriginal": "改为发送原文",
       "send": "发送"
     }
+  },
+  "share": {
+    "title": "分享到聊天",
+    "description": "{{what}}将放在该聊天的回复框中。在您按下发送之前，不会发送任何内容。",
+    "photos_one": "1 张照片",
+    "photos_other": "{{count}} 张照片",
+    "files_one": "1 个文件",
+    "files_other": "{{count}} 个文件",
+    "withText": "{{items}}和文字",
+    "textOnly": "文字",
+    "search": "搜索聊天",
+    "listLabel": "聊天",
+    "loading": "正在加载聊天…",
+    "loadFailed": "无法加载聊天。请重试。",
+    "emptyTitle": "未找到聊天",
+    "emptyQuery": "请尝试其他名称或号码。",
+    "emptyNone": "还没有聊天。",
+    "limitsNote": "发送时适用该聊天 WhatsApp 号码的文件限制。",
+    "cancel": "取消",
+    "failed": "分享未到达 EzyChat。请重新分享。"
   }
 }

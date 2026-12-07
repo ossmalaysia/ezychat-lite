@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Share to EzyChat from your Android phone. Share a photo, file, text or link from another app to the installed EzyChat app, pick the chat, and it waits in that chat's reply box until you press Send. iPhones do not let installed web apps receive shares, so this is Android only.
+
 ## [0.1.99] - 2026-12-04
 
 ### Fixed
