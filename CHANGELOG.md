@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- EzyChat no longer stops answering for several seconds after WhatsApp reconnects. After each reconnect, the check of every contact's phone number and WhatsApp ID now runs in small parts, so screens, sends and the other WhatsApp numbers keep working while it runs.
+
 ## [0.1.99] - 2026-12-04
 
 ### Fixed

@@ -20,6 +20,12 @@ import { ChatRepo, chatTypeOf, jidUser, waJidOf, type ChatRow } from './repo.js'
 import { createChatPresenter } from '../messages/mentions.js';
 
 /** Which inboxes a chat list reads (the caller's scope and the inbox filter). */
+/**
+ * Pairs per transaction in `upsertContactAliasesInParts`. A pair costs about 1.4 ms on a live install
+ * (16,500 contacts), so a part holds the server for about 70 ms; all 4,900 pairs at once held it 6.8 s.
+ */
+export const ALIAS_PART_SIZE = 50;
+
 export interface ChatListScope {
   /** Inboxes the caller may open; omitted = every inbox, empty = none. */
   inboxIds?: readonly number[];
@@ -76,6 +82,12 @@ export interface ChatService {
   upsertContacts(list: WaContactInfo[]): void;
   /** Explicit WhatsApp phone/LID identities; never infer a match from a name or number. */
   upsertContactAliases(list: WaContactAlias[]): void;
+  /**
+   * The same for a long list (every contact after a reconnect): parts of `ALIAS_PART_SIZE`, each in its
+   * own transaction, with a turn of the event loop between them so the server keeps answering. Stops
+   * between parts once `keepGoing()` is false; resolves with whether it finished.
+   */
+  upsertContactAliasesInParts(list: WaContactAlias[], keepGoing: () => boolean): Promise<boolean>;
   contactJids(): string[];
 }
 
@@ -157,6 +169,28 @@ export function createChatService(ctx: AppContext, deps?: { now?: () => number }
       }
     }
     return renamed;
+  };
+
+  /** Learns the pairs, copies names inside each person's group, emits the chats that changed; returns their count. */
+  const applyAliases = (list: WaContactAlias[]): number => {
+    const outcomes = aliases.batch(() => list.map((p) => aliases.learn(p, p.source ?? 'contacts')));
+    const changed = ctx.db.transaction(() => {
+      const out = new Set<string>();
+      for (const o of outcomes) {
+        // A re-pointed number's stored names belong to its previous owner: never copy them over,
+        // neither when it moves nor on any later sighting of the new pair.
+        if (o.kind === 'ignored' || o.kind === 'repointed' || aliases.movedAway(o.pn)) continue;
+        for (const jid of syncNames(aliases.group(o.lid), now())) out.add(jid);
+      }
+      return out;
+    })();
+    // a newly known phone number shows in the WhatsApp ID chat's header, in every inbox
+    for (const o of outcomes) {
+      if (o.kind === 'added' || o.kind === 'repointed')
+        for (const key of repo.keysOf(o.lid)) changed.add(key);
+    }
+    for (const jid of changed) emitChat(jid);
+    return changed.size;
   };
 
   // Older imports may have saved the contact before its chat and left a numeric name.
@@ -489,29 +523,19 @@ export function createChatService(ctx: AppContext, deps?: { now?: () => number }
     },
 
     upsertContactAliases(list) {
-      const outcomes = aliases.batch(() =>
-        list.map((p) => aliases.learn(p, p.source ?? 'contacts')),
-      );
-      const changed = ctx.db.transaction(() => {
-        const out = new Set<string>();
-        for (const o of outcomes) {
-          // A re-pointed number's stored names belong to its previous owner: never copy them over,
-          // neither when it moves nor on any later sighting of the new pair.
-          if (o.kind === 'ignored' || o.kind === 'repointed' || aliases.movedAway(o.pn)) continue;
-          for (const jid of syncNames(aliases.group(o.lid), now())) out.add(jid);
-        }
-        return out;
-      })();
-      // a newly known phone number shows in the WhatsApp ID chat's header, in every inbox
-      for (const o of outcomes) {
-        if (o.kind === 'added' || o.kind === 'repointed')
-          for (const key of repo.keysOf(o.lid)) changed.add(key);
+      const renamed = applyAliases(list);
+      log.info({ aliasCount: list.length, renamedCount: renamed }, 'contact aliases synchronized');
+    },
+
+    async upsertContactAliasesInParts(list, keepGoing) {
+      let renamed = 0;
+      for (let start = 0; start < list.length; start += ALIAS_PART_SIZE) {
+        if (start > 0) await new Promise((resolve) => setImmediate(resolve));
+        if (!keepGoing()) return false;
+        renamed += applyAliases(list.slice(start, start + ALIAS_PART_SIZE));
       }
-      for (const jid of changed) emitChat(jid);
-      log.info(
-        { aliasCount: list.length, renamedCount: changed.size },
-        'contact aliases synchronized',
-      );
+      log.info({ aliasCount: list.length, renamedCount: renamed }, 'contact aliases synchronized');
+      return true;
     },
 
     contactJids() {

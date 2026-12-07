@@ -1534,6 +1534,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## WhatsApp / Baileys
 
+- Work that grows with the contact or chat count and runs on every reconnect (alias recovery, name sync) goes in
+  parts with a turn of the event loop between them (`upsertContactAliasesInParts`), never as one transaction:
+  better-sqlite3 holds the whole server, and 4,900 pairs held it 6.8 s on a live install.
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
