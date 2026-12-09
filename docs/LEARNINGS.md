@@ -1543,6 +1543,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   one file spans weeks. Group a warning by all its fields before proposing a new log field: `wa message dropped`
   already carries `reason` and `detail` (the content kind). For an `event loop blocked` line, read every line between its
   trigger (e.g. `wa connection open`) and the block: the step that logs its end just before the block is the cause.
+  A block has no trigger line when a job logs only at its end: its start is `time - maxMs`, and the job whose
+  `time - ms` matches it is the cause (phrase list, Dream mode). A 408 "Connection was lost" in the same second as a
+  block over ~10 s is our own freeze missing the keep-alive, not the network.
 - A chat is keyed by inbox and customer (`chatKey(inboxId, waJid)`, unique `(inbox_id, wa_jid)`), never by our own
   linked number: a different number linked into the same inbox writes into the old number's chat rows. Any feature
   that treats "this number's chats" as a set (hide, archive, reports per number) needs its own number stamp or new
