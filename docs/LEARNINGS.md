@@ -164,6 +164,9 @@ into AGENTS.md.
 - A web rebuild under a running Dev Build leaves a blank page ("Failed to load module script … MIME type
   text/html": the old page asks for script files the build removed): restart the Dev Build after every
   `npm run build -w @ezychat/web`, and run its check again on the new data.
+- A combined test branch (main + several open PRs) rebuilt on a newer `main` gets every PR the old one had: read
+  `git reflog` of the branch for its `merge origin/<branch>` lines first. A reset to `main` silently drops one (the
+  dev-build scripts PR went missing that way).
 - Run the Dev Build check yourself, unasked, before calling a feature working: green unit/e2e tests
   with a test client missed whether a real client works end to end (MCP access was nearly reported
   done without Claude Code ever connecting). Check scripts confirm the effect (audit row, empty
