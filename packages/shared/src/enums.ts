@@ -16,6 +16,7 @@ export const MessageType = z.enum([
   'audio',
   'document',
   'sticker',
+  'contact',
   'system',
 ]);
 export type MessageType = z.infer<typeof MessageType>;

@@ -346,11 +346,17 @@
     },
     "notSent": "未发送",
     "voiceNote": "语音消息",
+    "contactCard": {
+      "label": "分享的联系人",
+      "message": "发消息",
+      "messageNamed": "给 {{name}} 发消息"
+    },
     "quote": {
       "image": "[图片]",
       "video": "[视频]",
       "audio": "[音频]",
       "sticker": "[贴纸]",
+      "contact": "联系人：{{name}}",
       "document": "[文件] {{name}}",
       "message": "消息"
     },
@@ -439,6 +445,7 @@
       "audio": "音频",
       "document": "文件",
       "sticker": "贴纸",
+      "contact": "联系人",
       "system": "系统"
     },
     "preview": "图片预览",

@@ -171,6 +171,11 @@ Proposed with the mobile redesign (added when the phone layout is built): `Filte
   the same Tags editor (bottom sheet on phones, dialog on desktop): search or type to add, tick to keep, **Done**.
   Never a coloured or bordered tag, and never a second way to edit them. — mobile-redesign `14-chat-header`,
   `24-group-tags-saved`, `25-group-info-tags`, `32-desktop-group-info-tags`
+- **Contact card in a bubble** (a WhatsApp contact someone shared): one `bg-muted/70 rounded-md` block per contact
+  inside the bubble, like a quote: a round `UserRound` placeholder, the name in `font-medium`, each number under it in
+  `text-xs text-muted-foreground`, then a ghost **Message** button (`text-primary`) that opens New chat with the number
+  and name filled in. The button shows only for people who may start a new chat and only for a full number. Don't
+  show the stored card text as message text, and don't make the card itself a link. — `apps/web/src/inbox/ContactCard.tsx`
 - **Translated text** (Live translate): a translated bubble shows the text in the reader's language with one
   `text-[11px] text-muted-foreground` line under it: the languages icon, "Translated from 中文" and a `link` button
   "Show original"; the original opens inside the same bubble in a `bg-muted/60` block with a left rule, never
