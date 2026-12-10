@@ -16,6 +16,7 @@ import { ReconnectBanner } from './ReconnectBanner';
 import { WaBanner } from './WaBanner';
 import { useVisibleInboxes } from './useVisibleInboxes';
 import { NewChatButton } from './NewChatDialog';
+import { ShareHost } from './ShareDialog';
 import { useCanonicalChatRedirect } from './useCanonicalChatRedirect';
 import { NavigationGuardProvider } from './navigation-guard';
 
@@ -80,6 +81,8 @@ export function InboxPage() {
       <div className="safe-x flex h-full flex-col overflow-hidden bg-background">
         <div className="safe-top bg-surface" />
         <ExtensionBannerSlot />
+        {/* Share to EzyChat: Android's share sheet opened the app with ?share= (pwa/share-target.ts). */}
+        <ShareHost />
         <WaBanner />
         <ReconnectBanner />
         <div className="flex min-h-0 flex-1">

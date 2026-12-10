@@ -2617,6 +2617,9 @@ helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot i
 - Unattended work started from the Windows service (the night install) runs its helper through a SYSTEM scheduled task:
   a `Start-Process` child of the service still belongs to WinSW's stop path; the task does not.
 
+- Playwright blocks service workers for every spec (`serviceWorkers: 'block'` in `playwright.config.ts`). A spec that needs the real worker (the share target, push) sets `test.use({ serviceWorkers: 'allow' })`; otherwise `navigator.serviceWorker.ready` never resolves and the test times out.
+- A page effect that removes its own query (`?share=`) with `navigate(..., { replace: true })` re-runs with the query gone: an async read started there must not be cancelled by that effect's cleanup. Guard it with an unmount ref that the effect sets back to true (StrictMode runs the cleanup once).
+
 ## Internationalization
 
 - Porting strings from a feature mock into the app catalogs: replace a literal "EzyChat" with `{{product}}` (mocks

@@ -1460,5 +1460,25 @@
       "sendOriginal": "Send original instead",
       "send": "Send"
     }
+  },
+  "share": {
+    "title": "Share to a chat",
+    "description": "{{what}} will wait in the chat's reply box. Nothing is sent until you press Send.",
+    "photos_one": "1 photo",
+    "photos_other": "{{count}} photos",
+    "files_one": "1 file",
+    "files_other": "{{count}} files",
+    "withText": "{{items}} and text",
+    "textOnly": "Text",
+    "search": "Search chats",
+    "listLabel": "Chats",
+    "loading": "Loading chats…",
+    "loadFailed": "Chats could not load. Try again.",
+    "emptyTitle": "No chat found",
+    "emptyQuery": "Try another name or number.",
+    "emptyNone": "There are no chats yet.",
+    "limitsNote": "The file limits of the chat's WhatsApp number apply when you send.",
+    "cancel": "Cancel",
+    "failed": "The share did not reach EzyChat. Please share it again."
   }
 }

@@ -14,9 +14,11 @@ import {
   isAvatarRequest,
   isClearUserCachesMessage,
   isMediaRequest,
+  isShareTarget,
   mediaSizePlugin,
   noStorePlugin,
 } from './sw-routes';
+import { SHARE_PATH, SHARE_QUERY, storeShare } from './pwa/share-target';
 
 declare let self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;
@@ -51,6 +53,24 @@ registerRoute(
     plugins: [mediaSizePlugin, ...keptAnswers(MEDIA_LIMITS)],
   }),
 );
+
+// Android's share sheet (manifest share_target): keep the shared text and files on this device only,
+// then open the app, which asks for the chat (pwa/share-target.ts). Nothing goes to the server here.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (!isShareTarget(url, event.request, self.location.origin, SHARE_PATH)) return;
+  event.respondWith(
+    (async () => {
+      let result = 'ok';
+      try {
+        await storeShare(self.caches, await event.request.formData(), Date.now());
+      } catch {
+        result = 'failed';
+      }
+      return Response.redirect(`${self.location.origin}/?${SHARE_QUERY}=${result}`, 303);
+    })(),
+  );
+});
 
 // Sign-out or another user signing in: the page asks to remove the photos and files.
 self.addEventListener('message', (event) => {

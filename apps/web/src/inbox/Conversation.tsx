@@ -603,6 +603,7 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
               <Composer
                 key={jid}
                 ref={composerRef}
+                shareJid={jid}
                 quickReplies={quickReplies.data ?? []}
                 disabled={blocked}
                 placeholder={
