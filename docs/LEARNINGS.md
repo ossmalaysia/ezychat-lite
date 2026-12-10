@@ -360,6 +360,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Multi-agent process
 
+- Before any release step, look for a release already under way: an open `chore(release)` PR, a draft release or a
+  tag of the next version, all from other sessions too. One version has one releasing session; another session
+  reports its findings as a comment on that release PR (it is read and acted on), never merges or tags beside it.
 - Merge `origin/main` before you create a feature mock folder, and again before its PR: two branches that clone a
   mock at the same time take the same `creationOrder`, both apply the five-folder retention to the same oldest
   folder, and the merge gives hundreds of rename conflicts. Then keep both new folders, renumber yours, keep main's
