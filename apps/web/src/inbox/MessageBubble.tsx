@@ -43,6 +43,8 @@ import { useGuardedLinkClick } from './navigation-guard';
 import type { Directory } from './useDirectory';
 import { SWIPE_TRIGGER_PX, useSwipeReply } from './useSwipeReply';
 import { BubbleText } from './LiveTranslate';
+import { ContactCards } from './ContactCard';
+import { contactNames } from '../lib/contact-card';
 
 export interface MessageBubbleProps {
   message: Message;
@@ -170,6 +172,8 @@ export function quotedAuthor(q: Message, t: TFunction<'inbox'>, contactName?: st
 
 export function quotedPreview(q: Message, t: TFunction<'inbox'>): string {
   if (q.deletedAt != null) return t('message.change.deletedQuote');
+  if (q.type === 'contact')
+    return t('message.quote.contact', { name: contactNames(q.body) }).trim();
   if (q.body) return truncate(plainWhatsApp(q.body), 140);
   switch (q.type) {
     case 'image':
@@ -271,7 +275,8 @@ export function MessageBubble({
   }
 
   const out = m.fromMe;
-  const hasMedia = m.type !== 'text' && !deleted;
+  const contact = m.type === 'contact' && !deleted;
+  const hasMedia = m.type !== 'text' && !contact && !deleted;
   // WhatsApp Safety: a flagged message shows why; its file is checked or locked before download.
   // A deleted message shows nothing of it (the server drops the finding too).
   const flagged = !deleted && showsSafety(m) ? m.safety : null;
@@ -315,12 +320,14 @@ export function MessageBubble({
     </Button>
   );
 
+  // A contact card's text is shown as the card, not as a message text (Copy still copies its name and numbers).
+  const body = deleted || m.type === 'contact' ? null : m.body;
+  const copied = deleted ? null : m.body;
   // Copies the text as written, WhatsApp's *bold* and _italic_ marks included, as WhatsApp does.
-  const body = deleted ? null : m.body;
-  const copyBody = body
+  const copyBody = copied
     ? async () => {
         try {
-          await copyText(body);
+          await copyText(copied);
           toast.success(t('message.copy.done'));
         } catch {
           toast.error(t('message.copy.failed'));
@@ -516,6 +523,7 @@ export function MessageBubble({
             )}
           </div>
         )}
+        {contact && <ContactCards message={m} />}
         {m.type === 'audio' && !deleted && <VoiceTranscript message={m} />}
         {deleted && (
           <DeletedBody

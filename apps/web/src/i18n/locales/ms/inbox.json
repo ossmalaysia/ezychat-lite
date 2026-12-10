@@ -346,11 +346,17 @@
     },
     "notSent": "Tidak dihantar",
     "voiceNote": "Nota suara",
+    "contactCard": {
+      "label": "Kenalan dikongsi",
+      "message": "Mesej",
+      "messageNamed": "Mesej {{name}}"
+    },
     "quote": {
       "image": "[Imej]",
       "video": "[Video]",
       "audio": "[Audio]",
       "sticker": "[Pelekat]",
+      "contact": "Kenalan: {{name}}",
       "document": "[Dokumen] {{name}}",
       "message": "Mesej"
     },
@@ -439,6 +445,7 @@
       "audio": "audio",
       "document": "dokumen",
       "sticker": "pelekat",
+      "contact": "kenalan",
       "system": "sistem"
     },
     "preview": "Pratonton imej",

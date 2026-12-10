@@ -1534,6 +1534,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## WhatsApp / Baileys
 
+- `mapWAMessage` returns null for every message kind it has no branch for, and nothing logs it: contact cards
+  (`contactMessage`, `contactsArrayMessage`) were dropped that way, so the card never showed and a reply quoting it
+  pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
+  needs a branch, a type in the shared `MessageType` and in the `messages.type` CHECK (a table rebuild: migration 048
+  shows the column-for-column copy), a chat-list preview label and a bubble.
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
