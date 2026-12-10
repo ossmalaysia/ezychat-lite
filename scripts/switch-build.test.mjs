@@ -10,7 +10,9 @@ const source = readFileSync(script, 'utf8');
 const pwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '$PSVersionTable.PSVersion.Major'], {
   encoding: 'utf8',
 });
-const hasPwsh = pwsh.status === 0;
+// The script installs a Windows service and its path guards use Windows paths (`C:\…`, `\` separators):
+// on macOS/Linux .NET reads `\` as part of a file name, so the guard checks there test nothing real.
+const hasPwsh = pwsh.status === 0 && process.platform === 'win32';
 
 describe('switch-build.ps1', () => {
   it.skipIf(!hasPwsh)('passes its self-test (feeds, download hosts, path guards, pruning)', () => {
