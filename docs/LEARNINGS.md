@@ -167,6 +167,9 @@ into AGENTS.md.
 - A combined test branch (main + several open PRs) rebuilt on a newer `main` gets every PR the old one had: read
   `git reflog` of the branch for its `merge origin/<branch>` lines first. A reset to `main` silently drops one (the
   dev-build scripts PR went missing that way).
+- The macOS and Linux CI runners have `pwsh`, so a test that skips only "without pwsh" still runs a Windows-only
+  script there: gate it on `process.platform === 'win32'` too. Off Windows, .NET reads `\` as part of a file name,
+  so `GetFullPath('C:\a\..\b')` keeps the `..` and every Windows path guard fails.
 - Run the Dev Build check yourself, unasked, before calling a feature working: green unit/e2e tests
   with a test client missed whether a real client works end to end (MCP access was nearly reported
   done without Claude Code ever connecting). Check scripts confirm the effect (audit row, empty
