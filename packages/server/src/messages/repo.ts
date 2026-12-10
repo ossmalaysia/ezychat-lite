@@ -182,6 +182,15 @@ export function previewOf(m: {
       return name ? `[Document] ${truncate(name, 100)}` : '[Document]';
     case 'sticker':
       return '[Sticker]';
+    case 'contact': {
+      // A contact card's text is "name\nphone…" blocks (packages/wa contact-card.ts): "[Contact] name, name".
+      const names = (m.body ?? '')
+        .split(/\n\s*\n/)
+        .map((block) => block.split('\n')[0]!.trim())
+        .filter(Boolean)
+        .join(', ');
+      return names ? `[Contact] ${truncate(names, 100)}` : '[Contact]';
+    }
     default:
       return truncate(m.body ?? '', 120);
   }

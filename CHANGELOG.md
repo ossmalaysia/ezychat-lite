@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Contact cards shared on WhatsApp now show in the inbox: the person's name and number, with a Message button that starts a chat with them. A reply that quotes a contact card shows "Contact: <name>". Before, these messages were left out.
+
 ## [0.1.99] - 2026-12-04
 
 ### Fixed

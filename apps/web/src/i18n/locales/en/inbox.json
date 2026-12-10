@@ -349,11 +349,17 @@
     },
     "notSent": "Not sent",
     "voiceNote": "Voice note",
+    "contactCard": {
+      "label": "Shared contact",
+      "message": "Message",
+      "messageNamed": "Message {{name}}"
+    },
     "quote": {
       "image": "[Image]",
       "video": "[Video]",
       "audio": "[Audio]",
       "sticker": "[Sticker]",
+      "contact": "Contact: {{name}}",
       "document": "[Document] {{name}}",
       "message": "Message"
     },
@@ -442,6 +448,7 @@
       "audio": "audio",
       "document": "document",
       "sticker": "sticker",
+      "contact": "contact",
       "system": "system"
     },
     "preview": "Image preview",

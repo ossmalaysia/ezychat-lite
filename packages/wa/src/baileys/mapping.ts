@@ -3,6 +3,7 @@ import type { MessageType } from '@ezychat/shared';
 import type { WaIncomingMessage, WaMediaDownloadOptions, WaReaction } from '../types.js';
 import { downloadBoundedMessage } from './bounded-download.js';
 import { normalizeContactJid } from './contact-aliases.js';
+import { contactCards, contactCardText } from './contact-card.js';
 import { encodeMediaRef } from './media-ref.js';
 
 export type JidKind = 'dm' | 'group' | 'other';
@@ -205,6 +206,11 @@ export function mapWAMessage(
     type = 'sticker';
     ctx = m;
     media = { mime: m.mimetype ?? 'image/webp', fileName: null };
+  } else if (content.contactMessage || content.contactsArrayMessage) {
+    // A shared contact card (one or several vCards): stored as text, shown as a card.
+    type = 'contact';
+    body = contactCardText(contactCards(content) ?? []);
+    ctx = content.contactMessage ?? content.contactsArrayMessage;
   } else {
     // reactionMessage, protocolMessage, senderKeyDistributionMessage, polls, calls, etc.
     return null;

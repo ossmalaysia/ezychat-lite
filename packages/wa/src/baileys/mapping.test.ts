@@ -6,6 +6,7 @@ import {
   mapWAMessage,
   mapWAReaction,
 } from './mapping.js';
+import { parseVcard } from './contact-card.js';
 
 const base = (over: Record<string, unknown> = {}) => ({
   key: { remoteJid: '60123456789@s.whatsapp.net', fromMe: false, id: 'ABC' },
@@ -494,5 +495,71 @@ describe('forwarded messages', () => {
     expect(forwardingScoreOf(null)).toBe(0);
     expect(forwardingScoreOf({ forwardingScore: 0, isForwarded: false })).toBe(0);
     expect(forwardingScoreOf({ forwardingScore: 2.5 })).toBe(2);
+  });
+});
+
+describe('contact cards', () => {
+  const vcard = (name: string, tel: string) =>
+    `BEGIN:VCARD\nVERSION:3.0\nN:;${name};;;\nFN:${name}\n${tel}\nEND:VCARD`;
+
+  it('maps a shared contact to its name and WhatsApp number', () => {
+    const m = mapWAMessage(
+      base({
+        key: {
+          remoteJid: '120363000000000000@g.us',
+          participant: '60111@s.whatsapp.net',
+          fromMe: false,
+          id: 'C1',
+        },
+        message: {
+          contactMessage: {
+            displayName: 'Khairi IT',
+            vcard: vcard(
+              'Khairi IT',
+              'item1.TEL;waid=60123456789:+60 12-345 6789\nitem1.X-ABLabel:Mobile',
+            ),
+            contextInfo: { stanzaId: 'Q9' },
+          },
+        },
+      }),
+    );
+    expect(m).toMatchObject({
+      type: 'contact',
+      body: 'Khairi IT\n+60 12-345 6789',
+      quotedId: 'Q9',
+      media: null,
+    });
+  });
+
+  it('maps several contacts, one block each, and uses the WhatsApp ID when the shown number differs', () => {
+    const m = mapWAMessage(
+      base({
+        message: {
+          contactsArrayMessage: {
+            displayName: '2 contacts',
+            contacts: [
+              {
+                displayName: 'Aina',
+                vcard: vcard('Aina', 'TEL;type=CELL;waid=60199998888:019-999 8888'),
+              },
+              { vcard: vcard('Bob\\, Sales', 'TEL:+65 8123 4567\nTEL:+65 8123 4567') },
+              { displayName: '', vcard: 'BEGIN:VCARD\nEND:VCARD' },
+            ],
+          },
+        },
+      }),
+    );
+    expect(m?.type).toBe('contact');
+    expect(m?.body).toBe('Aina\n+60199998888\n\nBob, Sales\n+65 8123 4567');
+  });
+
+  it('keeps a contact without a number, names a nameless one by its number and drops junk numbers', () => {
+    expect(parseVcard('FN:Office\nTEL:call me')).toEqual({ name: 'Office', phones: [] });
+    expect(parseVcard('TEL;waid=6012345:+6012345')).toEqual({
+      name: '+6012345',
+      phones: ['+6012345'],
+    });
+    expect(parseVcard('', '')).toBeNull();
+    expect(parseVcard('FN:A\r\n B\r\nTEL:+601\r\n 23')).toEqual({ name: 'AB', phones: ['+60123'] });
   });
 });
