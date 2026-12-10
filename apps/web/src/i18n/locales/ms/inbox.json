@@ -346,11 +346,17 @@
     },
     "notSent": "Tidak dihantar",
     "voiceNote": "Nota suara",
+    "contactCard": {
+      "label": "Kenalan dikongsi",
+      "message": "Mesej",
+      "messageNamed": "Mesej {{name}}"
+    },
     "quote": {
       "image": "[Imej]",
       "video": "[Video]",
       "audio": "[Audio]",
       "sticker": "[Pelekat]",
+      "contact": "Kenalan: {{name}}",
       "document": "[Dokumen] {{name}}",
       "message": "Mesej"
     },
@@ -439,6 +445,7 @@
       "audio": "audio",
       "document": "dokumen",
       "sticker": "pelekat",
+      "contact": "kenalan",
       "system": "sistem"
     },
     "preview": "Pratonton imej",
@@ -1446,5 +1453,25 @@
       "sendOriginal": "Hantar teks asal",
       "send": "Hantar"
     }
+  },
+  "share": {
+    "title": "Kongsi ke sembang",
+    "description": "{{what}} akan menunggu dalam kotak balasan sembang. Tiada apa-apa dihantar sehingga anda tekan Hantar.",
+    "photos_one": "1 foto",
+    "photos_other": "{{count}} foto",
+    "files_one": "1 fail",
+    "files_other": "{{count}} fail",
+    "withText": "{{items}} dan teks",
+    "textOnly": "Teks",
+    "search": "Cari sembang",
+    "listLabel": "Sembang",
+    "loading": "Memuatkan sembang…",
+    "loadFailed": "Sembang tidak dapat dimuatkan. Cuba lagi.",
+    "emptyTitle": "Tiada sembang ditemui",
+    "emptyQuery": "Cuba nama atau nombor lain.",
+    "emptyNone": "Belum ada sembang.",
+    "limitsNote": "Had fail nombor WhatsApp sembang itu digunakan semasa anda menghantar.",
+    "cancel": "Batal",
+    "failed": "Perkongsian tidak sampai ke EzyChat. Sila kongsi sekali lagi."
   }
 }

@@ -254,3 +254,29 @@ describe('static HTTP representations and cache policy', () => {
     expect(response.headers['content-encoding']).toBeUndefined();
   });
 });
+
+describe('Share to EzyChat without the service worker', () => {
+  it('answers the share POST with a redirect to the app and a notice, reading nothing', async () => {
+    const boundary = 'share-boundary';
+    const body =
+      `--${boundary}\r\nContent-Disposition: form-data; name="text"\r\n\r\nshared\r\n` +
+      `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="a.png"\r\n` +
+      `Content-Type: image/png\r\n\r\npng\r\n--${boundary}--\r\n`;
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/share',
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: body,
+    });
+    expect(res.statusCode).toBe(303);
+    expect(res.headers.location).toBe('/?share=failed');
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it('keeps every other unknown POST a 404, and a share POST with a query too', async () => {
+    for (const url of ['/share?x=1', '/shares', '/']) {
+      const res = await t.app.inject({ method: 'POST', url, payload: {} });
+      expect(res.statusCode, url).toBe(404);
+    }
+  });
+});
