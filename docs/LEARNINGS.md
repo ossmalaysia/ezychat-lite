@@ -166,7 +166,8 @@ into AGENTS.md.
   `npm run build -w @ezychat/web`, and run its check again on the new data.
 - A combined test branch (main + several open PRs) rebuilt on a newer `main` gets every PR the old one had: read
   `git reflog` of the branch for its `merge origin/<branch>` lines first. A reset to `main` silently drops one (the
-  dev-build scripts PR went missing that way).
+  dev-build scripts PR went missing that way). Fetch and check out the Enterprise `origin/main` again before every
+  build, retries too: a retry that reuses the earlier checkout misses an Enterprise merge from the minutes between.
 - The macOS and Linux CI runners have `pwsh`, so a test that skips only "without pwsh" still runs a Windows-only
   script there: gate it on `process.platform === 'win32'` too. Off Windows, .NET reads `\` as part of a file name,
   so `GetFullPath('C:\a\..\b')` keeps the `..` and every Windows path guard fails.
