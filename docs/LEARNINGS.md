@@ -1580,6 +1580,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## WhatsApp / Baileys
 
+- `@ezychat/wa` declares `baileys` with a caret on a pre-release (`^7.0.0-rc14`), which also accepts every 7.x: an
+  `npm install` that re-resolves (a new checkout, an edition's pin bump) takes the newest Baileys and libsignal, never
+  tested on real WhatsApp. After any lockfile change compare the `baileys` and `libsignal` versions with main's.
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
