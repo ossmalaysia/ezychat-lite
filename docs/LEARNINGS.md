@@ -164,6 +164,13 @@ into AGENTS.md.
 - A web rebuild under a running Dev Build leaves a blank page ("Failed to load module script … MIME type
   text/html": the old page asks for script files the build removed): restart the Dev Build after every
   `npm run build -w @ezychat/web`, and run its check again on the new data.
+- A combined test branch (main + several open PRs) rebuilt on a newer `main` gets every PR the old one had: read
+  `git reflog` of the branch for its `merge origin/<branch>` lines first. A reset to `main` silently drops one (the
+  dev-build scripts PR went missing that way). Fetch and check out the Enterprise `origin/main` again before every
+  build, retries too: a retry that reuses the earlier checkout misses an Enterprise merge from the minutes between.
+- The macOS and Linux CI runners have `pwsh`, so a test that skips only "without pwsh" still runs a Windows-only
+  script there: gate it on `process.platform === 'win32'` too. Off Windows, .NET reads `\` as part of a file name,
+  so `GetFullPath('C:\a\..\b')` keeps the `..` and every Windows path guard fails.
 - Run the Dev Build check yourself, unasked, before calling a feature working: green unit/e2e tests
   with a test client missed whether a real client works end to end (MCP access was nearly reported
   done without Claude Code ever connecting). Check scripts confirm the effect (audit row, empty
@@ -439,6 +446,13 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 - The Stop hook commits on every stop while subagents write: snapshot commits during parallel work carry `[skip ci]` so CI and its failure notices don't fire on half-written code; SonarCloud still runs on them, so read its issue list only on the integrated head.
 
 ## Git, GitHub and CI
+
+- When the owner says "merge <n> and release" for a feature PR, make that PR the release PR too (version bump, the
+  lockfile's version lines, CHANGELOG section, as Enterprise does): the merge gate counts the word for PR <n> only.
+  Commit it on the PR's own branch: `build-summary.mjs record` writes `docs/workbooks/<current branch>.md`, so a
+  temporary branch adds a stray workbook. Push the docs with the release commit: each later push restarts CI.
+- `gh pr checks --watch` right after a push ends at once ("no checks reported"): watch the run itself
+  (`gh run list --branch …` for the id, then `gh run watch <id> --exit-status`).
 
 - A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
   one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
@@ -915,6 +929,24 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Build, tooling and Windows
 
+- PowerShell under `Set-StrictMode`: `[string](git …)` with no output is `$null` (a detached HEAD has no branch), so
+  `.Trim()` throws; write `"$(git …)".Trim()`. A function that returns `@()` gives `$null` to its caller: wrap the
+  call in `@(...)` before `.Count`. Run a new script once on a detached checkout and with no service before handing it on.
+  Avoid `.GetNewClosure()` on a block that calls the script's own functions (it binds to a new module that may not see
+  them): pass values through `$script:` variables instead. Test a name guard against the real file the other script
+  made (the first switch refused its own `-DEV-<commit>-core-<commit>` installer). On Windows a request to a local port
+  where nothing listens also ends as a ~2 s timeout: read the server log before calling a timeout "slow". A switch
+  that closed the app's windows reopens them (unelevated) or says so.
+- A Windows service that "does not answer": read WinSW's own logs (`<data>\service\logs\*.wrapper.log`,
+  `*.out.log`, `*.err.log`: start/stop/child pids) and every `logs\server.*.log` by the `time` inside it (a file a
+  program keeps open shows an old write time). Run elevated reads as a `-File` script that always writes a report;
+  an inline `-Command` breaks on quotes and fails silently. No server line at all from a running process = its
+  event loop was blocked (pino's buffer never flushed before the kill).
+- `async function f() { return syncWork() }` still blocks the event loop: the startup backup (`runBackup` →
+  `VACUUM INTO` + `cpSync` of every login file, 10 s after the first start of a day) froze a start past the health
+  check. Heavy file or database work on the server goes to async APIs (`db.backup()`, `fs.promises.cp`) or a worker.
+- Before reading a live install's logs against a release, read the version it runs (`/api/health` or
+  `resources\app.asar.unpacked\dist\package.json`): the owner's Enterprise still ran 0.1.42 a day after 0.1.43.
 - To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
   with `--mode dev --fake-wa --max-inboxes 3 --max-agents 3`; Lite's limit of 1 hides every "new agent" path.
 
@@ -1372,6 +1404,15 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   ESLint `no-useless-escape` flags the lost ones; never write such code through a shell heredoc that eats escapes.
 
 ## Security
+
+- An elevated script that reads back anything from `%ProgramData%` (a stage, a kept program copy) checks its owner
+  and write rights first (SYSTEM/Administrators only) and a hash it recorded itself: any user may create folders
+  there, so a planted "old program" would otherwise be installed and run as SYSTEM. Restores are mirror copies
+  checked by hash, never delete-then-copy (a locked file nests the copy and mixes versions).
+- To read a dev install's logs without a prompt, grant the developer's own SID read-only (`RX`) on the data
+  `logs\` folder only, with the owner's yes. Never any access under `<data>\service\`: the updater and the service
+  controls run `Assert-Locked <service> -Recurse`, which refuses even a read entry, so updates would stop. A service
+  reinstall resets the data folder's access (the grant is gone then).
 
 - A flow that must finish on 127.0.0.1 (Google sign-in callback, Google's file picker) cannot be started from a
   remote or LAN browser: the page opened a tab on the visitor's own 127.0.0.1 ("refused to connect"). Decide "on this

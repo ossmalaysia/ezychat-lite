@@ -1061,6 +1061,12 @@ a page header.
   TypeSafe Jev on the saved run (`node e2e/eval-judge-jev.mjs <run.json> --out <judged.json>`: yes/no
   questions, a doubtful answer falls back to the rule and is counted). A check that turns `▼ REGRESSED`
   blocks the change; put both scores and every changed check in the PR description and the Dev Build log.
+- **The owner's own install runs dev builds** (owner rule 2026-12-04; rules and decision log `docs/dev-builds.md`):
+  `scripts/dev-build.ps1` builds an installer from source into its own new folder under `D:\ezychat-builds\`;
+  the owner runs `scripts/switch-build.ps1 -Build <folder>` (or `-Latest`, `-Rollback`) as Administrator. It
+  follows the update helper's steps (locked stage, rollback copy, one program at a time, installer over the same
+  Program Files folder, health check, automatic undo) and never touches the data folder or a login. A build goes
+  there only after its unit tests, the code review and the mock e2e passed; never two programs on one login.
 - **Owner test environments** (owner rule): Dev Builds that the owner tests by hand (real AI sign-in or
   key, Enterprise licence trial) run on the permanent folders outside the repos, `D:\dev\test-env\lite`
   (port 7491) and `D:\dev\test-env\enterprise` (port 7434), each with `start.ps1` and a README; their data
