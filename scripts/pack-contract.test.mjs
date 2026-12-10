@@ -58,6 +58,7 @@ const PACKAGES = [
       'dist-lib/ezychat-web.css',
       'dist-lib/sw.ts',
       'dist-lib/sw-routes.ts',
+      'dist-lib/pwa/share-target.ts',
       'dist-lib/public/icon-192.png',
       'dist-lib/public/icon-512.png',
       'dist-lib/public/badge-96.png',
