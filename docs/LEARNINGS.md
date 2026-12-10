@@ -1537,6 +1537,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - Work that grows with the contact or chat count and runs on every reconnect (alias recovery, name sync) goes in
   parts with a turn of the event loop between them (`upsertContactAliasesInParts`), never as one transaction:
   better-sqlite3 holds the whole server, and 4,900 pairs held it 6.8 s on a live install.
+- `mapWAMessage` returns null for every message kind it has no branch for, and nothing logs it: contact cards
+  (`contactMessage`, `contactsArrayMessage`) were dropped that way, so the card never showed and a reply quoting it
+  pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
+  needs a branch, a type in the shared `MessageType` and in the `messages.type` CHECK (a table rebuild: migration 048
+  shows the column-for-column copy), a chat-list preview label and a bubble.
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
@@ -2614,6 +2619,9 @@ htmlFor>`, `min-h-11 min-w-11`). Desktop-only text (`window.watiNotifications`) 
 helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot import a desktop module.
 - Unattended work started from the Windows service (the night install) runs its helper through a SYSTEM scheduled task:
   a `Start-Process` child of the service still belongs to WinSW's stop path; the task does not.
+
+- Playwright blocks service workers for every spec (`serviceWorkers: 'block'` in `playwright.config.ts`). A spec that needs the real worker (the share target, push) sets `test.use({ serviceWorkers: 'allow' })`; otherwise `navigator.serviceWorker.ready` never resolves and the test times out.
+- A page effect that removes its own query (`?share=`) with `navigate(..., { replace: true })` re-runs with the query gone: an async read started there must not be cancelled by that effect's cleanup. Guard it with an unmount ref that the effect sets back to true (StrictMode runs the cleanup once).
 
 ## Internationalization
 

@@ -415,6 +415,14 @@ computer until Send. Web: `components/app/FeedbackDialog.tsx` (`openFeedback`, `
 account menu, Admin Help & feedback, About, error panel); the desktop window's "Screenshot of this window" is
 `window.watiCapture` (`apps/desktop/src/capture-ipc.ts`, inbox IPC guards, PNG of the asking window only).
 
+**Share to EzyChat** (owner 2026-12-07, ported from EzyChat Cloud). The manifest's `share_target` (`apps/web/vite.config.ts`;
+Android only, iOS has none for web apps) POSTs text, link and files to `/share`; `sw.ts` (`isShareTarget`) stores them on the
+device only in the `ezy-share-v1` cache (`pwa/share-target.ts`: ≤ 10 files, 3,000 characters, 30 min, a `USER_CACHE_PREFIXES`
+cache so sign-out clears it) and redirects to `/?share=ok`; `inbox/ShareDialog.tsx` (`ShareHost` on the inbox page) asks for one
+chat and hands the share to that chat's `Composer` (`shareJid`), which puts the text after the draft and the files in the tray.
+Nothing is sent until Send (owner decision: never send at once). Without the worker the server answers `POST /share` with 303
+`/?share=failed` and reads no body. e2e `e2e/share.spec.ts` allows service workers. Enterprise adds the same `share_target`.
+
 **Usage stats** (design `docs/superpowers/specs/2026-11-04-usage-stats-design.md`). `usage/service.ts` (`ctx.services.usage`) is the only
 sender: at start, on bus events (`inbox:status`, `ai:connection-changed`, `message:status`, `access:opened`), after the
 first-admin setup and hourly it reads the app's own state for the milestones `app_installed`, `admin_created`,

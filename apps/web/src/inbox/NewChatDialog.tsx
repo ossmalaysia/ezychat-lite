@@ -80,7 +80,18 @@ export function NewChatButton() {
   );
 }
 
-function NewChatDialog({ status, onClose }: Readonly<{ status: NewChatStatus; onClose(): void }>) {
+/** Also opened by a contact card's Message button, with that person's number and name filled in. */
+export function NewChatDialog({
+  status,
+  onClose,
+  initialPhone = '',
+  initialName = '',
+}: Readonly<{
+  status: NewChatStatus;
+  onClose(): void;
+  initialPhone?: string;
+  initialName?: string;
+}>) {
   const { t } = useTranslation(['inbox', 'common']);
   const navigate = useNavigate();
   const visible = useVisibleInboxes();
@@ -88,8 +99,8 @@ function NewChatDialog({ status, onClose }: Readonly<{ status: NewChatStatus; on
     .map((s) => ({ status: s, inbox: visible.find((i) => i.id === s.inboxId) }))
     .filter((x): x is { status: NewChatInboxStatus; inbox: Inbox } => !!x.inbox);
   const [inboxId, setInboxId] = useState(inboxes[0]?.status.inboxId ?? 0);
-  const [phone, setPhone] = useState('');
-  const [name, setName] = useState('');
+  const [phone, setPhone] = useState(initialPhone);
+  const [name, setName] = useState(initialName);
   const [submitted, setSubmitted] = useState(false);
   const [step, setStep] = useState<'number' | 'template'>('number');
   const [existing, setExisting] = useState<string | null>(null);

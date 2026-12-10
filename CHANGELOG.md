@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Share to EzyChat from your Android phone. Share a photo, file, text or link from another app to the installed EzyChat app, pick the chat, and it waits in that chat's reply box until you press Send. iPhones do not let installed web apps receive shares, so this is Android only.
+
 ### Fixed
 
+- Contact cards shared on WhatsApp now show in the inbox: the person's name and number, with a Message button that starts a chat with them. A reply that quotes a contact card shows "Contact: <name>". Before, these messages were left out.
 - EzyChat no longer stops answering for several seconds after WhatsApp reconnects. After each reconnect, the check of every contact's phone number and WhatsApp ID now runs in small parts, so screens, sends and the other WhatsApp numbers keep working while it runs.
 
 ## [0.1.99] - 2026-12-04

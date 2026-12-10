@@ -58,6 +58,7 @@ import {
   useFixEnglish,
   type FixIssue,
 } from './FixEnglish';
+import { MAX_SHARE_TEXT, onHandShare, takeShare } from '../pwa/share-target';
 import './composer.css';
 
 /** Lets the conversation hand files dropped anywhere on it to the composer. */
@@ -117,6 +118,11 @@ export interface ComposerProps {
   mentions?: { members: GroupMember[] | null; error: boolean; onOpen(): void } | null;
   /** What this chat's WhatsApp number takes per kind of file (bytes); absent = the upload limit. */
   mediaLimits?: MediaLimits | null;
+  /**
+   * Share to EzyChat (pwa/share-target.ts): this chat's key. A share the person picked this chat for
+   * lands in the box (text and files, not sent). Absent: no share is taken.
+   */
+  shareJid?: string;
   /**
    * Fix English (docs/features/grammar-fix/design.md): spelling and grammar marks in this chat
    * (any chat type; null or a status with both checks off = nothing shown).
@@ -181,6 +187,7 @@ export function Composer({
   fixEnglish = null,
   mentions = null,
   mediaLimits = null,
+  shareJid,
   ref,
 }: ComposerProps) {
   const { t } = useTranslation('inbox');
@@ -240,6 +247,25 @@ export function Composer({
     areaRef.current?.focus();
   }
   useImperativeHandle(ref, () => ({ addFiles }));
+
+  // Share to EzyChat: the chosen chat's box gets the shared text (after any draft) and files.
+  const addFilesRef = useRef(addFiles);
+  addFilesRef.current = addFiles;
+  useEffect(() => {
+    if (!shareJid) return undefined;
+    const take = () => {
+      const share = takeShare(shareJid);
+      if (!share) return;
+      if (share.text)
+        setText((current) =>
+          (current.trim() ? `${current}\n${share.text}` : share.text).slice(0, MAX_SHARE_TEXT),
+        );
+      if (share.files.length) addFilesRef.current(share.files);
+      else areaRef.current?.focus();
+    };
+    take();
+    return onHandShare(take);
+  }, [shareJid]);
 
   // AI reply suggestions: chips after "Suggest reply" and grey completion text.
   const aiMode = aiSuggest?.state ?? 'off';

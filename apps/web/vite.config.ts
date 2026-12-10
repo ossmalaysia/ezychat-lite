@@ -10,6 +10,27 @@ const ROOT_PKG = JSON.parse(
   readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),
 ) as { version: string };
 
+// File types the phone's share sheet may hand to EzyChat (manifest share_target, src/pwa/share-target.ts).
+const SHARE_ACCEPT = [
+  'image/*',
+  'video/*',
+  'audio/*',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain',
+  'text/csv',
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.txt',
+  '.csv',
+];
+
 const SERVER = process.env.WATI_DEV_SERVER ?? 'http://127.0.0.1:7420';
 
 export default defineConfig({
@@ -53,6 +74,18 @@ export default defineConfig({
         orientation: 'any',
         theme_color: '#0F766E',
         background_color: '#ffffff',
+        // Share to EzyChat from Android's share sheet (src/pwa/share-target.ts; iOS has none for web apps).
+        share_target: {
+          action: '/share',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+            files: [{ name: 'files', accept: SHARE_ACCEPT }],
+          },
+        },
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

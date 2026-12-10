@@ -9,6 +9,7 @@ import {
   isAvatarRequest,
   isClearUserCachesMessage,
   isMediaRequest,
+  isShareTarget,
   MEDIA_MAX_BYTES,
   mediaSizePlugin,
   noStorePlugin,
@@ -140,6 +141,7 @@ describe('clearing on sign-out', () => {
       'ezy-avatars-v1',
       'ezy-avatars-v0',
       'ezy-media-v1',
+      'ezy-share-v1',
       'workbox-precache-v2-https://inbox.example.com/',
     ]);
     const storage = {
@@ -148,5 +150,23 @@ describe('clearing on sign-out', () => {
     };
     await deleteUserCaches(storage);
     expect([...names]).toEqual(['workbox-precache-v2-https://inbox.example.com/']);
+  });
+});
+
+describe('share target', () => {
+  const origin = 'https://inbox.example.com';
+  const req = (method: string, mode: RequestMode) => ({ method, mode });
+  it('takes only a same-origin POST page load of exactly /share', () => {
+    expect(
+      isShareTarget(new URL(`${origin}/share`), req('POST', 'navigate'), origin, '/share'),
+    ).toBe(true);
+    for (const [url, method, mode] of [
+      [`${origin}/share?x=1`, 'POST', 'navigate'],
+      [`${origin}/share`, 'POST', 'cors'],
+      [`${origin}/share`, 'GET', 'navigate'],
+      [`${origin}/`, 'POST', 'navigate'],
+      ['https://evil.example/share', 'POST', 'navigate'],
+    ] as const)
+      expect(isShareTarget(new URL(url), req(method, mode), origin, '/share'), url).toBe(false);
   });
 });
