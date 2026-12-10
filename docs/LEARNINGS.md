@@ -915,6 +915,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Build, tooling and Windows
 
+- `@ezychat/web` ships the service worker as source (`dist-lib/sw.ts`, compiled by each edition's vite-plugin-pwa), and
+  Lite's own build compiles it from `src/`, so a new relative import in `sw.ts` passes every Lite check and breaks only
+  the Enterprise build. `build-web-lib.mjs` now copies the import graph (`scripts/sw-sources.mjs`); a change to a file
+  shipped as source still gets one Enterprise build on `pack:core` (`scripts/dev-build.ps1`) before the release.
 - To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
   with `--mode dev --fake-wa --max-inboxes 3 --max-agents 3`; Lite's limit of 1 hides every "new agent" path.
 
