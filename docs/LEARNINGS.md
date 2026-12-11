@@ -1738,6 +1738,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   a turn handled it, and one turn acts for one sender: a mixed-sender batch makes `asker` null, so every member photo
   is refused to a write tool and the model answers "cannot be sent" without calling it. A failed tool or model step
   is retried before the hand-over; the partner must dedupe a repeated write (docs/ai-group-listen.md).
+- Data the app already stores (reactions, edits, forwards) is not "seen" by an AI unless each reader maps it: the MCP
+  DTO (`mcp/tools.ts#messageDto`), the agent's `conversation()` turns and Cloud's `read_messages` each drop unknown
+  fields. When a message gains a field, grep every DTO that turns a `Message` into model input and decide per reader.
 
 - A request the client aborts on purpose (Writing help while the person types: `AI reply cancelled`, an AbortError)
   is not a server fault: answer it quietly, never as a level-50 `unhandled error`. In production it was 91 of the 92

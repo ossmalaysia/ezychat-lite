@@ -276,6 +276,12 @@ export function memberName(ctx: AppContext, message: Message): string | null {
   return null;
 }
 
+/** A group member's reaction as the model sees its author: their name, never a phone number. */
+export function reactorName(name: string | null | undefined): string {
+  const trimmed = name?.trim();
+  return trimmed && !PHONE_LIKE.test(trimmed) ? trimmed.slice(0, MEMBER_NAME_CHARACTERS) : 'Member';
+}
+
 /** Group text for the model: numeric tags (unknown people) never show a phone number. */
 export const groupText = (text: string): string => text.replace(/@\+?\d{5,}/g, '@member');
 
