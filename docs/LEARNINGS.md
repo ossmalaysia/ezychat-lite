@@ -2182,6 +2182,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- When the server reads "the words of a message" in more than one way (text, a voice note's transcript), the web
+  needs the same helper for every reader (translation request, bubble, Copy): Live translate translated transcripts on
+  the server for weeks while the web asked only for `body`. Mirror the server's rule in one exported function.
+
 - A component of the app shell that starts to use a context (`useQueryClient`, a provider hook) breaks every test
   that renders the shell without it, and an error boundary hides the crash from most of them. Before the push, search
   the tests for `<App />` / `<AppShell` and run those files, not only the tests of the component you changed.

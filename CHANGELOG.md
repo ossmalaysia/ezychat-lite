@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Live translate now translates voice notes too: with it on, a voice note's transcript shows in your language, with the original one tap away. Copy on a message copies what you see, so a translated message is copied in your language and a voice note as its text.
+
 ## [0.1.100] - 2026-12-10
 
 ### Added

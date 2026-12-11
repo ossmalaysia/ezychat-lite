@@ -35,6 +35,7 @@ import {
   TRANSLATE_LANGUAGES,
   customerLanguageOf,
   outgoingLanguageOf,
+  readableText,
   translateDraft,
   useBubbleTranslation,
   useChatTranslate,
@@ -418,22 +419,38 @@ function OtherVersion({ label, text, lang }: { label: string; text: string; lang
 }
 
 /**
+ * What Copy takes: the words the bubble shows first (BubbleText's main text), so a translated message is copied in my
+ * language and a voice note as its transcript.
+ */
+export function useShownText(m: Message): string {
+  const found = useBubbleTranslation(m);
+  const words = readableText(m);
+  if (!found || m.sentOriginal || !found.ctx.active) return words;
+  const { ctx, tr } = found;
+  if (m.typed) return m.typed.typedLanguage === ctx.my ? m.typed.typedText : words;
+  return tr?.kind === 'translated' ? tr.text : words;
+}
+
+/**
  * The text of a bubble. On: the message in my language (what I typed for my own replies), with the other version
  * one tap away. Off: the real message, plus "Written in …" on a reply that went through Live translate.
  */
 export function BubbleText({
   m,
+  text,
   render,
   className,
 }: {
   m: Message;
+  /** The words shown instead of the text: a voice note's transcript. */
+  text?: string;
   render(text: string): React.ReactNode;
   className?: string;
 }) {
   const { t } = useTranslation('inbox');
   const found = useBubbleTranslation(m);
   const [open, setOpen] = useState<boolean | null>(null);
-  const body = m.body ?? '';
+  const body = text ?? m.body ?? '';
   const main = (text: string, lang?: string) => (
     <p
       lang={lang}
