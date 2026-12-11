@@ -221,7 +221,9 @@ export interface LoopGuardState {
 
 /**
  * `listen` ("Reads every message"): the run is broken by any person's message (a member's too), so
- * a busy group of members never trips it; else only a teammate (or phone) message breaks it.
+ * a busy group of members never trips it; else only a teammate (or phone) message breaks it. In
+ * listen mode an AI answer that quotes a member's message counts as that member's turn, not as a
+ * run: a burst of 11+ members' messages answered one by one never pauses the group.
  */
 export function loopGuard(db: DB, jid: string, listen = false): LoopGuardState {
   const last = db
@@ -235,9 +237,10 @@ export function loopGuard(db: DB, jid: string, listen = false): LoopGuardState {
     .prepare(
       `SELECT count(*) AS n FROM messages m JOIN users u ON u.id = m.sent_by_user_id
        WHERE m.chat_jid = ? AND m.from_me = 1 AND u.kind = 'ai' AND m.status <> 'failed'
-       AND m.timestamp > ?`,
+       AND m.timestamp > ?
+       AND (? = 0 OR NOT EXISTS (SELECT 1 FROM messages q WHERE q.id = m.quoted_id AND q.from_me = 0))`,
     )
-    .get(jid, since) as { n: number };
+    .get(jid, since, listen ? 1 : 0) as { n: number };
   return { inRow: n, paused: n >= AI_GROUP_LOOP_GUARD, since };
 }
 

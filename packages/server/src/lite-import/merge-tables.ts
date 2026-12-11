@@ -22,6 +22,9 @@ export const TABLE_PLAN: Readonly<Record<string, { merged: true } | { skip: stri
   reply_phrases: { merged: true },
   ai_chat_state: { merged: true },
   ai_group_chats: { merged: true },
+  ai_group_listen_queue: {
+    skip: 'messages waiting for the AI in the old install: listening starts fresh',
+  },
   chats: { merged: true },
   messages: { merged: true },
   message_reactions: { merged: true },

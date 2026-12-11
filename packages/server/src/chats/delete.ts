@@ -36,6 +36,7 @@ export const CHAT_TABLES = [
   'customer_tags',
   'member_chats',
   'ai_group_chats',
+  'ai_group_listen_queue',
   'ai_scheduled_tasks',
   'safety_items',
   'message_changes_pending',

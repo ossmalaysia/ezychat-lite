@@ -1732,6 +1732,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- AI work that must not be lost (every message of a listening group) is saved in the database and removed only after
+  a turn handled it, and one turn acts for one sender: a mixed-sender batch makes `asker` null, so every member photo
+  is refused to a write tool and the model answers "cannot be sent" without calling it. A failed tool or model step
+  is retried before the hand-over; the partner must dedupe a repeated write (docs/ai-group-listen.md).
+
 - A request the client aborts on purpose (Writing help while the person types: `AI reply cancelled`, an AbortError)
   is not a server fault: answer it quietly, never as a level-50 `unhandled error`. In production it was 91 of the 92
   errors in an hour and hid the real ones from every log check; count errors by message before trusting a total.
