@@ -2207,6 +2207,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A sync result never shows a bare "0 read": the owner took it as "my contacts are gone". When a run reads only changes,
+  say so ("No changes in Google since the last sync") and keep the total of linked or known items on the screen.
 - Web push TTL is how long a push service queues an alert for a device that is off: a long TTL (Lite had 24 h)
   replays every alert the person already read elsewhere, one by one, when that computer wakes or a browser signs in.
   Keep it short (2 min, as Cloud) **with `urgency: 'high'`** (Android holds a normal push while the phone sleeps, so the
