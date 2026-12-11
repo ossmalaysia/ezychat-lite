@@ -8,7 +8,7 @@ Branch: `claude/project-thread-ce6bs4` · Every agent updates its stage with
 | Design | skip | No UI change: server push options and service worker only | cdd4dd8 | 2026-12-11 |
 | Dev | done | 2-min push TTL + sentAt; service worker drops pushes older than 10 min | cdd4dd8 | 2026-12-11 |
 | Unit tests | pass | push-freshness.test.ts, push-age.test.ts; member-chats + push-routes still pass | cdd4dd8 | 2026-12-11 |
-| E2E | pass | e2e/push-freshness.spec.ts: fails before the fix (3 old alerts shown), passes after | cdd4dd8 | 2026-12-11 |
+| E2E | pass | e2e/push-freshness.spec.ts on 307153b: 3 old pushes dropped, the new one shown (fails before the fix) | 307153b | 2026-12-11 |
 | Dev Build | todo |  |  |  |
 | Screen review | skip | No screen changes | cdd4dd8 | 2026-12-11 |
 
@@ -19,3 +19,4 @@ Branch: `claude/project-thread-ce6bs4` · Every agent updates its stage with
 - 2026-12-11 Unit tests: pass — push-freshness.test.ts, push-age.test.ts; member-chats + push-routes still pass (cdd4dd8)
 - 2026-12-11 E2E: pass — e2e/push-freshness.spec.ts: fails before the fix (3 old alerts shown), passes after (cdd4dd8)
 - 2026-12-11 Screen review: skip — No screen changes (cdd4dd8)
+- 2026-12-11 E2E: pass — e2e/push-freshness.spec.ts on 307153b: 3 old pushes dropped, the new one shown (fails before the fix) (307153b)
