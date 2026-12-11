@@ -142,7 +142,7 @@ export class FakeGooglePeople extends FakeGoogleAuth {
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = (() => {
       try {
-        return init?.body ? (JSON.parse(String(init.body)) as Body) : {};
+        return typeof init?.body === 'string' ? (JSON.parse(init.body) as Body) : {};
       } catch {
         return {};
       }

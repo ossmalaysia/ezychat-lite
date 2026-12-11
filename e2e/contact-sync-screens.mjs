@@ -13,6 +13,12 @@ if ((await api('GET', '/setup/status')).json.needsSetup)
 await api('POST', '/auth/login', { username: DEMO_ADMIN.username, password: DEMO_ADMIN.password });
 const C = '/connectors/google-contacts';
 const enc = encodeURIComponent;
+/** Only links into this local Dev Build are followed (the fake Google lives there). */
+const local = (link) => {
+  const url = new URL(link, BASE);
+  if (url.origin !== BASE) throw new Error('Refusing a link outside the local Dev Build');
+  return url.href;
+};
 
 const FARAH = '60123450011@s.whatsapp.net';
 const AHMAD = '60123450022@s.whatsapp.net';
@@ -35,9 +41,9 @@ await api('POST', '/dev/fake-google-contacts/contacts', {
 
 async function connect() {
   const start = (await api('POST', `${C}/connect`, {})).json;
-  const html = await (await fetch(start.authorizationUrl)).text();
+  const html = await (await fetch(local(start.authorizationUrl))).text();
   const allow = /id="allow" href="([^"]+)"/.exec(html)[1].replaceAll('&#38;', '&');
-  await fetch(allow);
+  await fetch(local(allow));
   for (let i = 0; i < 40; i++) {
     const s = (await api('GET', C)).json;
     if (s.lastSync && !s.syncing) return;

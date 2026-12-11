@@ -606,11 +606,9 @@ export function GoogleContactLine({ jid }: Readonly<{ jid: string }>) {
   const link = useGoogleContactLink(jid).data;
   if (!link?.linked) return null;
   const fields = link.fromGoogle.map((f) => t(`customer.${f}`).toLocaleLowerCase());
-  const text = link.createdByEzyChat
-    ? t('customer.google.saved')
-    : fields.length
-      ? t('customer.google.from', { fields: fields.join(', ') })
-      : t('customer.google.linked');
+  let text = t('customer.google.linked');
+  if (link.createdByEzyChat) text = t('customer.google.saved');
+  else if (fields.length) text = t('customer.google.from', { fields: fields.join(', ') });
   return (
     <p
       className="flex items-start gap-1.5 text-xs text-muted-foreground"

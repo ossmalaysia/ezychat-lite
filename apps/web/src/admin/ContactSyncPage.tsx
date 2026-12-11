@@ -231,10 +231,10 @@ function AccountCard({ onOpenSettings }: Readonly<{ onOpenSettings: () => void }
           data-testid="google-contacts-sync"
         >
           {syncing ? (
-            <p className="flex items-center gap-2 text-sm" role="status">
+            <output className="flex items-center gap-2 text-sm">
               <RefreshCw className="size-4 animate-spin" aria-hidden />
               {t('contactSync.sync.running')}
-            </p>
+            </output>
           ) : (
             <SyncSummary lastSync={data.lastSync} />
           )}

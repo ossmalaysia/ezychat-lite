@@ -12,6 +12,12 @@ const api = apiClient(BASE);
 const { check, finish } = checker();
 const enc = encodeURIComponent;
 const C = '/connectors/google-contacts';
+/** Only links into this local Dev Build are followed (the fake Google lives there). */
+const local = (link) => {
+  const url = new URL(link, BASE);
+  if (url.origin !== BASE) throw new Error('Refusing a link outside the local Dev Build');
+  return url.href;
+};
 
 if ((await api('GET', '/setup/status')).json.needsSetup)
   await api('POST', '/setup/admin', DEMO_ADMIN);
@@ -57,17 +63,17 @@ check(
 // loopback callback, like Google does.
 const start = await api('POST', `${C}/connect`, {});
 check(start.status === 200, 'sign-in starts', start.status);
-const consentUrl = new URL(start.json.authorizationUrl);
+const consentUrl = new URL(local(start.json.authorizationUrl));
 check(
   consentUrl.pathname === '/api/dev/fake-google-contacts/consent',
   'the sign-in goes to the fake Google consent page',
   consentUrl.pathname,
 );
-const consent = await fetch(consentUrl);
+const consent = await fetch(local(consentUrl.href));
 const html = await consent.text();
 check(/delete your contacts/.test(html), 'the consent page asks for the contacts permission');
 const allow = /id="allow" href="([^"]+)"/.exec(html)?.[1]?.replaceAll('&#38;', '&');
-const callback = await fetch(allow);
+const callback = await fetch(local(allow));
 check(callback.status === 200, 'Google returns to the loopback callback', callback.status);
 const progress = await api('GET', `${C}/connect/${enc(start.json.requestId)}`);
 check(progress.json.status === 'done', 'the sign-in is done', JSON.stringify(progress.json));
