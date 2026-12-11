@@ -50,10 +50,12 @@ describe('push freshness', () => {
     const [sub, json, options] = sendNotification.mock.calls[0] as unknown as [
       { endpoint: string },
       string,
-      { TTL: number },
+      { TTL: number; urgency: string },
     ];
     expect(sub.endpoint).toBe('https://fcm.googleapis.com/fcm/send/new-pc');
     expect(options.TTL).toBe(120);
+    // A sleeping phone gets it at once: a normal push waits there longer than the 2 minutes.
+    expect(options.urgency).toBe('high');
     const body = JSON.parse(json) as { title: string; sentAt: number };
     expect(body.sentAt).toBe(Date.parse('2026-12-11T14:30:00Z'));
     expect(body.title).toBeTruthy();

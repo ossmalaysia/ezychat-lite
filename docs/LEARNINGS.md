@@ -2198,7 +2198,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 - Web push TTL is how long a push service queues an alert for a device that is off: a long TTL (Lite had 24 h)
   replays every alert the person already read elsewhere, one by one, when that computer wakes or a browser signs in.
-  Keep it short (2 min, as Cloud), send `sentAt` and let the service worker drop an old push. Test the worker with
+  Keep it short (2 min, as Cloud) **with `urgency: 'high'`** (Android holds a normal push while the phone sleeps, so the
+  short TTL would drop it), send `sentAt` and let the service worker drop an old push. Test the worker with
   CDP `ServiceWorker.deliverPushMessage` + `registration.getNotifications()` (`e2e/push-freshness.spec.ts`).
 
 - When the server reads "the words of a message" in more than one way (text, a voice note's transcript), the web

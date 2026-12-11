@@ -114,6 +114,8 @@ const defaultSender: PushSender = async (sub, payload, vapid) => {
       privateKey: vapid.privateKey,
     },
     TTL: PUSH_TTL_SECONDS,
+    // Android holds a normal push while the phone sleeps; with this short TTL it would be dropped.
+    urgency: 'high',
   });
 };
 
