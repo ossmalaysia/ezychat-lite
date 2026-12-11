@@ -446,6 +446,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- Ask the owner for several merges as **one** list after one word: `merge 472, 467, 176 and release`. The merge gate reads
+  only the first list of a sentence, so "merge 472, merge 467" covers 472 alone. With a release, put the version bump into
+  one of the named PRs: a release PR opened later needs its own word.
 - A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
   one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
   `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.

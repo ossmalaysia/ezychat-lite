@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.101] - 2026-12-12
+
 ### Added
 
 - Emoji reactions for AI assistants and AI agents. An AI assistant connected over MCP now sees who reacted with what on each message, and a token that can send can react to a message with an emoji (new tool react_to_message), as you. Your AI agents also see reactions in the chat, so a customer's 👍 on a price reads as agreement, never as a confirmed order.
