@@ -6,13 +6,13 @@
     "olderReferences": "git-history"
   },
   "latestConfirmed": {
-    "feature": "nightly-updates",
-    "gitRevision": "d2180e567ea66c55457163072b5682f221d1b88e",
-    "mock": "docs/features/nightly-updates/mock/index.html",
-    "design": "docs/features/nightly-updates/design.md",
-    "confirmedAt": "2026-12-03",
-    "confirmation": "Owner (Jazz) said \"just implement and release\" on 2026-12-03 after the Settings and Status & Service mocks; defaults off and first night after a release.",
-    "note": "Clone of ask-ezy-image (3982f2ba) plus App updates in Settings → General; the status-window mock lives in status-mock/. Inherits ask-ezy-image coverage gaps."
+    "feature": "google-contacts",
+    "gitRevision": "26c863dc4ff71b7b5e90ade52c8f44e3c941d465",
+    "mock": "docs/features/google-contacts/mock/index.html",
+    "design": "docs/features/google-contacts/design.md",
+    "confirmedAt": "2026-12-11",
+    "confirmation": "Owner (Jazz) confirmed 2026-12-11 with \"Confirm, build it\" on the screens of Settings → Contact sync (own page, not in Connectors, chosen earlier that day) and the Google Contacts line in Customer details.",
+    "note": "Clone of nightly-updates (38a02735) plus Settings → Contact sync and the Customer details line. Inherits nightly-updates coverage gaps; ask-ezy-group-agent screens not carried."
   },
   "proposals": [
     {
@@ -21,11 +21,14 @@
       "createdAt": "2026-12-11",
       "design": "docs/features/google-contacts/design.md",
       "mock": "docs/features/google-contacts/mock/index.html",
-      "status": "proposal",
+      "status": "confirmed",
       "baselineFeature": "nightly-updates",
       "baselineGitRevision": "38a027359472ba9db95d68f77ff66c9ec90fe464",
       "coverage": "Full clone of the confirmed nightly-updates mock; adds Settings → Contact sync (owner 2026-12-11: not in Connectors, which lists only what AI agents use) with Google Contacts (Overview: about, Google account card with consent, syncing, last sync counts and the shared-number note, Sync now, sign-in expired, Google unreachable, Disconnect confirm that forgets what was read from Google; Settings: save named customers / every new chat) and a Google Contacts line in Customer details (filled from Google, saved to Google). Mock only strip picks Google's answer. 1280/360, light/dark (mock/contacts-shots.mjs, docs/features/google-contacts/screenshots, 52 shots). Gaps: sync is simulated in the browser (localStorage) and fills the demo profiles through the normal save, so the line under them says 'You updated this'; ask-ezy-group-agent screens not carried; English only in the shots.",
-      "note": "Waiting for the owner's confirmation. Retention: six counted folders, so ai-models-per-task (oldest, order 49) is removed (git show d3fb45fe:docs/features/ai-models-per-task/). Counted now: mcp-for-members, ask-ezy-image, nightly-updates, ask-ezy-group-agent, google-contacts. template-store stays (live tooling)."
+      "note": "Confirmed 2026-12-11; latestConfirmed, so the next clone starts from this revision. Retention: six counted folders, so ai-models-per-task (oldest, order 49) is removed (git show d3fb45fe:docs/features/ai-models-per-task/). Counted now: mcp-for-members, ask-ezy-image, nightly-updates, ask-ezy-group-agent, google-contacts. template-store stays (live tooling).",
+      "confirmedAt": "2026-12-11",
+      "confirmation": "Owner (Jazz) confirmed 2026-12-11 with \"Confirm, build it\" on the screens of Settings → Contact sync (own page, not in Connectors, chosen earlier that day) and the Google Contacts line in Customer details.",
+      "gitRevision": "26c863dc4ff71b7b5e90ade52c8f44e3c941d465"
     },
     {
       "feature": "ask-ezy-group-agent",

@@ -44,4 +44,6 @@ Screenshots: `node docs/features/google-contacts/mock/contacts-shots.mjs` → `.
 
 ## Confirmation
 
-Waiting for the owner.
+Owner (Jazz) confirmed 2026-12-11 with "Confirm, build it" on the screens: Settings → Contact sync (own page,
+not in Connectors, his choice the same day) and the Google Contacts line in Customer details. The production
+web UI follows this mock.

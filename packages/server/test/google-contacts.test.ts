@@ -201,6 +201,22 @@ describe('Google Contacts sync', () => {
     expect(sync.meta).not.toMatch(/Aisyah|Kedai|tan@|6012/);
   });
 
+  it("tells Customer details which values came from Google, only inside the caller's chats", async () => {
+    const { admin } = await setUp();
+    await incoming(AISYAH, 'Aisyah WA');
+    const link = (jid: string) => req().get(`/api/chats/${enc(jid)}/google-contact`, admin);
+    expect((await link(AISYAH)).json()).toEqual({
+      linked: false,
+      fromGoogle: [],
+      createdByEzyChat: false,
+    });
+    await connectAndSync(admin);
+    const after = (await link(AISYAH)).json();
+    expect(after).toMatchObject({ linked: true, createdByEzyChat: false });
+    expect(after.fromGoogle).toEqual(expect.arrayContaining(['name', 'company']));
+    expect((await link('60100000000@s.whatsapp.net')).statusCode).toBe(404);
+  });
+
   it('saves a customer a teammate names to Google, in the EzyChat group, and fills empty Google fields', async () => {
     const { admin } = await setUp();
     await incoming(TAN, 'Tan WA');
