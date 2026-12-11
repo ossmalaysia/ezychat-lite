@@ -128,6 +128,20 @@ no-store` and a token valid for the one request, a security review (AGENTS.md "S
   agents, conflict warning, Try it as a short chat, and more).
 - **Claude provider follow-ups**: test a saved Claude key from the page; wording for a Claude refusal.
 
+- **Google Contacts sync: Admin screens** (2026-12-11, owner): the server part is built (`docs/google-contacts.md`).
+  Next: the HTML mock (Admin → Connectors → Google Contacts page and the "From Google" mark in Customer details), the
+  owner's confirmation, then the web UI, the gallery entry in `builtin-list.json` and in the signed list
+  (`anchorsprint/ezychat-connectors`), e2e and a Dev Build check. Owner actions before release: a separate Google OAuth
+  client for the sync (not marked for an AI agent), repository secrets `GOOGLE_CONTACTS_OAUTH_CLIENT_ID` / `_SECRET`
+  (Lite and Enterprise), and the `contacts` scope added to the consent screen and sent for Google's verification.
+- **Google Contacts sync: Enterprise and Cloud** (2026-12-11, owner): Enterprise gets it with the next core bump (same
+  secrets in its release workflow). Cloud later, after Lite and Enterprise.
+- **Move the AI Calendar, Sheets and Drive tools to Google's MCP servers before 2027-02-01** (2026-12-11, owner;
+  Google Workspace AI Tools Addendum, https://workspace.google.com/terms/ai-tools/): tools an AI agent drives must
+  reach Workspace through Google's MCP servers or the Workspace CLI, on an OAuth client marked for an AI agent, and
+  delete data obtained through them on disconnect. Applies to Lite, Enterprise and Cloud. Not started: after the
+  Contacts sync, one at a time.
+
 ## Final merge check follow-ups (release review)
 
 - CI does not run the browser e2e (`npm run e2e`); the e2e points still come from a workbook stage. Running the

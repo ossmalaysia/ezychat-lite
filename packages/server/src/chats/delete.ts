@@ -54,6 +54,7 @@ export const CHAT_TABLES = [
   'sql_account_quotes',
   'sql_account_activity',
   'github_activity',
+  'google_contact_links',
   'chat_languages',
   'live_translate_switches',
   'messages',

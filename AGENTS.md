@@ -542,6 +542,17 @@ one-level sub-folder EzyChat creates (`drive_folders`), also in group turns, nev
 `read_drive_file` read only the picked files (Docs/Sheets exported, PDF/Word via `extractKnowledgeIsolated`, ≤ 10 MB,
 ≤ 20,000 characters), never files saved from chats. Chat line `ai_tool_used` with `drive: {action:'saved'}`; Activity and
 logs keep who/when/kind/size only. `--fake-wa` without a Google app uses `FakeGoogleDrive` (`/api/dev/fake-google-drive*`).
+**Google Contacts** (rules and decision log `docs/google-contacts.md`: read it before changing the sync). Core
+connector, a **system sync, never an AI tool** (Google Workspace AI Tools Addendum): its own Google sign-in
+(`google_contacts_tokens`, scope `contacts`, own OAuth client `config.googleContactsOAuth` else `googleOAuth`), no AI
+tool, everything read from Google deleted on Disconnect. `connectors/google-contacts/` (`repo.ts` is its only SQL,
+migration 049, routes `/api/connectors/google-contacts/*`, admins): runs at sign-in, a minute after start, every 6 h and
+on Sync now; Google → EzyChat fills only empty Customer details of the direct chat with the same phone number (never a
+name match; a number two contacts share is skipped); EzyChat → Google saves a named customer (or every new chat) when a
+teammate saves Customer details (`customers/service.ts#save` → `profileSaved`): fills only empty Google fields
+(etag-guarded) or creates the contact in the "EzyChat" group. Never overwrites or deletes on either side; a contact
+deleted in Google is never re-created. Logs and audit carry counts only. `--fake-wa` without a Google app uses
+`FakeGooglePeople` (`/api/dev/fake-google-contacts*`).
 **SQL Account** (design `docs/features/sql-accounting/design.md`, beta, untested against a real SQL Account API).
 Core built-in connector for SQL Account (eStream) through its API service (API Link, a paid module): HTTPS only to
 `api.sql.my` (eStream's Postman collection; a saved `<32 hex>.sql.my` stays accepted) via the `connectors/mcp/net.ts` guard (no private address, no redirect, 10 s, 1 MB,

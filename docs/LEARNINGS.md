@@ -35,6 +35,10 @@ into AGENTS.md.
   it in the same PR. Read the duplicated blocks with `api/duplications/show?key=<project>:<path>&pullRequest=<n>`.
   A same-shaped test added to each connector's test file (8 lines ×2) also fails it: write it once as a loop over
   the connectors. Find the files with `api/measures/component_tree?metricKeys=new_duplicated_lines&strategy=leaves`.
+- A new migration that creates tables also needs a `DROP TABLE` in `lite-import-merge.test.ts` ("migrates an older Lite
+  copy"): that test rebuilds an old schema by hand and re-runs every later migration, so `CREATE TABLE` fails there.
+- A background run that starts on an event (a sync after a Google sign-in) starts at once, not on `setTimeout(0)`: then
+  a "Sync now" request joins the same run instead of racing a second one, and tests wait for the first run's result.
 - A time-based cache of counted data (`cachedReport`) also keys on whether the database changed (SQLite
   `total_changes()` + `PRAGMA data_version`, both free): a TTL alone serves a count from before the newest write, which
   users see as missing data and the full e2e as an order-dependent flake (L-23).

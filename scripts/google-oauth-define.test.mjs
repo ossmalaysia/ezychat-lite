@@ -50,4 +50,29 @@ describe('googleOAuthDefine', () => {
       googleOAuthDefine({ ...base, GOOGLE_PICKER_API_KEY: 'k', GOOGLE_PICKER_APP_ID: 'abc' }),
     ).toThrow(/^GOOGLE_PICKER_APP_ID is not a Google Cloud project number$/);
   });
+
+  it("adds the Google Contacts sync's own client when both are set", () => {
+    const base = { GOOGLE_OAUTH_CLIENT_ID: id, GOOGLE_OAUTH_CLIENT_SECRET: 'GOCSPX-test' };
+    const contactsId = '456-def.apps.googleusercontent.com';
+    const define = googleOAuthDefine({
+      ...base,
+      GOOGLE_CONTACTS_OAUTH_CLIENT_ID: ` ${contactsId} `,
+      GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET: 'GOCSPX-contacts',
+    });
+    expect(JSON.parse(define.__EZYCHAT_GOOGLE_OAUTH__)).toMatchObject({
+      clientId: id,
+      contactsClientId: contactsId,
+      contactsClientSecret: 'GOCSPX-contacts',
+    });
+    expect(() =>
+      googleOAuthDefine({ ...base, GOOGLE_CONTACTS_OAUTH_CLIENT_ID: contactsId }),
+    ).toThrow('or neither');
+    expect(() =>
+      googleOAuthDefine({
+        ...base,
+        GOOGLE_CONTACTS_OAUTH_CLIENT_ID: 'x',
+        GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET: 'GOCSPX-contacts',
+      }),
+    ).toThrow(/^GOOGLE_CONTACTS_OAUTH_CLIENT_ID is not a Google OAuth client id$/);
+  });
 });
