@@ -2192,6 +2192,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- When the server reads "the words of a message" in more than one way (text, a voice note's transcript), the web
+  needs the same helper for every reader (translation request, bubble, Copy): Live translate translated transcripts on
+  the server for weeks while the web asked only for `body`. Mirror the server's rule in one exported function.
+
 - A new admin page in `ADMIN_NAV` also goes into `WEB_EXTENSION_ADMIN_SECTIONS` (extensions API, pinned by `extensions.test.tsx`) and a group of `settingsHomeGroups`, or phones list it under More.
 
 - A component of the app shell that starts to use a context (`useQueryClient`, a provider hook) breaks every test

@@ -6,6 +6,8 @@ import type { ChatTranslateState, LiveTranslateStatus, Message } from '@ezychat/
 import {
   ChatTranslateContext,
   chatStateKey,
+  needsTranslation,
+  readableText,
   statusKey,
   type ChatTranslateContextValue,
 } from '../api/live-translate';
@@ -15,6 +17,7 @@ import {
   TranslateBar,
   TranslateHeaderButton,
   TranslateHint,
+  useShownText,
 } from './LiveTranslate';
 
 vi.mock('../auth/AuthProvider', () => ({
@@ -239,6 +242,96 @@ describe('BubbleText', () => {
     bubble(msg({}), { pending: true });
     expect(screen.getByText('你好')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toContain('Translating');
+  });
+});
+
+describe('voice note transcripts', () => {
+  const voice = (over: Partial<Message> = {}) =>
+    msg({ type: 'audio', body: null, transcript: '明天几点开门？', transcriptStatus: 'ok', ...over });
+
+  it('reads a voice note by its finished transcript, as the server translates it', () => {
+    expect(readableText(voice())).toBe('明天几点开门？');
+    expect(readableText(voice({ transcriptStatus: 'pending' }))).toBe('');
+    expect(readableText(voice({ transcript: null }))).toBe('');
+    expect(readableText(msg({}))).toBe('你好');
+    expect(needsTranslation(voice())).toBe(true);
+    expect(needsTranslation(voice({ transcriptStatus: 'failed' }))).toBe(false);
+  });
+
+  it('shows the transcript in my language with the original one tap away', async () => {
+    const value: ChatTranslateContextValue = {
+      active: true,
+      my: 'en',
+      showOriginals: false,
+      translations: { m1: { kind: 'translated', text: 'What time do you open tomorrow?', from: 'zh' } },
+      pending: false,
+      retry: vi.fn(),
+    };
+    const m = voice();
+    render(
+      wrap(
+        <ChatTranslateContext.Provider value={value}>
+          <BubbleText m={m} text={m.transcript ?? ''} render={(t) => t} />
+        </ChatTranslateContext.Provider>,
+      ),
+    );
+    expect(screen.getByText('What time do you open tomorrow?')).toBeTruthy();
+    expect(screen.getByText('Translated from 中文')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Show original' }));
+    expect(screen.getByText('明天几点开门？')).toBeTruthy();
+  });
+});
+
+describe('useShownText (Copy)', () => {
+  function Shown({ m }: { m: Message }) {
+    return <output>{useShownText(m)}</output>;
+  }
+  const shown = (m: Message, ctx: Partial<ChatTranslateContextValue> | null) => {
+    const value: ChatTranslateContextValue = {
+      active: true,
+      my: 'en',
+      showOriginals: false,
+      translations: {},
+      pending: false,
+      retry: vi.fn(),
+      ...ctx,
+    };
+    render(
+      wrap(
+        ctx ? (
+          <ChatTranslateContext.Provider value={value}>
+            <Shown m={m} />
+          </ChatTranslateContext.Provider>
+        ) : (
+          <Shown m={m} />
+        ),
+      ),
+    );
+    return screen.getByRole('status').textContent;
+  };
+  const translated = { m1: { kind: 'translated' as const, text: 'Hello', from: 'zh' as const } };
+
+  it('copies the translation while Live translate shows it', () => {
+    expect(shown(msg({}), { translations: translated })).toBe('Hello');
+  });
+  it('copies the real text when Live translate is off or the translation failed', () => {
+    expect(shown(msg({}), { active: false, translations: translated })).toBe('你好');
+    cleanup();
+    expect(shown(msg({}), { translations: { m1: { kind: 'failed', code: 'unsafe' } } })).toBe('你好');
+    cleanup();
+    expect(shown(msg({}), null)).toBe('你好');
+  });
+  it('copies a voice note as its transcript, translated when shown', () => {
+    const voice = msg({ type: 'audio', body: null, transcript: '你好', transcriptStatus: 'ok' });
+    expect(shown(voice, { active: false })).toBe('你好');
+    cleanup();
+    expect(shown(voice, { translations: translated })).toBe('Hello');
+  });
+  it('copies what I typed when I read the language I typed in', () => {
+    const typed = { typedText: 'Hi', typedLanguage: 'en', sentLanguage: 'zh', edited: false };
+    expect(shown(msg({ fromMe: true, typed } as Partial<Message>), {})).toBe('Hi');
+    cleanup();
+    expect(shown(msg({ fromMe: true, typed } as Partial<Message>), { my: 'ms' })).toBe('你好');
   });
 });
 

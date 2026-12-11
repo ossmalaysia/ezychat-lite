@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Live translate now translates voice notes too: with it on, a voice note's transcript shows in your language, with the original one tap away. Copy on a message copies what you see, so a translated message is copied in your language and a voice note as its text.
 - Google Contacts sync, on its own page: Settings → Contact sync. Connect a Google account and EzyChat fills empty customer details from the Google contact with the same phone number, and saves customers your team names to Google Contacts, in an "EzyChat" group. Nothing is ever overwritten or deleted on either side, and Disconnect removes everything EzyChat read from Google. Customer details shows which values came from Google, or that EzyChat saved the customer there. It is a sync only: AI agents never use it.
 
 ## [0.1.100] - 2026-12-10
