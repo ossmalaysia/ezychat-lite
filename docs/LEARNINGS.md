@@ -1738,6 +1738,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   a turn handled it, and one turn acts for one sender: a mixed-sender batch makes `asker` null, so every member photo
   is refused to a write tool and the model answers "cannot be sent" without calling it. A failed tool or model step
   is retried before the hand-over; the partner must dedupe a repeated write (docs/ai-group-listen.md).
+- A clean-up of saved work asks "is this still wanted?", never "can it run now?": `groupAgent()` is also null while the
+  gate is closed, the AI is signed out or the app stops, so using it to clear the queue deleted the backlog on every
+  ChatGPT-mode restart. Test a saved queue with the service **not ready at start**, not only with a ready one.
 - Data the app already stores (reactions, edits, forwards) is not "seen" by an AI unless each reader maps it: the MCP
   DTO (`mcp/tools.ts#messageDto`), the agent's `conversation()` turns and Cloud's `read_messages` each drop unknown
   fields. When a message gains a field, grep every DTO that turns a `Message` into model input and decide per reader.

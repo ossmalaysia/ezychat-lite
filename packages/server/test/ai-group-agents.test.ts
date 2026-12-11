@@ -21,6 +21,7 @@ import { GROUP_HANDOVER_REPLY, LISTEN_LATE_SITUATION, LISTEN_SITUATION } from '.
 import type * as TurnTools from '../src/ai/agent/turn-tools.js';
 import type { AiPrompt, AiProvider } from '../src/ai/provider-types.js';
 import { AI_GROUP_LISTEN_WINDOW_MS, createAiService } from '../src/ai/service.js';
+import { AI_PROVIDER_KEY } from '../src/ai/settings-keys.js';
 import type { AppContext } from '../src/context.js';
 import { createMessageService } from '../src/messages/service.js';
 import { getChats, getMessages } from '../src/wa-bridge/index.js';
@@ -399,6 +400,14 @@ describe('Reads every message', { timeout: 30_000 }, () => {
     return claims;
   }
 
+  /** ChatGPT mode, whose sign-in state the test can change. */
+  function chatgpt() {
+    t.ctx.settings.set(AI_PROVIDER_KEY, { mode: 'chatgpt', model: '' });
+    const signIn: { state: 'connected' | 'signed_out' } = { state: 'connected' };
+    provider.connection = () => ({ state: signIn.state, loginUrl: null, error: null });
+    return signIn;
+  }
+
   it('answers each sender in their own turn, once they are quiet for 8 s', async () => {
     const claims = await listening();
     const first = await inGroup('Claim INV-1042');
@@ -553,6 +562,53 @@ describe('Reads every message', { timeout: 30_000 }, () => {
     expect(prompts).toHaveLength(1);
     expect(sentTo(G).map((s) => s.text)).toEqual(['Recorded ✅', GROUP_HANDOVER_REPLY]);
     expect(aiQuotes().at(-1)).toBe('old-2');
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('keeps waiting messages when the AI connection is not ready yet after a restart', async () => {
+    await listening();
+    await inGroup('Claim INV-20');
+    await t.ctx.services.ai!.shutdown();
+    const signIn = chatgpt();
+    signIn.state = 'signed_out'; // the saved sign-in is checked after the service starts
+    t.ctx.services.ai = createAiService(t.ctx, { provider, isOnline: () => true });
+    expect(listenRows(t.ctx.db, G)).toHaveLength(1);
+    signIn.state = 'connected';
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(prompts).toHaveLength(1);
+    expect(sentTo(G)).toHaveLength(1);
+  });
+
+  it('keeps waiting and new messages while the access gate is closed, and answers after it opens', async () => {
+    await listening();
+    await inGroup('Claim INV-21');
+    t.ctx.access.close({ code: 'licence_expired' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await inGroup('Claim INV-22', { from: ARJUN, name: 'Arjun' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(prompts).toHaveLength(0);
+    expect(listenRows(t.ctx.db, G)).toHaveLength(2);
+    t.ctx.access.open();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(prompts).toHaveLength(2);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('keeps the messages of a turn that fails because the AI connection was lost', async () => {
+    await listening();
+    const signIn = chatgpt();
+    decide = () => {
+      signIn.state = 'signed_out';
+      throw new Error('signed out');
+    };
+    await inGroup('Claim INV-23');
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    expect(prompts).toHaveLength(1);
+    expect(listenRows(t.ctx.db, G)).toHaveLength(1);
+    signIn.state = 'connected';
+    decide = () => ({ reply: 'Recorded ✅', action: 'answer' });
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(sentTo(G).map((s) => s.text)).toEqual(['Recorded ✅']);
     expect(listenRows(t.ctx.db, G)).toEqual([]);
   });
 

@@ -1545,8 +1545,8 @@ export function createAiService(
     signal: AbortSignal,
   ): Promise<GroupTurnOutcome> {
     const agent = groupAgent(jid);
-    if (!agent) return 'done';
     const listen = ask.trigger === 'listen';
+    if (!agent) return listen ? 'paused' : 'done';
     const still = () => !signal.aborted && groupAgent(jid)?.id === agent.id;
     if (holdForLoopGuard(jid, agent, listen)) return 'paused';
     if (!replyWindowOpen(ctx, jid)) {
@@ -1844,9 +1844,15 @@ export function createAiService(
       });
     return 'done';
   }
-  /** The agent of a group that has "Reads every message" on, or null. */
+  /**
+   * The agent of a group that has "Reads every message" on, or null. Unlike `groupAgent` it does not
+   * ask whether the AI can answer now: a closed gate, a lost sign-in or a shutdown is a pause, and a
+   * pause must never drop the saved backlog.
+   */
   const listeningAgent = (jid: string) =>
-    groupChatRow(ctx.db, jid).listen ? groupAgent(jid) : null;
+    groupChatRow(ctx.db, jid).listen && chats.get(jid)?.type === 'group'
+      ? agentForChat(ctx, jid)
+      : null;
   /** The photo limit of one turn of this agent (same as `batchFiles`). */
   const turnImageLimit = (agentId: number) =>
     sheetsCanAddRows(ctx, agentId) ? AI_MAX_RECORD_IMAGES : AI_MAX_IMAGES;
@@ -1910,6 +1916,7 @@ export function createAiService(
     while (!signal.aborted) {
       const agent = listeningAgent(jid);
       if (!agent) return dropListenBacklog(jid);
+      if (closed) return;
       if (!gateOpen() || !ready()) {
         // Paused: the backlog waits; the sweep or the next message looks again.
         scheduleListen(jid, Date.now() + LISTEN_PAUSE_MS);
@@ -1978,10 +1985,10 @@ export function createAiService(
    * answer only when every switch is on and it is addressed.
    */
   const onGroupInbound = (chat: Chat, message: Message) => {
-    const agent = groupAgent(chat.jid);
-    if (!agent) return;
-    if (groupChatRow(ctx.db, chat.jid).listen) {
+    const listener = listeningAgent(chat.jid);
+    if (listener) {
       if (message.fromMe || isAiUser(message.sentByUserId)) return;
+      // Saved also while the AI is paused (gate closed, signed out): it is answered afterwards.
       enqueueListen(ctx.db, {
         messageId: message.id,
         chatJid: chat.jid,
@@ -1989,9 +1996,11 @@ export function createAiService(
         timestamp: message.timestamp,
         receivedAt: Date.now(),
       });
-      armListen(chat.jid, agent.id);
+      armListen(chat.jid, listener.id);
       return;
     }
+    const agent = groupAgent(chat.jid);
+    if (!agent) return;
     const trigger = addressedToAi(ctx, {
       chatJid: chat.jid,
       messageId: message.id,
