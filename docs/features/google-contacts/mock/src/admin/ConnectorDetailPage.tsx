@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck,
   CalendarSearch,
@@ -44,7 +44,6 @@ import {
 } from './ConnectorsGalleryPage';
 import { GoogleCalendarSection } from './GoogleCalendarSection';
 import { GoogleDrivePage } from './GoogleDrivePage';
-import { GoogleContactsPage } from './GoogleContactsPage';
 import { ComingSoonEntryPage, PartnerConnectorPage } from './PartnerConnectorPage';
 import { SqlAccountPage } from './SqlAccountPage';
 
@@ -79,7 +78,8 @@ export function ConnectorDetailPage() {
   // Proposed (google-drive).
   if (id === 'google-drive') return <GoogleDrivePage />;
   // Proposed (google-contacts).
-  if (id === 'google-contacts') return <GoogleContactsPage />;
+  // Not a connector any more: its own Settings page (owner decision 2026-12-11).
+  if (id === 'google-contacts') return <Navigate to="/admin/contact-sync" replace />;
   const app = CONNECTORS.find(
     (x) => x.id === id && (x.id === 'google-calendar' || x.id === 'custom-mcp'),
   );

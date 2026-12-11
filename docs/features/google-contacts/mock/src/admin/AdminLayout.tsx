@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   BarChart3,
+  ContactRound,
   ChevronRight,
   Loader2,
   MessageSquareText,
@@ -39,6 +40,8 @@ import { ConnectorsGalleryPage } from './ConnectorsGalleryPage';
 import { ConnectorDetailPage } from './ConnectorDetailPage';
 // Baseline addition (reports, confirmed): Admin → Reports (busy days, busy times, reply times).
 import { ReportsPage } from './ReportsPage';
+// Proposed (google-contacts): Settings → Contact sync.
+import { GoogleContactsPage } from './GoogleContactsPage';
 // Proposed (app-navigation): Reports and Members are rail places; the rest of Admin is "Settings".
 import { PhoneBar } from '../nav/PhoneBar';
 import { useNumberAttention } from '../nav/AppNav';
@@ -52,6 +55,8 @@ export const ADMIN_NAV = [
   { to: 'quick-replies', labelKey: 'nav.quickReplies', icon: MessageSquareText },
   // Proposed (google-calendar): a gallery of ready connectors, one page each.
   { to: 'connectors', labelKey: 'mockConnectors.title', icon: Plug },
+  // Proposed (google-contacts): a sync, not an AI connector, so its own Settings page.
+  { to: 'contact-sync', labelKey: 'mockContacts.nav', icon: ContactRound },
   // Proposed (multi-inbox): one inbox per WhatsApp number replaces the single WhatsApp page.
   { to: 'inboxes', labelKey: 'mockInbox.title', icon: Inbox },
   { to: 'tunnel', labelKey: 'nav.tunnel', icon: Globe },
@@ -145,9 +150,12 @@ function SettingsHome() {
     },
     {
       titleKey: 'common:appNav.business',
-      items: [byTo('inboxes') ?? byTo('whatsapp'), byTo('connectors'), byTo('tunnel')].filter(
-        Boolean,
-      ) as NavEntry[],
+      items: [
+        byTo('inboxes') ?? byTo('whatsapp'),
+        byTo('connectors'),
+        byTo('contact-sync'),
+        byTo('tunnel'),
+      ].filter(Boolean) as NavEntry[],
     },
     {
       titleKey: 'common:appNav.app',
@@ -303,6 +311,7 @@ export function AdminLayout() {
             <Route path="reports" element={<ReportsPage />} />
             <Route path="connectors" element={<ConnectorsGalleryPage />} />
             <Route path="connectors/:id" element={<ConnectorDetailPage />} />
+            <Route path="contact-sync" element={<GoogleContactsPage />} />
             <Route path="*" element={<UnknownAdminRoute />} />
           </Routes>
         </div>

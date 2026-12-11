@@ -129,9 +129,8 @@ no-store` and a token valid for the one request, a security review (AGENTS.md "S
 - **Claude provider follow-ups**: test a saved Claude key from the page; wording for a Claude refusal.
 
 - **Google Contacts sync: Admin screens** (2026-12-11, owner): the server part is built (`docs/google-contacts.md`).
-  Next: the HTML mock (Admin → Connectors → Google Contacts page and the "From Google" mark in Customer details), the
-  owner's confirmation, then the web UI, the gallery entry in `builtin-list.json` and in the signed list
-  (`anchorsprint/ezychat-connectors`), e2e and a Dev Build check. Owner actions before release: a separate Google OAuth
+  Next: the owner's confirmation of the mock (Settings → Contact sync page, not in Connectors, and the Google Contacts
+  line in Customer details), then the web UI, e2e and a Dev Build check. Owner actions before release: a separate Google OAuth
   client for the sync (not marked for an AI agent), repository secrets `GOOGLE_CONTACTS_OAUTH_CLIENT_ID` / `_SECRET`
   (Lite and Enterprise), and the `contacts` scope added to the consent screen and sent for Google's verification.
 - **Google Contacts sync: Enterprise and Cloud** (2026-12-11, owner): Enterprise gets it with the next core bump (same

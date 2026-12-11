@@ -1,6 +1,5 @@
 // Screenshots of the proposed Google Contacts sync (google-contacts) in the running seeded mock
-// (run.ts --fake-wa), desktop 1280 px and mobile 360 px (touch), light and dark: the gallery card,
-// Overview (not connected, consent, syncing, synced, expired, Google unreachable), Disconnect, Settings,
+// (run.ts --fake-wa), desktop 1280 px and mobile 360 px (touch), light and dark: // Settings → Contact sync, Overview (not connected, consent, syncing, synced, expired, Google unreachable), Disconnect, Settings,
 // and Customer details with the Google Contacts line (filled from Google, saved by EzyChat).
 // State lives in the browser (localStorage), so every context starts empty.
 // Reports page errors and horizontal overflow; ends with screenshots/results.json.
@@ -64,12 +63,13 @@ for (const scheme of ['light', 'dark'])
     const account = () => page.getByTestId('google-contacts-account');
 
     await step('gallery', async () => {
-      await page.goto('/admin/connectors');
-      await page.getByText('Google Contacts').first().scrollIntoViewIfNeeded();
-      await shot('01-gallery');
+      // Settings → Contact sync (desktop side menu, phone Settings list); Connectors no longer lists it.
+      await page.goto('/admin');
+      await page.getByRole('link', { name: 'Contact sync' }).first().waitFor();
+      await shot('01-settings-menu');
     });
     await step('overview', async () => {
-      await page.goto('/admin/connectors/google-contacts');
+      await page.goto('/admin/contact-sync');
       await account().waitFor();
       await shot('02-overview-not-connected', true);
       await page.getByRole('button', { name: 'Connect Google Contacts' }).click();
@@ -115,7 +115,7 @@ for (const scheme of ['light', 'dark'])
       await shot('11-customer-saved-to-google');
     });
     await step('disconnect', async () => {
-      await page.goto('/admin/connectors/google-contacts');
+      await page.goto('/admin/contact-sync');
       await account().waitFor();
       await page.getByRole('button', { name: 'Disconnect', exact: true }).first().click();
       const confirm = page.getByRole('alertdialog');

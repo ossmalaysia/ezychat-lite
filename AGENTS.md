@@ -543,7 +543,7 @@ one-level sub-folder EzyChat creates (`drive_folders`), also in group turns, nev
 ≤ 20,000 characters), never files saved from chats. Chat line `ai_tool_used` with `drive: {action:'saved'}`; Activity and
 logs keep who/when/kind/size only. `--fake-wa` without a Google app uses `FakeGoogleDrive` (`/api/dev/fake-google-drive*`).
 **Google Contacts** (rules and decision log `docs/google-contacts.md`: read it before changing the sync). Core
-connector, a **system sync, never an AI tool** (Google Workspace AI Tools Addendum): its own Google sign-in
+sync on its own page, Settings → Contact sync (not in Connectors, which lists only what AI agents use), a **system sync, never an AI tool** (Google Workspace AI Tools Addendum): its own Google sign-in
 (`google_contacts_tokens`, scope `contacts`, own OAuth client `config.googleContactsOAuth` else `googleOAuth`), no AI
 tool, everything read from Google deleted on Disconnect. `connectors/google-contacts/` (`repo.ts` is its only SQL,
 migration 049, routes `/api/connectors/google-contacts/*`, admins): runs at sign-in, a minute after start, every 6 h and

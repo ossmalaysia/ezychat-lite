@@ -1,7 +1,14 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowUpFromLine, Check, ContactRound, RefreshCw, ShieldCheck } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Check,
+  ContactRound,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Banner, EmptyState, ResponsiveDialog, StatusDot } from '@/components/app';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +27,6 @@ import {
   useGoogleContacts,
   type ContactsSettings,
 } from '@/mock/googleContacts';
-import { ConnectorBreadcrumb } from './ConnectorDetailPage';
 import { ConnectorIcon, ConnectorStatusBadge } from './ConnectorsGalleryPage';
 import { ConfirmDialog } from './adminUi';
 
@@ -28,7 +34,7 @@ const TABS = ['overview', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
- * Proposed (google-contacts): `/admin/connectors/google-contacts`. Overview (what it does both ways,
+ * Proposed (google-contacts): `/admin/contact-sync` (Settings → Contact sync; a sync, not an AI connector). Overview (what it does both ways,
  * the Google account with the last sync and Sync now, your data) and Settings (which customers are
  * saved to Google). One Google account for the whole app; no AI agent settings: it is a sync, not an
  * AI tool.
@@ -50,20 +56,18 @@ export function GoogleContactsPage() {
     );
   return (
     <div className="flex flex-col gap-4" data-testid="connector-page-google-contacts">
-      <ConnectorBreadcrumb name={t('mockContacts.name')} />
-      <div className="flex items-start gap-4">
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">{t('mockContacts.nav')}</h1>
+          <Badge variant="outline">{t('mockSuggest.proposed')}</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">{t('mockContacts.pageIntro')}</p>
+      </div>
+      <div className="flex items-center gap-3">
         <ConnectorIcon c={c} size="lg" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight break-words">
-              {t('mockContacts.name')}
-            </h1>
-            <ConnectorStatusBadge status={contactsStatus(contacts.state)} />
-            <Badge variant="outline">{t('mockSuggest.proposed')}</Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t('mockConnectors.byCore')} · {t('mockConnectors.category.crm')}
-          </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold break-words">{t('mockContacts.name')}</h2>
+          <ConnectorStatusBadge status={contactsStatus(contacts.state)} />
         </div>
       </div>
       <Tabs value={tab} onValueChange={setTab}>
@@ -147,7 +151,8 @@ function About() {
 function SyncSummary() {
   const { t } = useTranslation('admin');
   const { lastSync } = useGoogleContacts();
-  if (!lastSync) return <p className="text-sm text-muted-foreground">{t('mockContacts.sync.never')}</p>;
+  if (!lastSync)
+    return <p className="text-sm text-muted-foreground">{t('mockContacts.sync.never')}</p>;
   if (!lastSync.ok)
     return (
       <p className="text-sm text-warning">

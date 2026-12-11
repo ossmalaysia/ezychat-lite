@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { driveStatus, readDriveState, useGoogleDrive } from '@/mock/googleDrive';
-import { contactsStatus, readContactsState, useGoogleContacts } from '@/mock/googleContacts';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -265,19 +264,7 @@ export function galleryRows(
       status: driveStatus(readDriveState()),
       vote: false,
     });
-  // Proposed (google-contacts): built in, next to Google Drive.
-  const gco = CONNECTORS.find((c) => c.id === 'google-contacts')!;
-  const gdAt = rows.findIndex((r) => r.id === 'google-drive');
-  if (!rows.some((r) => r.id === gco.id))
-    rows.splice(gdAt + 1, 0, {
-      id: gco.id,
-      name: tc('mockContacts.name'),
-      short: tc('mockContacts.short'),
-      category: gco.category,
-      icon: gco.icon,
-      status: contactsStatus(readContactsState()),
-      vote: false,
-    });
+  // Proposed (google-contacts): not here. It is a sync, not an AI connector: Settings → Contact sync.
   // App feature, not in the list: the custom connector (Enterprise only).
   const custom = CONNECTORS.find((c) => c.id === 'custom-mcp')!;
   rows.push({
@@ -308,7 +295,6 @@ export function ConnectorsGalleryPage() {
   const [category, setCategory] = useState<ConnectorCategory | 'all'>('all');
   const q = query.trim().toLowerCase();
   useGoogleDrive(); // Proposed (google-drive): re-render when its state changes.
-  useGoogleContacts(); // Proposed (google-contacts): re-render when its state changes.
   const sql = useSqlAccount();
   const all = galleryRows(
     list.data,

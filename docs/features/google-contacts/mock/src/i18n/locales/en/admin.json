@@ -2733,6 +2733,8 @@
       "group": "New contacts go into the “EzyChat” group in Google Contacts.",
       "save": "Save",
       "saved": "Saved."
-    }
+    },
+    "nav": "Contact sync",
+    "pageIntro": "Keep your customers and your phone's contacts in step. A sync only: AI agents never use it."
   }
 }

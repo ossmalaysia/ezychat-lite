@@ -70,3 +70,6 @@ EzyChat → Google half anyway.
 - 2026-12-11: match by phone number only, fill only empty values, never overwrite or delete on either side;
   new contacts from EzyChat go into the "EzyChat" group. A value a teammate clears may be filled again from
   Google on the next run: to remove it, change it in Google too.
+- 2026-12-11 (owner): not in Admin → Connectors, which lists only what AI agents can use. It gets its own page,
+  Settings → Contact sync (`/admin/contact-sync`), so nobody reads it as an AI connector; no connector-list entry.
+  The API stays under `/api/connectors/google-contacts/*`.

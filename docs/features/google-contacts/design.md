@@ -15,15 +15,17 @@ Retention: six counted folders, so ai-models-per-task (oldest, order 49) is remo
 
 - Added: `src/mock/googleContacts.ts` (stand-in state in localStorage; nothing calls Google),
   `src/admin/GoogleContactsPage.tsx`, `contacts-shots.mjs`.
-- Changed: `src/mock/connectorCatalog.ts` (entry `google-contacts`, category CRM),
-  `src/admin/ConnectorsGalleryPage.tsx` (card after Google Drive), `src/admin/ConnectorDetailPage.tsx` (route),
+- Changed: `src/admin/AdminLayout.tsx` (Settings → Contact sync, `/admin/contact-sync`, Business group after
+  Connectors), `src/mock/connectorCatalog.ts` (entry `google-contacts`, used only for its icon; not in the gallery),
+  `src/admin/ConnectorDetailPage.tsx` (`/admin/connectors/google-contacts` redirects to Contact sync),
   `src/inbox/CustomerPanel.tsx` (the Google Contacts line; a saved name is "saved to Google"),
   `src/i18n/locales/{en,ms,zh-CN}/{admin,inbox}.json` (`mockContacts.*`, `customer.google.*`).
 
 ## Screens and states
 
-1. Admin → Connectors gallery: a "Google Contacts" card (CRM), with its status.
-2. Connector page, Overview: what it does both ways, "never overwrites or deletes", "not an AI tool"; the
+1. Settings menu (desktop side menu, phone Settings list): "Contact sync" under Business, after Connectors.
+   Not in the Connectors gallery (owner decision 2026-12-11: Connectors is only what AI agents use).
+2. Contact sync page ("A sync only: AI agents never use it"), Google Contacts with its status, Overview: what it does both ways, "never overwrites or deletes", "not an AI tool"; the
    Google account card: not connected (Connect), Google's consent (the `contacts` scope and a note that
    EzyChat never deletes), syncing, synced (last sync, counts, the "number in two contacts" note, schedule,
    Sync now), sign-in expired, Google unreachable (the failed run), Disconnect with what is removed and what
@@ -37,7 +39,7 @@ No AI agent settings and no Activity tab: the sync is install-wide and not an AI
 counts.
 
 Run: `npx tsx --conditions=ezychat-source docs/features/google-contacts/mock/run.ts --fake-wa`, open
-`http://localhost:7489/admin/connectors/google-contacts`, sign in as `aisyah` / `demo-pass-123`.
+`http://localhost:7489/admin/contact-sync`, sign in as `aisyah` / `demo-pass-123`.
 Screenshots: `node docs/features/google-contacts/mock/contacts-shots.mjs` → `../screenshots/`.
 
 ## Confirmation
