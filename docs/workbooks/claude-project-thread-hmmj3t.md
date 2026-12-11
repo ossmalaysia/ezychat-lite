@@ -5,7 +5,7 @@ Branch: `claude/project-thread-hmmj3t` · Every agent updates its stage with
 
 | Stage | Status | Detail | Commit | Updated |
 | --- | --- | --- | --- | --- |
-| Design | doing | docs/google-contacts.md; HTML mock for the Admin screens next, owner confirmation before web UI |  | 2026-12-11 |
+| Design | review | Mock docs/features/google-contacts/ (52 shots, 1280/360, light/dark); waiting for the owner's confirmation before the web UI |  | 2026-12-11 |
 | Dev | doing | server part done (connector, sync both ways, disconnect clean-up, routes); web UI after the mock |  | 2026-12-11 |
 | Unit tests | done | google-contacts.test.ts (14), google-contacts-rules.test.ts (8), config, oauth-define, lite-import |  | 2026-12-11 |
 | E2E | todo | with the web UI |  |  |
