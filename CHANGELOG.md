@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Signing in on a new computer, or turning on a computer that was off, no longer shows every old notification one by one. A notification now waits at most 2 minutes for a device that is off, and a device never shows one older than 10 minutes, so you only hear about new messages.
 - You stay signed in while you use EzyChat. Before, every browser and phone was signed out 30 days after the last sign-in, even with daily use; now only 30 days without using it signs you out.
+- Disconnecting one Google feature (Calendar, Sheets, Drive or Contact sync) no longer stops the others that use the same Google account.
 
 ## [0.1.100] - 2026-12-10
 

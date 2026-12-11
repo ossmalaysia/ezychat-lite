@@ -1420,7 +1420,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   one-time token, and hand it an access token once (`connectors/google-sheets/picker-page.ts`).
 - `include_granted_scopes=true` makes every Google token carry all scopes that person ever gave the project: revoking one
   (a connector's Disconnect) cancels the others' access too, also in another install, and an unverified scope brings
-  Google's warning to every later sign-in. Ask only for the connector's own scopes; look at `scopes` in the connect log line.
+  Google's warning to every later sign-in. Ask only for the connector's own scopes, and
+  revoke only through `google-account.ts#revokeIfLast`.
 - Google `drive.file` grants only what the app created and each item picked in the picker: a picked folder lets the
   app create inside it, but its existing files stay 404 until each is picked. Design "read files" as files the admin
   picks; reading a whole folder needs a restricted scope (security assessment), so never assume it.

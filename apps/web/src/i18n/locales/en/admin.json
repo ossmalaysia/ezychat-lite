@@ -3458,6 +3458,7 @@
       "never": "Not synced yet.",
       "running": "Syncing with Google…",
       "last": "Last sync {{when}}",
+      "noChanges": "No changes in Google since the last sync",
       "read_one": "{{count}} contact read",
       "read_other": "{{count}} contacts read",
       "filled_one": "{{count}} customer filled in",

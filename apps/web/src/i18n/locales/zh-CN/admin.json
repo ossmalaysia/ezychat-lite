@@ -3416,6 +3416,7 @@
       "never": "尚未同步。",
       "running": "正在与 Google 同步…",
       "last": "上次同步：{{when}}",
+      "noChanges": "自上次同步以来 Google 没有变化",
       "read_one": "读取了 {{count}} 位联系人",
       "read_other": "读取了 {{count}} 位联系人",
       "filled_one": "补全了 {{count}} 位客户",

@@ -173,7 +173,10 @@ export function SyncSummary({
       </p>
     );
   const parts = [
-    t('contactSync.sync.read', { count: lastSync.read }),
+    // A later sync reads only what changed: "0 contacts read" looked like lost contacts.
+    lastSync.kind === 'changes' && lastSync.read === 0
+      ? t('contactSync.sync.noChanges')
+      : t('contactSync.sync.read', { count: lastSync.read }),
     t('contactSync.sync.filled', { count: lastSync.filled }),
     t('contactSync.sync.saved', { count: lastSync.saved }),
   ];

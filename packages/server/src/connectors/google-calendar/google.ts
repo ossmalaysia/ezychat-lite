@@ -135,7 +135,7 @@ export class GoogleClient {
     url.searchParams.set('scope', (input.scopes ?? GOOGLE_SCOPES).join(' '));
     url.searchParams.set('access_type', 'offline');
     url.searchParams.set('prompt', 'consent');
-    url.searchParams.set('include_granted_scopes', 'true');
+    // No include_granted_scopes: each connector holds only its own permissions (google-account.ts).
     url.searchParams.set('code_challenge', input.challenge);
     url.searchParams.set('code_challenge_method', 'S256');
     url.searchParams.set('state', input.state);
