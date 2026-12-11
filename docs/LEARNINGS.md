@@ -1387,6 +1387,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A session that slides on the server needs a cookie that slides too: `Max-Age` counts from the last `Set-Cookie`, so a
   cookie set only at sign-in ends 30 days later in the middle of daily use. `GET /api/me` renews it. Before blaming an
   update for a sign-out, compare the 401 with the sign-in time of that address in the log.
+- A Dev Build for the owner's browser on a PC with the live app opens as `http://localhost:<port>`: browsers share cookies
+  between all ports of one host, so a sign-in on `127.0.0.1:<test port>` replaces the live app's `sid` on `127.0.0.1`.
+- Try a sync that also **writes** to a real account (Google Contacts) on an empty data folder, never on the demo or test
+  data: its invented customers would land in the owner's own account (`D:dev	est-envcontactsstart.ps1`).
 - A sync that saves in the background (timer, events, Sync now) keeps one save loop at a time (chain every start on
   the running promise, never a second loop on the same queue), and its Disconnect first blocks new saves and awaits
   the running sync and loop before it deletes what came from the outside service; else a reply that lands after the
