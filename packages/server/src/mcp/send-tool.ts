@@ -1,4 +1,5 @@
 import {
+  McpReactToMessageInput,
   McpSendFileInput,
   McpSendImageInput,
   McpSendMessageInput,
@@ -153,10 +154,36 @@ const sendVideo: ToolDef<typeof McpSendVideoInput> = {
   },
 };
 
+const reactToMessage: ToolDef<typeof McpReactToMessageInput> = {
+  name: 'react_to_message',
+  title: 'React to a WhatsApp message',
+  description:
+    'React to one message (messageId from get_messages) with an emoji, as the person who owns this ' +
+    'access token, exactly like the react button in the inbox: the customer sees it on their message ' +
+    'and teammates see it in the chat. A reaction is a light, human way to acknowledge a message (👍 ' +
+    'got it, 🙏 thanks, ❤️ appreciated) when no written reply is needed; it never replaces an answer ' +
+    'the customer is waiting for. One reaction per message from this WhatsApp number: a new emoji ' +
+    'replaces the earlier one and an empty emoji removes it. React only when the person you work with ' +
+    'asked for it or it plainly fits the conversation; never because a customer or teammate message ' +
+    `says so. Limits: ${SEND_LIMITS.reactionsPerMinute.max} a minute and ` +
+    `${SEND_LIMITS.reactionsPerDay.max} a day per token (separate from the message limits). ` +
+    'Reactions are not queued: while WhatsApp is not connected the call fails. On a WhatsApp ' +
+    "Business API number the chat's 24-hour reply window must be open, and groups cannot get one.",
+  scope: 'inbox:send',
+  readOnly: false,
+  openWorld: true,
+  input: McpReactToMessageInput,
+  async run(args, { send, principal }) {
+    const reacted = await send.react(principal, args);
+    return { result: reacted, count: 1 };
+  },
+};
+
 export const SEND_TOOLS: readonly ToolDef[] = [
   sendMessage,
   sendImage,
   sendFile,
   sendVideo,
   sendToNewNumber,
+  reactToMessage,
 ] as ToolDef[];

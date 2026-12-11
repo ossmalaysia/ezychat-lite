@@ -904,6 +904,12 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `inbox:send_new`, ticked at creation under "Can send", default off) may start a chat with a number not
   in the inbox only after `WaAdapter.checkNumber` confirms it, through the New chat service (20 checks a day per
   token, then the inbox's shared daily limit, counted before the check; audit `chat.new_number` via `mcp`); its description and every result carry the WhatsApp ban warning.
+  `react_to_message` {messageId, emoji} (scope `inbox:send`, owner 2026-12-11) reacts to one message of a chat the owner
+  may open (else "No message found"), as the owner, only through `MessageService.sendReaction` (same window, moved-number and
+  offline refusals; never queued; '' removes); its own 30 a minute and 300 a day per token; audit `mcp.react` {tokenId,
+  chatJid, messageId, emoji}. `get_messages` returns `reactions` (emoji, from, sender, at) on reacted messages, and the AI
+  agent's conversation turns carry `reactions` {by: customer | a group member's name (never a number) | team | AI, emoji}
+  explained in `CORE_RULES` (a customer's reaction is a short reply, never a confirmed order).
   `resolve_chat` {chatId, requestId, note?} and `reopen_chat` {chatId, requestId} (scope `inbox:manage`, "Can resolve
   chats", archived design `git show 38a02735:docs/features/mcp-resolve-chat/design.md`) exist only for a token whose owner ticked it at creation or
   later in Settings (`canResolveChats`, independent of sending; PATCH without the field keeps it; audit `api_token.update`
