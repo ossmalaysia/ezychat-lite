@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AI_HANDOFF_RULES_CHARACTERS, AI_INSTRUCTIONS_CHARACTERS } from './ai.js';
+import { SendReactionBody } from './api.js';
 import { ChatStatus } from './enums.js';
 
 // AI assistant (MCP) access: admin-created personal access tokens and the read-only tool inputs.
@@ -273,6 +274,22 @@ export const McpSendMessageInput = z.strictObject({
     .describe('Message id from get_messages to reply to (must be in the same chat)'),
 });
 export type McpSendMessageInput = z.infer<typeof McpSendMessageInput>;
+
+/**
+ * react_to_message (scope `inbox:send`): one emoji reaction on one message, as the token owner, through
+ * the same path as the inbox's react button. An empty emoji removes the owner's number's reaction.
+ */
+export const McpReactToMessageInput = z.strictObject({
+  messageId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe('Message id from get_messages (a message in a chat you can open)'),
+  emoji: SendReactionBody.shape.emoji.describe(
+    'One emoji, for example 👍 ❤️ 😂 🙏; an empty string removes the reaction this WhatsApp number put on the message',
+  ),
+});
+export type McpReactToMessageInput = z.infer<typeof McpReactToMessageInput>;
 
 /** Largest /mcp request body: the JSON-RPC envelope with a base64 file inside. */
 export const MCP_BODY_LIMIT_BYTES = 8 * 1024 * 1024;

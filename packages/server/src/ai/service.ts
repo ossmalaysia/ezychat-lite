@@ -78,6 +78,7 @@ import {
   groupChatRow,
   groupLine,
   groupText,
+  reactorName,
   loopGuard,
   memberName,
   pausedLineWritten,
@@ -205,6 +206,14 @@ const conversation = (history: Message[], aiUserIds: ReadonlySet<number>): AiCon
           : 'human'
         : 'customer',
       text: conversationLine(message),
+      ...(message.reactions?.length
+        ? {
+            reactions: message.reactions.map((r) => ({
+              by: reactionBy(r, aiUserIds),
+              emoji: r.emoji,
+            })),
+          }
+        : {}),
     }));
 
 /**
@@ -1482,6 +1491,16 @@ export function createAiService(
         speaker: turn.speaker,
         ...(turn.speaker === 'customer' ? { name: memberName(ctx, message) ?? 'Member' } : {}),
         text: groupText(turn.text),
+        // A member's reaction names the member (their saved or WhatsApp name), never a number.
+        ...(turn.reactions
+          ? {
+              reactions: turn.reactions.map((r, i) =>
+                r.by === 'customer'
+                  ? { ...r, by: reactorName(message.reactions?.[i]?.senderName) }
+                  : r,
+              ),
+            }
+          : {}),
       })),
     );
   /**
@@ -3865,4 +3884,13 @@ export function createAiService(
 
 export function initAi(ctx: AppContext) {
   ctx.services.ai = createAiService(ctx);
+}
+
+/** Who reacted, as the agent reads it: the customer, the AI (its own user) or the team. */
+function reactionBy(
+  r: { fromMe: boolean; sentByUserId: number | null },
+  aiUserIds: ReadonlySet<number>,
+): string {
+  if (!r.fromMe) return 'customer';
+  return r.sentByUserId !== null && aiUserIds.has(r.sentByUserId) ? 'AI' : 'team';
 }

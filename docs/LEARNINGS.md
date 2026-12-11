@@ -1732,6 +1732,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- Data the app already stores (reactions, edits, forwards) is not "seen" by an AI unless each reader maps it: the MCP
+  DTO (`mcp/tools.ts#messageDto`), the agent's `conversation()` turns and Cloud's `read_messages` each drop unknown
+  fields. When a message gains a field, grep every DTO that turns a `Message` into model input and decide per reader.
+
 - A request the client aborts on purpose (Writing help while the person types: `AI reply cancelled`, an AbortError)
   is not a server fault: answer it quietly, never as a level-50 `unhandled error`. In production it was 91 of the 92
   errors in an hour and hid the real ones from every log check; count errors by message before trusting a total.
