@@ -92,6 +92,19 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
   return PUSH_HOSTS.has(host) || PUSH_HOST_SUFFIXES.some((s) => host.endsWith(s));
 }
 
+/**
+ * How long a push service keeps a notification for a device that is off or offline. A computer that
+ * was asleep, or a browser signed in on a new computer, must not receive the alerts the person already
+ * read elsewhere, one by one: an alert older than this is dropped by the push service (EzyChat Cloud
+ * uses the same 2 minutes). The service worker also drops one older than `PUSH_MAX_AGE_MS`.
+ */
+export const PUSH_TTL_SECONDS = 120;
+
+/** The JSON a device receives: the notification plus the time it was sent (the service worker's age check). */
+export function pushBody(payload: NotificationPayload, sentAt: number): string {
+  return JSON.stringify({ ...payload, sentAt });
+}
+
 const defaultSender: PushSender = async (sub, payload, vapid) => {
   if (!isAllowedPushEndpoint(sub.endpoint)) throw new Error('push endpoint not allowed');
   return webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, {
@@ -100,7 +113,9 @@ const defaultSender: PushSender = async (sub, payload, vapid) => {
       publicKey: vapid.publicKey,
       privateKey: vapid.privateKey,
     },
-    TTL: 60 * 60 * 24,
+    TTL: PUSH_TTL_SECONDS,
+    // Android holds a normal push while the phone sleeps; with this short TTL it would be dropped.
+    urgency: 'high',
   });
 };
 
@@ -195,7 +210,7 @@ export function createPushService(ctx: AppContext, deps: PushDeps = {}): PushSer
   async function sendTo(userIds: number[], payload: NotificationPayload): Promise<SendCounts> {
     const counts: SendCounts = { devices: 0, sent: 0, failed: 0, removed: 0 };
     if (paused()) return counts;
-    const json = JSON.stringify(payload);
+    const json = pushBody(payload, Date.now());
     const jobs: Array<Promise<void>> = [];
     for (const uid of userIds) {
       for (const row of q.subsFor.all(uid) as SubRow[]) {
