@@ -1070,7 +1070,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   Prove it on a real bundle by printing counts of the values, never the values. A new value also needs its
   secrets in Enterprise's `installers.yml` and repository (same core bundle), and Enterprise's own copy of
   `scripts/google-oauth-define.mjs` must read it, else Enterprise ships without it; list both repos in the PR's
-  owner to-do, and before the release tag check `gh secret list` in both repos (names only).
+  owner to-do, and before the release tag check `gh secret list` in both repos (names only). The fake
+  Google also hides a Google API that is off in project `ezychat-prod`: look at its console page before the release.
 - Playwright on this PC has no downloaded Chromium: launch `{ channel: 'chrome' }` (installed Chrome).
   A `tsx` run outside npm needs `NODE_OPTIONS=--conditions=ezychat-source`: a `--conditions` flag before
   `tsx/dist/cli.mjs` does not reach the child node, which then loads stale `dist/`. PowerShell
@@ -1383,6 +1384,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- A session that slides on the server needs a cookie that slides too: `Max-Age` counts from the last `Set-Cookie`, so a
+  cookie set only at sign-in ends 30 days later in the middle of daily use. `GET /api/me` renews it. Before blaming an
+  update for a sign-out, compare the 401 with the sign-in time of that address in the log.
 - A sync that saves in the background (timer, events, Sync now) keeps one save loop at a time (chain every start on
   the running promise, never a second loop on the same queue), and its Disconnect first blocks new saves and awaits
   the running sync and loop before it deletes what came from the outside service; else a reply that lands after the
@@ -2200,7 +2204,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   replays every alert the person already read elsewhere, one by one, when that computer wakes or a browser signs in.
   Keep it short (2 min, as Cloud) **with `urgency: 'high'`** (Android holds a normal push while the phone sleeps, so the
   short TTL would drop it), send `sentAt` and let the service worker drop an old push. Test the worker with
-  CDP `ServiceWorker.deliverPushMessage` + `registration.getNotifications()` (`e2e/push-freshness.spec.ts`).
+  CDP `ServiceWorker.deliverPushMessage` + `registration.getNotifications()` (`e2e/push-freshness.spec.ts`). On the Windows PC the headless
+  browser refuses every notification (`Notification.permission` is `denied`): run that spec with `--headed`.
 
 - When the server reads "the words of a message" in more than one way (text, a voice note's transcript), the web
   needs the same helper for every reader (translation request, bubble, Copy): Live translate translated transcripts on

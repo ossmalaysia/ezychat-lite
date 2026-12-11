@@ -81,7 +81,12 @@ export default async function authRoutes(app: FastifyInstance, ctx: AppContext) 
     };
   };
 
-  app.get('/me', { preHandler: requireUser(ctx) }, async (req) => me(req.user!));
+  // The app asks this at every open and return to the window, so the cookie is renewed here: the browser
+  // drops it 30 days after it was set, while the server ends a session only after 30 days without use.
+  app.get('/me', { preHandler: requireUser(ctx) }, async (req, reply) => {
+    setSessionCookie(reply, req.sessionToken!, isHttps(req));
+    return me(req.user!);
+  });
 
   // Self-service preferences only; role, name and password changes have their own guarded routes.
   app.patch('/me', { preHandler: requireUser(ctx) }, async (req) => {
