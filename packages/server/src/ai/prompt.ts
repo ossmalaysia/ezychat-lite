@@ -150,12 +150,18 @@ export interface AiGroupSituation {
   message: string;
   /** `listen`: every new member message of the batch, oldest first. */
   messages?: Array<{ member: string; text: string }>;
+  /** `listen`: the messages waited over an hour (the AI was busy, paused or failed meanwhile). */
+  late?: boolean;
 }
 
 /**
  * The Current situation note of a group with "Reads every message" on: per call (never in the
  * fixed rules), so the agent's own instructions decide when it replies.
  */
+/** A listening group's messages that waited over an hour (docs/ai-group-listen.md). */
+export const LISTEN_LATE_SITUATION =
+  'These messages were sent more than an hour ago and are answered only now. If you reply, say briefly that the reply comes late.';
+
 export const LISTEN_SITUATION =
   'You read every message in this group, not only messages that tag the business. Reply only when your administrator instructions call for it (for example to record or confirm what a member sent); otherwise choose no_reply with an empty reply.';
 
@@ -228,6 +234,7 @@ function currentSituation(
               : 'The member replied to your earlier answer.',
         messageToAnswer: group.message,
         ...(group.trigger === 'listen' && group.messages ? { newMessages: group.messages } : {}),
+        ...(group.trigger === 'listen' && group.late ? { late: LISTEN_LATE_SITUATION } : {}),
       },
       ...files,
     };
