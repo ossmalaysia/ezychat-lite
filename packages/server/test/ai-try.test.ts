@@ -87,6 +87,7 @@ it('builds Try it like a live reply: knowledge, the question, then the Current s
   // The core rules explain a turn's reactions (a customer's 👍 is a short reply, never a confirmed order).
   expect(prompt.instructions).toContain('A conversation turn may carry reactions');
   expect(prompt.instructions).toContain('never treat a reaction as a confirmed order');
+  expect(prompt.instructions).toContain('right after the customer put a worried reaction');
   expect(input.currentSituation).toMatchObject({
     timeZone: 'Asia/Kuala_Lumpur',
     resolution: 'Resolution confirmation is currently NOT awaited.',

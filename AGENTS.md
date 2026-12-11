@@ -909,7 +909,8 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   offline refusals; never queued; '' removes); its own 30 a minute and 300 a day per token; audit `mcp.react` {tokenId,
   chatJid, messageId, emoji}. `get_messages` returns `reactions` (emoji, from, sender, at) on reacted messages, and the AI
   agent's conversation turns carry `reactions` {by: customer | a group member's name (never a number) | team | AI, emoji}
-  explained in `CORE_RULES` (a customer's reaction is a short reply, never a confirmed order).
+  explained in `CORE_RULES` (a customer's reaction is a short reply, never a confirmed order; a bare 'ok' after a worried
+  reaction on the AI's answer gets one kind line, not `no_reply`).
   `resolve_chat` {chatId, requestId, note?} and `reopen_chat` {chatId, requestId} (scope `inbox:manage`, "Can resolve
   chats", archived design `git show 38a02735:docs/features/mcp-resolve-chat/design.md`) exist only for a token whose owner ticked it at creation or
   later in Settings (`canResolveChats`, independent of sending; PATCH without the field keeps it; audit `api_token.update`
