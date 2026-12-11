@@ -78,11 +78,27 @@ import {
   groupChatRow,
   groupLine,
   groupText,
+  reactorName,
   loopGuard,
   memberName,
   pausedLineWritten,
   type GroupTrigger,
 } from './groups.js';
+import {
+  LISTEN_MAX_ATTEMPTS,
+  LISTEN_PAUSE_MS,
+  LISTEN_QUIET_MS,
+  LISTEN_RETRY_MS,
+  clearListen,
+  enqueueListen,
+  listenGroups,
+  listenRows,
+  pickListenWork,
+  removeListen,
+  retryListen,
+} from './group-listen.js';
+import { encodeBefore } from '../messages/service.js';
+import type { MessageRow } from '../messages/repo.js';
 import { answersDirect, directAgentOf, directSlotTaken } from './direct.js';
 import { HttpError, errors, parse } from '../http/errors.js';
 import { getChats, getMessages } from '../wa-bridge/index.js';
@@ -205,6 +221,14 @@ const conversation = (history: Message[], aiUserIds: ReadonlySet<number>): AiCon
           : 'human'
         : 'customer',
       text: conversationLine(message),
+      ...(message.reactions?.length
+        ? {
+            reactions: message.reactions.map((r) => ({
+              by: reactionBy(r, aiUserIds),
+              emoji: r.emoji,
+            })),
+          }
+        : {}),
     }));
 
 /**
@@ -220,12 +244,10 @@ const groupTryDecision = (decision: AiDecision): AiDecision =>
 
 export const AI_FALLBACK_MS = 10_000;
 /**
- * "Reads every message" groups: a turn starts this long after the last member message and sees
- * every new one (a claim sent as text + photo + PDF is one turn).
+ * "Reads every message" groups: a sender's turn starts this long after their last message and sees
+ * every new one of theirs (a claim sent as text + photo + PDF is one turn). docs/ai-group-listen.md.
  */
-export const AI_GROUP_LISTEN_WINDOW_MS = 8_000;
-/** A listening group's batch keeps at most this many of the newest messages. */
-const AI_GROUP_LISTEN_BATCH_MAX = 30;
+export const AI_GROUP_LISTEN_WINDOW_MS = LISTEN_QUIET_MS;
 /** Names of the fixed Claude models (`GET /api/ai/models` in Claude mode). */
 const CLAUDE_MODEL_LABELS: Record<(typeof CLAUDE_MODELS)[number], string> = {
   'claude-sonnet-5-5': 'Claude Sonnet 5.5',
@@ -1046,19 +1068,31 @@ export function createAiService(
       });
     }
   };
+  /**
+   * One group turn: an addressed message (`tag` / `quote`), or a listening group's chunk of one
+   * sender's messages (`listen`, `id` = its newest). `late`: the chunk waited over an hour;
+   * `finalTry`: a failure hands over instead of being tried again; `handoverOnly`: no model call,
+   * the chunk is handed over (its messages are too old to answer).
+   */
+  type GroupAsk = {
+    id: string;
+    trigger: GroupTrigger | 'listen';
+    batch?: string[];
+    late?: boolean;
+    finalTry?: boolean;
+    handoverOnly?: 'too_old';
+  };
+  /** done = handled (answer, no_reply, hand-over); retry = failed, try again; paused = wait; aborted = stopped. */
+  type GroupTurnOutcome = 'done' | 'retry' | 'paused' | 'aborted';
   // WhatsApp groups (docs/features/ai-groups/design.md): addressed questions wait per group and are
   // answered one at a time; the AI never owns a group chat, so none of the direct-chat state applies.
   /**
    * Group turns waiting, per group, oldest first: an addressed message (`tag` / `quote`), or a
    * listening group's batch of new member messages (`listen`, `id` = its newest).
    */
-  const groupQueues = new Map<
-    string,
-    Array<{ id: string; trigger: GroupTrigger | 'listen'; batch?: string[] }>
-  >();
+  const groupQueues = new Map<string, GroupAsk[]>();
   const groupTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  /** "Reads every message": member messages collected per group until it is quiet for a while. */
-  const listenBatches = new Map<string, string[]>();
+  /** "Reads every message": when a listening group's saved backlog is due next (group-listen.ts). */
   const listenTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const groupTurns = new Map<string, AbortController>();
   /** `<jid>\n<quoted message id>` of group answers being sent now: canSend lets only these out. */
@@ -1071,7 +1105,6 @@ export function createAiService(
     const listening = listenTimers.get(jid);
     if (listening) clearTimeout(listening);
     listenTimers.delete(jid);
-    listenBatches.delete(jid);
     const turn = groupTurns.get(jid);
     groupTurns.delete(jid);
     if (turn) {
@@ -1103,6 +1136,8 @@ export function createAiService(
         (filter.agentId === undefined || agentOfChat(jid)?.id === filter.agentId)
       )
         cancelGroup(jid);
+    // Listening off, another agent or the AI off for this group: its waiting messages are not answered.
+    if (filter.jid !== undefined) dropListenBacklog(filter.jid);
   }
   const pause = (jid: string) => {
     ctx.db
@@ -1239,6 +1274,7 @@ export function createAiService(
 
   function drainPending() {
     if (closed || !gateOpen() || !listAgents(ctx.db).some((a) => a.enabled) || !ready()) return;
+    catchUpListen();
     const pending = ctx.db
       .prepare(
         `SELECT chat_jid AS jid, due_at AS dueAt FROM ai_chat_state
@@ -1463,6 +1499,10 @@ export function createAiService(
     const controller = new AbortController();
     groupTurns.set(jid, controller);
     try {
+      if (listeningAgent(jid)) {
+        await drainListen(jid, controller.signal);
+        return;
+      }
       for (let ask = groupQueues.get(jid)?.shift(); ask; ask = groupQueues.get(jid)?.shift()) {
         if (controller.signal.aborted) return;
         await groupTurn(jid, ask, controller.signal);
@@ -1482,6 +1522,16 @@ export function createAiService(
         speaker: turn.speaker,
         ...(turn.speaker === 'customer' ? { name: memberName(ctx, message) ?? 'Member' } : {}),
         text: groupText(turn.text),
+        // A member's reaction names the member (their saved or WhatsApp name), never a number.
+        ...(turn.reactions
+          ? {
+              reactions: turn.reactions.map((r, i) =>
+                r.by === 'customer'
+                  ? { ...r, by: reactorName(message.reactions?.[i]?.senderName) }
+                  : r,
+              ),
+            }
+          : {}),
       })),
     );
   /**
@@ -1491,35 +1541,38 @@ export function createAiService(
    */
   async function groupTurn(
     jid: string,
-    ask: { id: string; trigger: GroupTrigger | 'listen'; batch?: string[] },
+    ask: GroupAsk,
     signal: AbortSignal,
-  ) {
+  ): Promise<GroupTurnOutcome> {
     const agent = groupAgent(jid);
-    if (!agent) return;
     const listen = ask.trigger === 'listen';
+    if (!agent) return listen ? 'paused' : 'done';
     const still = () => !signal.aborted && groupAgent(jid)?.id === agent.id;
-    if (holdForLoopGuard(jid, agent, listen)) return;
+    if (holdForLoopGuard(jid, agent, listen)) return 'paused';
     if (!replyWindowOpen(ctx, jid)) {
       log.info({ jid, agentId: agent.id, reason: 'window_closed' }, 'AI group question skipped');
-      return;
+      return 'done';
     }
     const chat = chats.get(jid)!;
-    const history = messages.list(jid, { limit: AI_GROUP_CONTEXT_MESSAGES }).messages;
-    const asked = history.find((message) => message.id === ask.id);
-    // Listening: the batch's member messages still in the chat (a deleted one is not read).
-    const batch = listen
-      ? history.filter(
-          (message) =>
-            (ask.batch ?? [ask.id]).includes(message.id) &&
-            !message.fromMe &&
-            message.deletedAt == null,
-        )
-      : asked
-        ? [asked]
-        : [];
+    // Listening: the chunk's member messages, read by id (never cut by the context window), still in
+    // the chat (a deleted one is not read), after the messages said before them.
+    const batch = listen ? listenMessages(ask.batch ?? [ask.id]) : [];
+    const history = listen
+      ? [
+          ...(batch.length
+            ? messages.list(jid, {
+                before: encodeBefore(batch[0]!.timestamp, batch[0]!.id),
+                limit: AI_GROUP_CONTEXT_MESSAGES,
+              }).messages
+            : []),
+          ...batch,
+        ]
+      : messages.list(jid, { limit: AI_GROUP_CONTEXT_MESSAGES }).messages;
+    const asked = listen ? batch.at(-1) : history.find((message) => message.id === ask.id);
+    if (!listen && asked) batch.push(asked);
     if (!asked || !batch.length) {
       log.info({ jid, agentId: agent.id, reason: 'question_too_old' }, 'AI group question skipped');
-      return;
+      return 'done';
     }
     const member = memberName(ctx, asked);
     const question = groupText(customerText(asked)).trim();
@@ -1549,8 +1602,8 @@ export function createAiService(
       !unsafe && hasFacts && batch.some((m) => m.type === 'image' || m.type === 'document')
         ? await batchFiles(batch, agent.id, signal)
         : { images: [], imageSenders: [], pdfs: [], skipped: [], note: null };
-    if (!still()) return;
-    if (listen && !unsafe) {
+    if (!still()) return 'aborted';
+    if (listen && !unsafe && !ask.handoverOnly) {
       // A listening group gets no hand-over line for what it cannot read: it stays quiet.
       const readable =
         batchTexts.some((line) => line.text) || files.images.length + files.pdfs.length > 0;
@@ -1559,7 +1612,7 @@ export function createAiService(
           { jid, agentId: agent.id, reason: readable ? 'missing_facts' : 'nothing_readable' },
           'AI group messages skipped',
         );
-        return;
+        return 'done';
       }
     }
     const toolCalls: string[] = [];
@@ -1576,7 +1629,8 @@ export function createAiService(
     let decision: AiDecision;
     try {
       // A tag or quote without text (a sticker, a voice note, a photo without caption) goes to the team.
-      if (unsafe) decision = handover('sensitive');
+      if (ask.handoverOnly) decision = handover('ai_unavailable');
+      else if (unsafe) decision = handover('sensitive');
       else if (
         !listen &&
         (!asked.body?.trim() || !question) &&
@@ -1635,6 +1689,7 @@ export function createAiService(
                     trigger: ask.trigger,
                     message: question,
                     ...(listen ? { messages: batchTexts } : {}),
+                    ...(ask.late ? { late: true } : {}),
                   },
                   files,
                 ),
@@ -1657,11 +1712,22 @@ export function createAiService(
         }
       }
     } catch (error) {
-      if (signal.aborted) return;
-      if (lookupFailed) decision = handover('lookup_failed');
-      else if (!ready()) {
+      if (signal.aborted) return 'aborted';
+      // Listening: a failed turn keeps its messages and is tried again (group-listen.ts); only the
+      // last try hands over, so a burst that hits a slow tool or model loses nothing.
+      const retry = listen && !ask.finalTry;
+      if (lookupFailed) {
+        if (retry) {
+          log.warn(
+            { jid, agentId: agent.id, reason: 'lookup_failed', toolCalls },
+            'AI group turn retried',
+          );
+          return 'retry';
+        }
+        decision = handover('lookup_failed');
+      } else if (!ready()) {
         log.warn({ jid, reason: 'connection_unavailable' }, 'AI connection unavailable');
-        return;
+        return 'paused';
       } else {
         const turnFailure = error instanceof AgentTurnFailure ? error : null;
         log.warn(
@@ -1678,10 +1744,11 @@ export function createAiService(
           },
           'AI answer unavailable',
         );
+        if (retry) return 'retry';
         decision = handover('ai_unavailable');
       }
     }
-    if (!still()) return;
+    if (!still()) return 'aborted';
     // In a group every reply is an answer: there is no resolution question and nothing to close.
     if (decision.action !== 'handoff' && decision.action !== 'no_reply' && !decision.reply.trim())
       decision = { action: 'no_reply', reply: '', handoffReason: null };
@@ -1707,7 +1774,7 @@ export function createAiService(
       },
       'AI decision',
     );
-    if (decision.action === 'no_reply') return;
+    if (decision.action === 'no_reply') return 'done';
     const handedOver = decision.action === 'handoff';
     if (lookups.length) chats.addAiToolUsed(jid, agent.userId, lookups);
     const sending = `${jid}\n${ask.id}`;
@@ -1730,7 +1797,9 @@ export function createAiService(
           },
           'AI group answer could not be sent',
         );
-      return;
+      if (signal.aborted) return 'aborted';
+      // Listening: an answer WhatsApp did not take is tried again (window closed: never).
+      return listen && !ask.finalTry && !isWindowClosed(error) ? 'retry' : 'done';
     } finally {
       groupSends.delete(sending);
     }
@@ -1742,13 +1811,18 @@ export function createAiService(
           : { kind: 'answered', member, ...(ask.trigger === 'quote' ? { quoted: true } : {}) },
       ),
     ]);
-    if (!handedOver) return;
+    if (!handedOver) return 'done';
     const reason = decision.handoffReason ?? null;
     audit(ctx.db, {
       userId: agent.userId,
       action: 'ai.group_handoff',
       ip: null,
-      meta: { chatJid: jid, agentId: agent.id, reason },
+      meta: {
+        chatJid: jid,
+        agentId: agent.id,
+        reason,
+        ...(ask.handoverOnly ? { messages: batch.length, why: ask.handoverOnly } : {}),
+      },
     });
     log.info(
       {
@@ -1768,44 +1842,165 @@ export function createAiService(
         member,
         question,
       });
+    return 'done';
   }
-  /** A listening group was quiet for the window: its batch becomes one queued turn. */
-  const flushListen = (jid: string) => {
-    listenTimers.delete(jid);
-    const batch = listenBatches.get(jid);
-    listenBatches.delete(jid);
-    if (!batch?.length || !groupAgent(jid)) return;
-    const queue = groupQueues.get(jid) ?? [];
-    if (queue.length >= GROUP_QUEUE_MAX) {
-      log.info({ jid, reason: 'queue_full' }, 'AI group question skipped');
-      return;
-    }
-    queue.push({ id: batch.at(-1)!, trigger: 'listen', batch });
-    groupQueues.set(jid, queue);
-    log.info({ jid, trigger: 'listen', batch: batch.length }, 'AI group messages');
-    scheduleGroup(jid, 0);
-  };
   /**
-   * A live group message: in a group with "Reads every message" on it joins the group's batch (one
-   * turn once the group is quiet for AI_GROUP_LISTEN_WINDOW_MS); else it is queued for an answer
-   * only when every switch is on and it is addressed.
+   * The agent of a group that has "Reads every message" on, or null. Unlike `groupAgent` it does not
+   * ask whether the AI can answer now: a closed gate, a lost sign-in or a shutdown is a pause, and a
+   * pause must never drop the saved backlog.
+   */
+  const listeningAgent = (jid: string) =>
+    groupChatRow(ctx.db, jid).listen && chats.get(jid)?.type === 'group'
+      ? agentForChat(ctx, jid)
+      : null;
+  /** The photo limit of one turn of this agent (same as `batchFiles`). */
+  const turnImageLimit = (agentId: number) =>
+    sheetsCanAddRows(ctx, agentId) ? AI_MAX_RECORD_IMAGES : AI_MAX_IMAGES;
+  /** Stored member messages by id, oldest first: removed, hidden or own ones are left out. */
+  function listenMessages(ids: readonly string[]): Message[] {
+    const get = ctx.db.prepare('SELECT * FROM messages WHERE id = ? AND hidden_at IS NULL');
+    return ids
+      .map((id) => get.get(id) as MessageRow | undefined)
+      .filter((row): row is MessageRow => !!row)
+      .map((row) => messages.present(row))
+      .filter((message) => !message.fromMe && message.deletedAt == null)
+      .sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id));
+  }
+  /** Arms the group's timer for when its saved backlog is next due (nothing due: no timer). */
+  function scheduleListen(jid: string, at: number) {
+    const waiting = listenTimers.get(jid);
+    if (waiting) clearTimeout(waiting);
+    const timer = setTimeout(
+      () => {
+        listenTimers.delete(jid);
+        scheduleGroup(jid, 0);
+      },
+      Math.max(0, at - Date.now()),
+    );
+    timer.unref?.();
+    listenTimers.set(jid, timer);
+  }
+  /** After a new message: the timer goes to when the group's backlog is next due (a running turn picks it up itself). */
+  function armListen(jid: string, agentId: number) {
+    if (groupTurns.has(jid)) return;
+    const pick = pickListenWork(listenRows(ctx.db, jid), Date.now(), turnImageLimit(agentId));
+    if (pick.kind === 'wait') scheduleListen(jid, pick.at);
+    else if (pick.kind !== 'empty') scheduleListen(jid, Date.now());
+  }
+  /** The group no longer listens with an agent: its waiting messages are dropped, counted in the log. */
+  function dropListenBacklog(jid: string) {
+    if (listeningAgent(jid)) return;
+    const dropped = clearListen(ctx.db, jid);
+    if (dropped) log.info({ jid, dropped, reason: 'listen_stopped' }, 'AI group backlog dropped');
+  }
+  /**
+   * Start-up, the access gate reopening, the AI connection coming back and every half minute: each
+   * group with a saved backlog is looked at again, so a restart or a pause loses nothing.
+   */
+  let listenSweptAt = 0;
+  function catchUpListen(force = false) {
+    if (!force && Date.now() - listenSweptAt < LISTEN_PAUSE_MS / 2) return;
+    listenSweptAt = Date.now();
+    for (const jid of listenGroups(ctx.db)) {
+      if (!listeningAgent(jid)) dropListenBacklog(jid);
+      else if (!listenTimers.has(jid) && !groupTurns.has(jid)) scheduleGroup(jid, 0);
+    }
+  }
+  /**
+   * Works through a listening group's saved backlog (docs/ai-group-listen.md): one sender's messages
+   * per turn, oldest sender first; a handled chunk leaves the queue, a failed one is tried again later
+   * and handed over after the last try, a pause keeps it waiting. Messages arriving meanwhile join
+   * the backlog and are picked up in the same loop.
+   */
+  async function drainListen(jid: string, signal: AbortSignal) {
+    while (!signal.aborted) {
+      const agent = listeningAgent(jid);
+      if (!agent) return dropListenBacklog(jid);
+      if (closed) return;
+      if (!gateOpen() || !ready()) {
+        // Paused: the backlog waits; the sweep or the next message looks again.
+        scheduleListen(jid, Date.now() + LISTEN_PAUSE_MS);
+        return;
+      }
+      const now = Date.now();
+      const pick = pickListenWork(listenRows(ctx.db, jid), now, turnImageLimit(agent.id));
+      if (pick.kind === 'empty') return;
+      if (pick.kind === 'wait') {
+        scheduleListen(jid, pick.at);
+        return;
+      }
+      if (pick.kind === 'expired') {
+        // Too old to answer: one visible hand-over for all of them, never silence.
+        log.info(
+          { jid, agentId: agent.id, count: pick.ids.length, reason: 'too_old' },
+          'AI group backlog handed over',
+        );
+        const outcome = await groupTurn(
+          jid,
+          {
+            id: pick.ids.at(-1)!,
+            trigger: 'listen',
+            batch: pick.ids,
+            handoverOnly: 'too_old',
+            finalTry: true,
+          },
+          signal,
+        );
+        if (outcome === 'aborted') return;
+        if (outcome === 'paused') {
+          retryListen(ctx.db, pick.ids, Date.now() + LISTEN_PAUSE_MS);
+          continue;
+        }
+        removeListen(ctx.db, pick.ids);
+        continue;
+      }
+      const attempt = pick.attempts + 1;
+      const finalTry = attempt >= LISTEN_MAX_ATTEMPTS;
+      log.info(
+        {
+          jid,
+          agentId: agent.id,
+          trigger: 'listen',
+          batch: pick.ids.length,
+          attempt,
+          late: pick.late,
+        },
+        'AI group messages',
+      );
+      const outcome = await groupTurn(
+        jid,
+        { id: pick.ids.at(-1)!, trigger: 'listen', batch: pick.ids, late: pick.late, finalTry },
+        signal,
+      );
+      if (outcome === 'aborted') return;
+      if (outcome === 'done') removeListen(ctx.db, pick.ids);
+      else if (outcome === 'retry')
+        retryListen(ctx.db, pick.ids, Date.now() + LISTEN_RETRY_MS[attempt - 1]!, attempt);
+      else retryListen(ctx.db, pick.ids, Date.now() + LISTEN_PAUSE_MS);
+    }
+  }
+  /**
+   * A live group message: in a group with "Reads every message" on it is saved in the group's backlog
+   * (one turn per sender once they are quiet for AI_GROUP_LISTEN_WINDOW_MS); else it is queued for an
+   * answer only when every switch is on and it is addressed.
    */
   const onGroupInbound = (chat: Chat, message: Message) => {
-    const agent = groupAgent(chat.jid);
-    if (!agent) return;
-    if (groupChatRow(ctx.db, chat.jid).listen) {
+    const listener = listeningAgent(chat.jid);
+    if (listener) {
       if (message.fromMe || isAiUser(message.sentByUserId)) return;
-      const batch = [...(listenBatches.get(chat.jid) ?? []), message.id].slice(
-        -AI_GROUP_LISTEN_BATCH_MAX,
-      );
-      listenBatches.set(chat.jid, batch);
-      const waiting = listenTimers.get(chat.jid);
-      if (waiting) clearTimeout(waiting);
-      const timer = setTimeout(() => flushListen(chat.jid), AI_GROUP_LISTEN_WINDOW_MS);
-      timer.unref?.();
-      listenTimers.set(chat.jid, timer);
+      // Saved also while the AI is paused (gate closed, signed out): it is answered afterwards.
+      enqueueListen(ctx.db, {
+        messageId: message.id,
+        chatJid: chat.jid,
+        senderKey: message.senderJid ? getAliases(ctx).resolve(message.senderJid) : '',
+        timestamp: message.timestamp,
+        receivedAt: Date.now(),
+      });
+      armListen(chat.jid, listener.id);
       return;
     }
+    const agent = groupAgent(chat.jid);
+    if (!agent) return;
     const trigger = addressedToAi(ctx, {
       chatJid: chat.jid,
       messageId: message.id,
@@ -3845,6 +4040,8 @@ export function createAiService(
     },
   };
   migrateLegacyContext();
+  // A listening group's backlog survives a restart: look at every saved one once at start.
+  catchUpListen(true);
   // Permanent start-up step: the old member texts become agent 1 (once, see ai/agents.ts).
   migrateMemberSetting(ctx.db, ctx.settings);
   // Permanent start-up step: the old "Model for suggestions" becomes the Writing help row (docs/ai-models.md).
@@ -3865,4 +4062,13 @@ export function createAiService(
 
 export function initAi(ctx: AppContext) {
   ctx.services.ai = createAiService(ctx);
+}
+
+/** Who reacted, as the agent reads it: the customer, the AI (its own user) or the team. */
+function reactionBy(
+  r: { fromMe: boolean; sentByUserId: number | null },
+  aiUserIds: ReadonlySet<number>,
+): string {
+  if (!r.fromMe) return 'customer';
+  return r.sentByUserId !== null && aiUserIds.has(r.sentByUserId) ? 'AI' : 'team';
 }

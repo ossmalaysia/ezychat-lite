@@ -86,3 +86,8 @@ EzyChat → Google half anyway.
 - 2026-12-11 (code review before merge): one save loop at a time; Disconnect waits for it; a cleared value stays
   cleared; "Save every new chat" never uploads old chats; the "EzyChat" group is found again when deleted in Google;
   a failed save is retried next run; a deleted-in-Google marker (chat key only) survives Disconnect.
+- 2026-12-12 (owner's test with a real Gmail): the sync uses the app's own Google client ("EzyChat Desktop") until a
+  separate one exists. Google keeps one grant per person and project, so every Google connector asks only for its own
+  permissions (no `include_granted_scopes`), and Disconnect revokes at Google only when no other Google connector of this
+  install uses the same (or an unknown) account; else it deletes only its own sign-in. Another install with the same
+  account is not known here: its access can still end. A run without changes says so instead of "0 contacts read".

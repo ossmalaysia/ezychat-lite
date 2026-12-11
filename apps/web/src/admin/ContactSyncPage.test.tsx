@@ -132,6 +132,21 @@ it('shows the account, the last sync in counts, and Sync now', async () => {
   expect(calls.some((c) => c.method === 'POST' && c.url === `${BASE}/sync`)).toBe(true);
 });
 
+it('says that nothing changed in Google instead of "0 contacts read"', async () => {
+  status = {
+    ...connected,
+    lastSync: { ...connected.lastSync!, kind: 'changes', read: 0, filled: 1, saved: 0 },
+  };
+  show();
+  const summary = within(await screen.findByTestId('google-contacts-last-sync'));
+  expect(
+    summary.getByText(
+      'No changes in Google since the last sync · 1 customer filled in · 0 saved to Google',
+    ),
+  ).toBeTruthy();
+  expect(summary.queryByText(/0 contacts read/)).toBeNull();
+});
+
 it('shows a running sync and a failed one', async () => {
   status = { ...connected, syncing: true };
   show();

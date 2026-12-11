@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { fileTypeFromBuffer, fileTypeFromFile } from 'file-type';
-import { MCP_SEND_MAX_BASE64_BYTES, normalizeNewChatPhone, type Message } from '@ezychat/shared';
+import {
+  MCP_SEND_MAX_BASE64_BYTES,
+  normalizeNewChatPhone,
+  type Message,
+  type MessageReaction,
+} from '@ezychat/shared';
+import { WaUnavailableError } from '@ezychat/wa';
 import type { AppContext } from '../context.js';
 import type { ApiPrincipal } from '../api-tokens/index.js';
 import {
@@ -69,6 +75,17 @@ export interface InboxSendPort {
   sendFile(principal: ApiPrincipal, input: SendFileInput): Promise<SendResult>;
   /** An MP4 video (link, base64 or upload), as a video or a file, into an existing chat. */
   sendVideo(principal: ApiPrincipal, input: SendVideoInput): Promise<SendResult>;
+  /** One emoji reaction ('' removes it) on a message of a chat the owner may open. */
+  react(principal: ApiPrincipal, input: { messageId: string; emoji: string }): Promise<ReactResult>;
+}
+
+export interface ReactResult {
+  messageId: string;
+  chatJid: string;
+  /** The emoji this WhatsApp number now shows on the message; null after a removal. */
+  emoji: string | null;
+  /** Every reaction on the message after the change. */
+  reactions: MessageReaction[];
 }
 
 export interface SendFileInput {
@@ -248,6 +265,9 @@ export const SEND_LIMITS = {
   perDay: { windowMs: 24 * 60 * 60_000, max: 100 },
   /** Number checks for new chats (each one asks WhatsApp about a stranger's number). */
   newNumbersPerDay: { windowMs: 24 * 60 * 60_000, max: 20 },
+  /** react_to_message: its own budget, so reactions never use up the message limits. */
+  reactionsPerMinute: { windowMs: 60_000, max: 30 },
+  reactionsPerDay: { windowMs: 24 * 60 * 60_000, max: 300 },
 } as const;
 
 /** New chat refusals worded for the model (the service's codes; its message where it says enough). */
@@ -313,6 +333,16 @@ export function createInboxSendPort(
     { limiter: new WindowLimiter({ ...SEND_LIMITS.perDay, now: deps?.now }), what: 'a day' },
   ];
   const newNumbers = new WindowLimiter({ ...SEND_LIMITS.newNumbersPerDay, now: deps?.now });
+  const reactionLimiters = [
+    {
+      limiter: new WindowLimiter({ ...SEND_LIMITS.reactionsPerMinute, now: deps?.now }),
+      what: 'a minute',
+    },
+    {
+      limiter: new WindowLimiter({ ...SEND_LIMITS.reactionsPerDay, now: deps?.now }),
+      what: 'a day',
+    },
+  ];
 
   /** The existing chat of a JID or chat key (phone number or WhatsApp ID), or null. */
   const existing = (jid: string) => {
@@ -578,6 +608,59 @@ export function createInboxSendPort(
         // `video` asked explicitly is refused with too_large_as_video instead.
         asFile: input.sendAs ? input.sendAs === 'file' : 'auto',
       });
+    },
+
+    async react(principal, input) {
+      if (!principal.scopes.has('inbox:send'))
+        throw new SendError('This access token cannot send messages or reactions.');
+      const row = ctx.db
+        .prepare('SELECT chat_jid FROM messages WHERE id = ?')
+        .get(input.messageId) as { chat_jid: string } | undefined;
+      // Another inbox's message, a hidden chat or an unknown id: "not found", never a hint it exists.
+      const chat = row ? existing(row.chat_jid) : null;
+      if (
+        !row ||
+        !chat ||
+        !findChats(ctx, chat.jid, principal.user).some((c) => c.jid === chat.jid)
+      )
+        throw new SendError(
+          `No message found for ${input.messageId}. Use an id from get_messages.`,
+        );
+      for (const { limiter, what } of reactionLimiters) {
+        const hit = limiter.hit(String(principal.tokenId));
+        if (!hit.allowed)
+          throw new SendError(
+            `Too many reactions from this token in ${what}; try again in ${hit.retryAfterSec} s.`,
+          );
+      }
+      let reactions: MessageReaction[];
+      try {
+        reactions = await messages.sendReaction(input.messageId, input.emoji, principal.user.id);
+      } catch (err) {
+        if (err instanceof WaUnavailableError || (err instanceof HttpError && err.status === 503))
+          throw new SendError(
+            'WhatsApp is not connected, so the reaction was not sent (reactions are never queued). Try again when it is connected.',
+          );
+        throw sendFailure(err);
+      }
+      audit(ctx.db, {
+        userId: principal.user.id,
+        action: 'mcp.react',
+        ip: null,
+        // Ids and the emoji only: which token reacted to which message.
+        meta: {
+          tokenId: principal.tokenId,
+          chatJid: chat.jid,
+          messageId: input.messageId,
+          emoji: input.emoji,
+        },
+      });
+      return {
+        messageId: input.messageId,
+        chatJid: chat.jid,
+        emoji: input.emoji || null,
+        reactions,
+      };
     },
 
     async sendToNewNumber(principal, input) {

@@ -42,7 +42,7 @@ import { useUploadProgress } from '../lib/upload-progress';
 import { useGuardedLinkClick } from './navigation-guard';
 import type { Directory } from './useDirectory';
 import { SWIPE_TRIGGER_PX, useSwipeReply } from './useSwipeReply';
-import { BubbleText } from './LiveTranslate';
+import { BubbleText, useShownText } from './LiveTranslate';
 import { ContactCards } from './ContactCard';
 import { contactNames } from '../lib/contact-card';
 
@@ -214,13 +214,13 @@ function VoiceTranscript({ message: m }: { message: Message }) {
   const { t } = useTranslation('inbox');
   if (m.transcriptStatus === 'ok' && m.transcript)
     return (
-      <p
+      <div
         className="mb-1 whitespace-pre-wrap break-words text-xs italic text-muted-foreground [overflow-wrap:anywhere]"
         data-testid="voice-transcript"
       >
         <span className="sr-only">{t('message.transcript.label')} </span>
-        {m.transcript}
-      </p>
+        <BubbleText m={m} text={m.transcript} render={(text) => text} className="text-xs" />
+      </div>
     );
   const note =
     m.transcriptStatus === 'pending'
@@ -264,6 +264,7 @@ export function MessageBubble({
     canReply ? () => onReply!(m) : undefined,
     canReact ? () => setPickerOpen(true) : undefined,
   );
+  const shown = useShownText(m);
   if (m.type === 'system') {
     return (
       <div className="flex justify-center px-3 py-1">
@@ -322,8 +323,9 @@ export function MessageBubble({
 
   // A contact card's text is shown as the card, not as a message text (Copy still copies its name and numbers).
   const body = deleted || m.type === 'contact' ? null : m.body;
-  const copied = deleted ? null : m.body;
-  // Copies the text as written, WhatsApp's *bold* and _italic_ marks included, as WhatsApp does.
+  // Copies what the bubble shows (Live translate's text in my language, a voice note's transcript), WhatsApp's *bold*
+  // and _italic_ marks included, as WhatsApp does. A contact card copies its name and numbers.
+  const copied = deleted ? null : m.type === 'contact' ? m.body : shown || null;
   const copyBody = copied
     ? async () => {
         try {

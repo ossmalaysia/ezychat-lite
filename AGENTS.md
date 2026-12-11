@@ -164,8 +164,13 @@ Web: `WebExtension.inboxTypes` fills the type choice and slots of Admin → Inbo
 rebuilds `ai_agents` without the inbox UNIQUE), but only one answers its direct chats (409 `inbox_has_direct_agent`; a
 new agent there starts group-only); each group names its agent in `ai_group_chats.agent_id` (`PUT
 /api/ai/agents/:agentId/group-chats`, 409 `group_has_agent`; `PUT /api/chats/:jid/ai-group` {enabled, agentId?, listen?},
-400 `agent_required`). `listen` ("Reads every message") starts a turn 8 s after the last live member message of a batch
-(no tag needed, `no_reply` allowed; loop guard = 10 AI messages with no person's message between them); table `ai_agents` (`ai/agents.ts` is its only SQL: name and on/off stay on the `kind='ai'`
+400 `agent_required`). `listen` ("Reads every message", rules and decision log `docs/ai-group-listen.md`) saves every live member message in
+`ai_group_listen_queue` (migration 050, `ai/group-listen.ts` is its only SQL) and answers **one sender per turn** once
+that sender is quiet 8 s (at most 30 s after their oldest), oldest sender first, at most 30 messages and the turn's photo
+limit per chunk; a message leaves the queue only when a turn handled it (answer, `no_reply`, hand-over); a failed turn
+(model or tool) is tried again after 1 and 5 min, the third failure hands over; a restart, a paused AI or a closed gate
+keeps the backlog; older than 1 h = `late`, older than 24 h = one hand-over line (no tag needed; loop guard = 10 AI
+messages with no person's message between them, in listen mode an answer quoting a member's message does not count); table `ai_agents` (`ai/agents.ts` is its only SQL: name and on/off stay on the `kind='ai'`
 `users` row, preset `sales|faq|custom`, `instructions`/`handoff_rules` NULL = preset defaults, a saved blank
 stays blank). Each agent owns its Business context items and setup versions (`agent_id`; every item SQL has
 `AND agent_id = ?`) and answers only chats of its inbox (`agentForChat`; an AI assignee outside its inbox is
@@ -904,6 +909,13 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `inbox:send_new`, ticked at creation under "Can send", default off) may start a chat with a number not
   in the inbox only after `WaAdapter.checkNumber` confirms it, through the New chat service (20 checks a day per
   token, then the inbox's shared daily limit, counted before the check; audit `chat.new_number` via `mcp`); its description and every result carry the WhatsApp ban warning.
+  `react_to_message` {messageId, emoji} (scope `inbox:send`, owner 2026-12-11) reacts to one message of a chat the owner
+  may open (else "No message found"), as the owner, only through `MessageService.sendReaction` (same window, moved-number and
+  offline refusals; never queued; '' removes); its own 30 a minute and 300 a day per token; audit `mcp.react` {tokenId,
+  chatJid, messageId, emoji}. `get_messages` returns `reactions` (emoji, from, sender, at) on reacted messages, and the AI
+  agent's conversation turns carry `reactions` {by: customer | a group member's name (never a number) | team | AI, emoji}
+  explained in `CORE_RULES` (a customer's reaction is a short reply, never a confirmed order; a bare 'ok' after a worried
+  reaction on the AI's answer gets one kind line, not `no_reply`).
   `resolve_chat` {chatId, requestId, note?} and `reopen_chat` {chatId, requestId} (scope `inbox:manage`, "Can resolve
   chats", archived design `git show 38a02735:docs/features/mcp-resolve-chat/design.md`) exist only for a token whose owner ticked it at creation or
   later in Settings (`canResolveChats`, independent of sending; PATCH without the field keeps it; audit `api_token.update`

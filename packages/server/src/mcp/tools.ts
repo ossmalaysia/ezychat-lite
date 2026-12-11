@@ -148,6 +148,17 @@ export function messageDto(m: Message, names: Map<number, string>) {
         : { mime: m.mediaMime, name: m.mediaName, status: m.mediaStatus },
     quotedId: m.quotedId,
     status: m.status,
+    // Emoji reactions (WhatsApp's "react"), oldest first; only on messages that have one.
+    ...(m.reactions?.length
+      ? {
+          reactions: m.reactions.map((r) => ({
+            emoji: r.emoji,
+            from: r.fromMe ? 'team' : 'customer',
+            sender: reactorLabel(r, names),
+            at: iso(r.at),
+          })),
+        }
+      : {}),
     // Sent by an AI agent's scheduled task: lets an assistant explain why it was sent (list_scheduled_tasks).
     ...(m.scheduledTask
       ? { scheduledTask: { taskId: m.scheduledTask.id, name: m.scheduledTask.name } }
@@ -215,7 +226,7 @@ const getMessages: ToolDef<typeof McpGetMessagesInput> = {
   name: 'get_messages',
   title: 'Read chat messages',
   description:
-    "Messages of one chat in time order (oldest first within the page). Pass nextBefore to page back to older messages. Media is described by type and file name only. A message an AI agent's scheduled task sent has scheduledTask (taskId, name): its time, days and instruction (list_scheduled_tasks, admins) say why it was sent." +
+    "Messages of one chat in time order (oldest first within the page). Pass nextBefore to page back to older messages. Media is described by type and file name only. A message an AI agent's scheduled task sent has scheduledTask (taskId, name): its time, days and instruction (list_scheduled_tasks, admins) say why it was sent. A message somebody reacted to has reactions (emoji, from customer or team, sender, at): a customer's reaction shows how they feel about that message (for example 👍 on a price or a booking time usually means they agree, ❤️ or 🙏 thanks, 😮 or 😢 surprise or worry), so read it like a short reply; react_to_message (tokens that can send) reacts back." +
     UNTRUSTED,
   scope: 'inbox:read',
   input: McpGetMessagesInput,
@@ -316,3 +327,13 @@ export const INBOX_TOOLS: readonly ToolDef[] = [
   getStats,
   getActivity,
 ] as ToolDef[];
+
+/** Who reacted, for get_messages: a teammate's name, `phone` (on the linked phone) or the customer's name. */
+function reactorLabel(
+  r: { fromMe: boolean; sentByUserId: number | null; senderName?: string | null },
+  names: Map<number, string>,
+): string | null {
+  if (!r.fromMe) return r.senderName ?? null;
+  if (r.sentByUserId === null) return 'phone';
+  return names.get(r.sentByUserId) ?? `user ${r.sentByUserId}`;
+}
