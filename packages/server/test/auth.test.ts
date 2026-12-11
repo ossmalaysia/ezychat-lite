@@ -107,18 +107,8 @@ describe('setup', () => {
 
 describe('login', () => {
   it('ok sets an HttpOnly SameSite=Lax cookie and audits', async () => {
-    t.ctx.services.auth!.createUser({
-      username: 'amy',
-      displayName: 'Amy',
-      role: 'agent',
-      password: 'password123',
-      mustChangePassword: false,
-    });
-    const r = await t.app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      payload: { username: 'AMY', password: 'password123' },
-    });
+    t.ctx.services.auth!.createUser({ username: 'amy', displayName: 'Amy', role: 'agent', password: 'password123', mustChangePassword: false });
+    const r = await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { username: 'AMY', password: 'password123' } });
     expect(r.statusCode).toBe(200);
     expect(UserSchema.parse(r.json()).username).toBe('amy');
     const sc = String(r.headers['set-cookie']);
@@ -129,23 +119,13 @@ describe('login', () => {
     expect(sc).not.toMatch(/Secure/i);
     // DB stores the hash, not the raw token
     const raw = sessionCookieFrom(r)!.slice(4);
-    const rows = t.ctx.db.prepare('SELECT token_hash FROM sessions').all() as Array<{
-      token_hash: string;
-    }>;
+    const rows = t.ctx.db.prepare('SELECT token_hash FROM sessions').all() as Array<{ token_hash: string }>;
     expect(rows.some((x) => x.token_hash === raw)).toBe(false);
-    expect(
-      t.ctx.db.prepare("SELECT 1 FROM audit_log WHERE action='auth.login'").get(),
-    ).toBeTruthy();
+    expect(t.ctx.db.prepare("SELECT 1 FROM audit_log WHERE action='auth.login'").get()).toBeTruthy();
   });
 
   it('sets Secure cookie when HTTPS via loopback proxy', async () => {
-    t.ctx.services.auth!.createUser({
-      username: 'amy',
-      displayName: 'Amy',
-      role: 'agent',
-      password: 'password123',
-      mustChangePassword: false,
-    });
+    t.ctx.services.auth!.createUser({ username: 'amy', displayName: 'Amy', role: 'agent', password: 'password123', mustChangePassword: false });
     const r = await t.app.inject({
       method: 'POST',
       url: '/api/auth/login',
@@ -156,32 +136,14 @@ describe('login', () => {
   });
 
   it('wrong password returns 401 and audits failure', async () => {
-    t.ctx.services.auth!.createUser({
-      username: 'amy',
-      displayName: 'Amy',
-      role: 'agent',
-      password: 'password123',
-      mustChangePassword: false,
-    });
-    const r = await t.app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      payload: { username: 'amy', password: 'nope' },
-    });
+    t.ctx.services.auth!.createUser({ username: 'amy', displayName: 'Amy', role: 'agent', password: 'password123', mustChangePassword: false });
+    const r = await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { username: 'amy', password: 'nope' } });
     expect(r.statusCode).toBe(401);
-    expect(
-      t.ctx.db.prepare("SELECT 1 FROM audit_log WHERE action='auth.login_failed'").get(),
-    ).toBeTruthy();
+    expect(t.ctx.db.prepare("SELECT 1 FROM audit_log WHERE action='auth.login_failed'").get()).toBeTruthy();
   });
 
   it('5 wrong passwords lock the account: 6th returns 429 even with correct password', async () => {
-    t.ctx.services.auth!.createUser({
-      username: 'amy',
-      displayName: 'Amy',
-      role: 'agent',
-      password: 'password123',
-      mustChangePassword: false,
-    });
+    t.ctx.services.auth!.createUser({ username: 'amy', displayName: 'Amy', role: 'agent', password: 'password123', mustChangePassword: false });
     for (let i = 0; i < 5; i++) {
       const r = await t.app.inject({
         method: 'POST',
@@ -242,26 +204,10 @@ describe('login', () => {
   });
 
   it('disabled user cannot log in', async () => {
-    const u = t.ctx.services.auth!.createUser({
-      username: 'amy',
-      displayName: 'Amy',
-      role: 'agent',
-      password: 'password123',
-      mustChangePassword: false,
-    });
-    t.ctx.services.auth!.createUser({
-      username: 'root',
-      displayName: 'Root',
-      role: 'admin',
-      password: 'password123',
-      mustChangePassword: false,
-    });
+    const u = t.ctx.services.auth!.createUser({ username: 'amy', displayName: 'Amy', role: 'agent', password: 'password123', mustChangePassword: false });
+    t.ctx.services.auth!.createUser({ username: 'root', displayName: 'Root', role: 'admin', password: 'password123', mustChangePassword: false });
     t.ctx.services.auth!.updateUser(u.id, { disabled: true }, u.id + 1);
-    const r = await t.app.inject({
-      method: 'POST',
-      url: '/api/auth/login',
-      payload: { username: 'amy', password: 'password123' },
-    });
+    const r = await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { username: 'amy', password: 'password123' } });
     expect(r.statusCode).toBe(401);
   });
 });
@@ -275,11 +221,7 @@ describe('session', () => {
 
   it('logout destroys the session', async () => {
     const { cookie } = await createUserAndLogin(t);
-    const out = await t.app.inject({
-      method: 'POST',
-      url: '/api/auth/logout',
-      headers: authHeaders(cookie),
-    });
+    const out = await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: authHeaders(cookie) });
     expect(out.statusCode).toBe(200);
     expect(String(out.headers['set-cookie'])).toMatch(/sid=;/);
     const me = await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
@@ -296,14 +238,10 @@ describe('session', () => {
 
   it('expires after 30 days idle', async () => {
     const { cookie } = await createUserAndLogin(t);
-    t.ctx.db
-      .prepare('UPDATE sessions SET last_seen_at = ?')
-      .run(Date.now() - 31 * 24 * 3600 * 1000);
+    t.ctx.db.prepare('UPDATE sessions SET last_seen_at = ?').run(Date.now() - 31 * 24 * 3600 * 1000);
     const me = await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
     expect(me.statusCode).toBe(401);
-    expect((t.ctx.db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n).toBe(
-      0,
-    );
+    expect((t.ctx.db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n).toBe(0);
   });
 
   it('opening the app renews the cookie, so daily use never signs anyone out after 30 days', async () => {
@@ -396,13 +334,8 @@ describe('change password', () => {
       payload: { currentPassword: password, newPassword: 'anotherpass1' },
     });
     expect(r.statusCode).toBe(200);
-    expect(
-      (await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })).statusCode,
-    ).toBe(200);
-    expect(
-      (await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie: otherCookie } }))
-        .statusCode,
-    ).toBe(401);
+    expect((await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })).statusCode).toBe(200);
+    expect((await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie: otherCookie } })).statusCode).toBe(401);
   });
 });
 
