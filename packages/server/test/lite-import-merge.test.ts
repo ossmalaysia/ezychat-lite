@@ -957,6 +957,8 @@ describe('mergeLiteInbox refusals and rollback', () => {
     db.exec(
       'ALTER TABLE users DROP COLUMN translate_language; ALTER TABLE users DROP COLUMN translate_send_without_preview;',
     );
+    // and 049 (Google Contacts sync)
+    db.exec('DROP TABLE google_contact_links; DROP TABLE google_contacts;');
     db.pragma('user_version = 27');
     db.close();
     const { result } = await merge(t.dir, lite.dir);

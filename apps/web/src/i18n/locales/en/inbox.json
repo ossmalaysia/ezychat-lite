@@ -620,6 +620,12 @@
       "lid": "WhatsApp ID",
       "copyLid": "Copy WhatsApp ID",
       "copied": "WhatsApp ID copied"
+    },
+    "google": {
+      "saved": "Saved in Google Contacts by {{product}}",
+      "from": "From Google Contacts: {{fields}}",
+      "linked": "Linked to Google Contacts",
+      "separator": ", "
     }
   },
   "groupInfo": {
