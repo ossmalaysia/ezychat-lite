@@ -2196,6 +2196,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- Web push TTL is how long a push service queues an alert for a device that is off: a long TTL (Lite had 24 h)
+  replays every alert the person already read elsewhere, one by one, when that computer wakes or a browser signs in.
+  Keep it short (2 min, as Cloud), send `sentAt` and let the service worker drop an old push. Test the worker with
+  CDP `ServiceWorker.deliverPushMessage` + `registration.getNotifications()` (`e2e/push-freshness.spec.ts`).
+
 - When the server reads "the words of a message" in more than one way (text, a voice note's transcript), the web
   needs the same helper for every reader (translation request, bubble, Copy): Live translate translated transcripts on
   the server for weeks while the web asked only for `body`. Mirror the server's rule in one exported function.
