@@ -209,11 +209,7 @@ const conversation = (history: Message[], aiUserIds: ReadonlySet<number>): AiCon
       ...(message.reactions?.length
         ? {
             reactions: message.reactions.map((r) => ({
-              by: !r.fromMe
-                ? 'customer'
-                : r.sentByUserId !== null && aiUserIds.has(r.sentByUserId)
-                  ? 'AI'
-                  : 'team',
+              by: reactionBy(r, aiUserIds),
               emoji: r.emoji,
             })),
           }
@@ -3888,4 +3884,13 @@ export function createAiService(
 
 export function initAi(ctx: AppContext) {
   ctx.services.ai = createAiService(ctx);
+}
+
+/** Who reacted, as the agent reads it: the customer, the AI (its own user) or the team. */
+function reactionBy(
+  r: { fromMe: boolean; sentByUserId: number | null },
+  aiUserIds: ReadonlySet<number>,
+): string {
+  if (!r.fromMe) return 'customer';
+  return r.sentByUserId !== null && aiUserIds.has(r.sentByUserId) ? 'AI' : 'team';
 }

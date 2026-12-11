@@ -154,11 +154,7 @@ export function messageDto(m: Message, names: Map<number, string>) {
           reactions: m.reactions.map((r) => ({
             emoji: r.emoji,
             from: r.fromMe ? 'team' : 'customer',
-            sender: r.fromMe
-              ? r.sentByUserId === null
-                ? 'phone'
-                : (names.get(r.sentByUserId) ?? `user ${r.sentByUserId}`)
-              : (r.senderName ?? null),
+            sender: reactorLabel(r, names),
             at: iso(r.at),
           })),
         }
@@ -331,3 +327,13 @@ export const INBOX_TOOLS: readonly ToolDef[] = [
   getStats,
   getActivity,
 ] as ToolDef[];
+
+/** Who reacted, for get_messages: a teammate's name, `phone` (on the linked phone) or the customer's name. */
+function reactorLabel(
+  r: { fromMe: boolean; sentByUserId: number | null; senderName?: string | null },
+  names: Map<number, string>,
+): string | null {
+  if (!r.fromMe) return r.senderName ?? null;
+  if (r.sentByUserId === null) return 'phone';
+  return names.get(r.sentByUserId) ?? `user ${r.sentByUserId}`;
+}

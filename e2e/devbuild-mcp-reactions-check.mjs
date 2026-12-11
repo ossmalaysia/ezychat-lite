@@ -1,16 +1,19 @@
 // Dev Build check for reactions over MCP with a real MCP client (the official SDK client over Streamable
 // HTTP, as AI assistants use it) against a running Dev Build (--fake-wa --mode dev, temp data, fresh setup):
 // a customer reacts 👍, get_messages shows it, react_to_message reacts back, the inbox shows it on the bubble.
-// Usage: node e2e/devbuild-mcp-reactions-check.mjs <port> [screenshotDir]
+// Usage: node e2e/devbuild-mcp-reactions-check.mjs <port> [--shots]  (screenshots in <temp>/ezychat-mcp-reactions)
 // Prints PASS/FAIL per step; never calls a model or a real WhatsApp number.
 import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { chromium } from 'playwright';
 import { apiClient, checker, wait } from './devbuild-client.mjs';
 
 const PORT = Number(process.argv[2] ?? 7490);
-const SHOTS = process.argv[3] ?? null;
+// Screenshots go to one fixed folder under the temp folder (never a path from the command line).
+const SHOTS = process.argv.includes('--shots') ? join(tmpdir(), 'ezychat-mcp-reactions') : null;
 const BASE = `http://127.0.0.1:${PORT}`;
 const CUSTOMER = '60198887755@s.whatsapp.net';
 const { check, finish } = checker();
@@ -158,7 +161,7 @@ if (SHOTS) {
       `${name}: inbox shows 👍 on the price and 🙏 on the question`,
       texts.join(' '),
     );
-    await page.screenshot({ path: `${SHOTS}/mcp-reactions-${name}.png` });
+    await page.screenshot({ path: join(SHOTS, `mcp-reactions-${name}.png`) });
     await ctx.close();
   }
   await browser.close();

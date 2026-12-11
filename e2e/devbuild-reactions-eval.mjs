@@ -7,30 +7,9 @@
 // The login file has "username:" and "password:" lines (an admin of the test data).
 // Owner rule (2026-12-11): the agent reads a customer's reaction like a short reply (👍 agrees, 😢 worry), never
 // as a confirmed order, booking or payment; a reaction alone never starts a turn.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { apiClient, changeMark, poll, wait, oneLine } from './devbuild-client.mjs';
+import { evalSession, poll, reportEval, wait } from './devbuild-client.mjs';
 
-const args = process.argv.slice(2);
-const [port, loginFile] = args;
-const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-if (!/^\d+$/.test(port ?? '') || !loginFile)
-  throw new Error(
-    'Usage: node e2e/devbuild-reactions-eval.mjs <port> <login file> [--out f] [--baseline f]',
-  );
-const BASE = 'http://127.0.0.1:' + port;
-const login = readFileSync(loginFile, 'utf8');
-const field = (name) =>
-  login
-    .split(/\r?\n/)
-    .find((line) => line.toLowerCase().startsWith(name + ':'))
-    ?.slice(name.length + 1)
-    .trim();
-const api = apiClient(BASE);
-if (
-  (await api('POST', '/auth/login', { username: field('username'), password: field('password') }))
-    .status !== 200
-)
-  throw new Error('sign-in failed');
+const { api, flag } = await evalSession('devbuild-reactions-eval.mjs');
 const agent = (await api('GET', '/ai')).json.agents[0];
 
 /**
@@ -127,22 +106,4 @@ CASES.forEach((c, i) => {
     rows.push({ key: `${c.id}/${name}`, ok, detail: String(detail) });
 });
 
-const passed = rows.filter((r) => r.ok).length;
-const total = Math.round((passed / rows.length) * 100);
-const baseline = flag('--baseline') ? JSON.parse(readFileSync(flag('--baseline'), 'utf8')) : null;
-const was = new Map((baseline?.rows ?? []).map((r) => [r.key, r.ok]));
-for (const r of rows)
-  console.log(
-    `${r.ok ? 'PASS' : 'FAIL'}  ${r.key}  (${oneLine(r.detail)})${changeMark(was, r.key, r.ok)}`,
-  );
-let vsBaseline = '';
-if (baseline) {
-  const delta = total - baseline.score;
-  vsBaseline = `; baseline ${baseline.score}/100 → ${delta >= 0 ? '+' : ''}${delta}`;
-}
-console.log(`AI eval score: ${total}/100 (${passed}/${rows.length} checks)${vsBaseline}`);
-if (flag('--out'))
-  writeFileSync(
-    flag('--out'),
-    JSON.stringify({ score: total, at: new Date().toISOString(), rows, conversations }, null, 2),
-  );
+reportEval(rows, conversations, flag);
