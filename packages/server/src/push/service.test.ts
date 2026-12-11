@@ -48,7 +48,11 @@ function setup(fail?: (endpoint: string) => number | null) {
   const sender: PushSender = async (sub, payload) => {
     const code = fail?.(sub.endpoint) ?? null;
     if (code) throw Object.assign(new Error('push failed'), { statusCode: code });
-    sent.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) as Record<string, unknown> });
+    // Every push carries the time it was sent (the service worker drops an old one); the
+    // notification itself is compared without it.
+    const { sentAt, ...rest } = JSON.parse(payload) as Record<string, unknown>;
+    expect(typeof sentAt).toBe('number');
+    sent.push({ endpoint: sub.endpoint, payload: rest });
   };
   const logLines: string[] = [];
   const log = pino({ level: 'debug' }, { write: (line: string) => logLines.push(line) });
