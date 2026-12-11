@@ -73,3 +73,7 @@ EzyChat → Google half anyway.
 - 2026-12-11 (owner): not in Admin → Connectors, which lists only what AI agents can use. It gets its own page,
   Settings → Contact sync (`/admin/contact-sync`), so nobody reads it as an AI connector; no connector-list entry.
   The API stays under `/api/connectors/google-contacts/*`.
+- 2026-12-11 (owner confirmed the mock): web UI as in docs/features/google-contacts/ (`admin/ContactSyncPage.tsx`,
+  Overview / Settings tabs, Sync now, Disconnect confirm). Customer details shows one line from
+  `GET /api/chats/:jid/google-contact` (any teammate who may open the chat; which fields came from Google, never
+  the contact itself).

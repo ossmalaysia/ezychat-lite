@@ -616,6 +616,11 @@
       "lid": "ID WhatsApp",
       "copyLid": "Salin ID WhatsApp",
       "copied": "ID WhatsApp disalin"
+    },
+    "google": {
+      "saved": "Disimpan dalam Google Contacts oleh {{product}}",
+      "from": "Daripada Google Contacts: {{fields}}",
+      "linked": "Dipautkan ke Google Contacts"
     }
   },
   "groupInfo": {

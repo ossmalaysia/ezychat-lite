@@ -357,6 +357,8 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Multi-agent process
 
+- Create a feature workbook only with `node scripts/build-summary.mjs record …`: it names the file after the branch with `/` → `__` (`claude__x.md`); a hand-made `claude-x.md` leaves two workbooks and the summary reads the empty one.
+
 - Merge `origin/main` before you create a feature mock folder, and again before its PR: two branches that clone a
   mock at the same time take the same `creationOrder`, both apply the five-folder retention to the same oldest
   folder, and the merge gives hundreds of rename conflicts. Then keep both new folders, renumber yours, keep main's
@@ -2185,6 +2187,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A provider mode whose request format is undocumented for a content type (ChatGPT backend and PDFs) gets a text fallback, never a guessed part type.
 
 ## Desktop and web UI
+
+- A new admin page in `ADMIN_NAV` also goes into `WEB_EXTENSION_ADMIN_SECTIONS` (extensions API, pinned by `extensions.test.tsx`) and a group of `settingsHomeGroups`, or phones list it under More.
 
 - A component of the app shell that starts to use a context (`useQueryClient`, a provider hook) breaks every test
   that renders the shell without it, and an error boundary hides the crash from most of them. Before the push, search

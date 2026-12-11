@@ -10,7 +10,8 @@
     "audit": "Audit",
     "connectors": "Connectors",
     "reports": "Reports",
-    "safety": "Safety"
+    "safety": "Safety",
+    "contactSync": "Contact sync"
   },
   "layout": {
     "footer": "Admin tools and support",
@@ -3422,5 +3423,67 @@
     "unsupportedOs": "Nightly updates work on Windows for now. Install new versions from About.",
     "editionUnsupported": "Nightly updates are not ready for this edition yet. Install new versions from About.",
     "timeZone": "Time zone: {{zone}}"
+  },
+  "contactSync": {
+    "title": "Contact sync",
+    "intro": "Keep your customers and your phone's contacts in step. A sync only: AI agents never use it.",
+    "name": "Google Contacts",
+    "long": "Sign in with one Google account. {{product}} matches each customer to the Google contact with the same phone number, and keeps both sides filled in.",
+    "ways": {
+      "fromGoogle": "From Google Contacts",
+      "fromGoogleHint": "Empty customer details (name, company, email, address) are filled from the Google contact with the same number.",
+      "toGoogle": "To Google Contacts",
+      "toGoogleHint": "When your team names a customer, {{product}} saves them to Google Contacts, in a group called “EzyChat”. An existing contact only gets its empty fields filled."
+    },
+    "never": "Nothing is ever overwritten or deleted, on either side. A number that two Google contacts share is left alone.",
+    "notAi": "This is a sync between {{product}} and Google. AI agents cannot read or change your Google Contacts.",
+    "accountDescription": "One Google account for the whole app. Usually the business account whose phone holds your customers.",
+    "what1": "Fills empty customer details from your Google contacts.",
+    "what2": "Saves customers your team names to Google Contacts.",
+    "what3": "Runs every few hours, and when you press Sync now.",
+    "connect": "Connect Google Contacts",
+    "connectHint": "Google's sign-in opens on the computer that runs {{product}}.",
+    "connectedToast": "Google Contacts connected. The first sync has started.",
+    "expiredBody": "Google ended this sign-in. Sync stops until you sign in again. Nothing is lost.",
+    "unavailableTitle": "Can't reach Google",
+    "unavailableBody": "{{product}} will try again at the next sync. Customer details stay as they are.",
+    "whoIsSaved": "Choose which customers are saved to Google.",
+    "disconnectTitle": "Disconnect Google Contacts?",
+    "disconnectBody": "{{product}} deletes everything it read from Google, and removes customer details that came from Google and nobody changed. Contacts {{product}} saved in Google stay in Google. Details your team typed stay in {{product}}.",
+    "disconnected": "Google Contacts disconnected",
+    "privacy1": "{{product}} reads only the name, company, email, address and phone numbers of your Google contacts. Chats and messages never go to Google.",
+    "privacy2": "The sign-in is stored encrypted on this computer. Disconnect deletes everything {{product}} read from Google.",
+    "privacy3": "The activity log keeps counts only, never names or numbers.",
+    "sync": {
+      "never": "Not synced yet.",
+      "running": "Syncing with Google…",
+      "last": "Last sync {{when}}",
+      "read_one": "{{count}} contact read",
+      "read_other": "{{count}} contacts read",
+      "filled_one": "{{count}} customer filled in",
+      "filled_other": "{{count}} customers filled in",
+      "saved_one": "{{count}} saved to Google",
+      "saved_other": "{{count}} saved to Google",
+      "ambiguous_one": "{{count}} number is in two Google contacts: fix it in Google to link it.",
+      "ambiguous_other": "{{count}} numbers are in two Google contacts: fix them in Google to link them.",
+      "failed": "The last sync {{when}} could not reach Google.",
+      "failedToast": "Could not reach Google. {{product}} will try again.",
+      "done": "Sync finished.",
+      "schedule": "Syncs every {{hours}} hours and after your team saves customer details.",
+      "now": "Sync now"
+    },
+    "settings": {
+      "notConnected": "Connect Google Contacts first",
+      "notConnectedHint": "Sign in with Google on the Overview tab.",
+      "title": "Save to Google Contacts",
+      "description": "Which customers {{product}} adds to Google Contacts.",
+      "saveNamed": "Customers your team names",
+      "saveNamedHint": "When someone saves a name in customer details.",
+      "saveEvery": "Every new chat",
+      "saveEveryHint": "Also people nobody named yet, under their WhatsApp name. Your Google Contacts can fill up fast.",
+      "group": "New contacts go into the “EzyChat” group in Google Contacts.",
+      "save": "Save",
+      "saved": "Saved."
+    }
   }
 }

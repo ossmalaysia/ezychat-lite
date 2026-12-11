@@ -616,6 +616,11 @@
       "lid": "WhatsApp ID",
       "copyLid": "复制 WhatsApp ID",
       "copied": "已复制 WhatsApp ID"
+    },
+    "google": {
+      "saved": "已由 {{product}} 保存到 Google 通讯录",
+      "from": "来自 Google 通讯录：{{fields}}",
+      "linked": "已关联 Google 通讯录"
     }
   },
   "groupInfo": {

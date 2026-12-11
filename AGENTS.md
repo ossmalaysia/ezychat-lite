@@ -552,7 +552,9 @@ name match; a number two contacts share is skipped); EzyChat → Google saves a 
 teammate saves Customer details (`customers/service.ts#save` → `profileSaved`): fills only empty Google fields
 (etag-guarded) or creates the contact in the "EzyChat" group. Never overwrites or deletes on either side; a contact
 deleted in Google is never re-created. Logs and audit carry counts only. `--fake-wa` without a Google app uses
-`FakeGooglePeople` (`/api/dev/fake-google-contacts*`).
+`FakeGooglePeople` (`/api/dev/fake-google-contacts*`). Web: `admin/ContactSyncPage.tsx` (`/admin/contact-sync`,
+`api/contact-sync.ts`) and the Customer details line `GoogleContactLine` (`GET /api/chats/:jid/google-contact`, any
+teammate who may open the chat: which fields came from Google). Dev Build check `e2e/devbuild-contact-sync-check.mjs`.
 **SQL Account** (design `docs/features/sql-accounting/design.md`, beta, untested against a real SQL Account API).
 Core built-in connector for SQL Account (eStream) through its API service (API Link, a paid module): HTTPS only to
 `api.sql.my` (eStream's Postman collection; a saved `<32 hex>.sql.my` stays accepted) via the `connectors/mcp/net.ts` guard (no private address, no redirect, 10 s, 1 MB,
