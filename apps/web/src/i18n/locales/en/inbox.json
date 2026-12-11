@@ -624,7 +624,8 @@
     "google": {
       "saved": "Saved in Google Contacts by {{product}}",
       "from": "From Google Contacts: {{fields}}",
-      "linked": "Linked to Google Contacts"
+      "linked": "Linked to Google Contacts",
+      "separator": ", "
     }
   },
   "groupInfo": {

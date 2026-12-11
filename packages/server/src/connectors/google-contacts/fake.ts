@@ -46,6 +46,8 @@ export class FakeGooglePeople extends FakeGoogleAuth {
   private version = 0;
   /** Tests: runs as an update arrives (e.g. a change made in Google meanwhile). */
   beforeUpdate: ((resourceName: string) => void) | null = null;
+  /** Tests: awaited as a new contact arrives (e.g. to hold a save while Disconnect starts). */
+  beforeCreate: (() => Promise<void>) | null = null;
   /** Sync tokens older than this answer 400 (Google: EXPIRED_SYNC_TOKEN). */
   private oldestToken = 0;
 
@@ -173,6 +175,13 @@ export class FakeGooglePeople extends FakeGoogleAuth {
       });
     }
     if (path === '/people:createContact' && method === 'POST') {
+      await this.beforeCreate?.();
+      const groups = (Array.isArray(body.memberships) ? (body.memberships as Body[]) : []).map(
+        (m) => (m.contactGroupMembership as Body | undefined)?.contactGroupResourceName,
+      );
+      // Google refuses a membership of a group that no longer exists.
+      if (groups.some((g) => typeof g === 'string' && !this.groups.has(g)))
+        return json(400, { error: { code: 400 } });
       const c = this.add({});
       this.write(c, body, null);
       for (const m of Array.isArray(body.memberships) ? (body.memberships as Body[]) : []) {

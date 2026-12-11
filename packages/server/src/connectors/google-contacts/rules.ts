@@ -51,10 +51,13 @@ export function phoneIndex(contacts: Array<{ resourceName: string; digits: strin
   return { byPhone, ambiguous };
 }
 
+/** In `filled`: a value Google gave that a teammate cleared on purpose. Google never fills it again. */
+export const CLEARED = '';
+
 /**
  * What Google may write into one customer's details. A field is set when it is empty in EzyChat, or
  * when EzyChat still holds the value Google gave last time and Google changed it. A value a teammate
- * changed is theirs from then on (it leaves `filled`).
+ * changed is theirs from then on (it leaves `filled`); one a teammate cleared stays empty (`CLEARED`).
  */
 export function planFill(
   profile: Profile,
@@ -66,7 +69,18 @@ export function planFill(
   for (const field of GOOGLE_CONTACT_FIELDS) {
     const current = profile[field]?.trim() || null;
     const given = filled[field];
-    if (given !== undefined && current !== given) delete next[field];
+    if (given === CLEARED) {
+      // Cleared by a teammate: stays empty; a value they type later is theirs.
+      if (current !== null) delete next[field];
+      continue;
+    }
+    if (given !== undefined && current !== given) {
+      if (current === null) {
+        next[field] = CLEARED;
+        continue;
+      }
+      delete next[field];
+    }
     const value = google[field]?.trim() || null;
     if (!value) continue;
     if (current === null || (given !== undefined && current === given && value !== current)) {
@@ -103,6 +117,6 @@ export function newContact(profile: Profile, whatsappName: string | null): Parti
  */
 export function untouchedFilled(profile: Profile, filled: Filled): GoogleContactField[] {
   return GOOGLE_CONTACT_FIELDS.filter(
-    (f) => filled[f] !== undefined && (profile[f]?.trim() || null) === filled[f],
+    (f) => !!filled[f] && (profile[f]?.trim() || null) === filled[f],
   );
 }

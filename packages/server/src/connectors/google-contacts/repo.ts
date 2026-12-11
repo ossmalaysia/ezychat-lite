@@ -150,9 +150,16 @@ export function saveLink(
   });
 }
 
-/** Disconnect: every row read from Google or linked to it goes (Workspace AI Tools Addendum §2(d)). */
+/**
+ * Disconnect: every row read from Google or linked to it goes (Workspace AI Tools Addendum §2(d)).
+ * Only a bare marker stays for a chat whose contact was deleted in Google (chat key, no Google id or
+ * value), so a later sign-in never creates that contact again.
+ */
 export function forgetAll(db: DB): void {
-  db.prepare('DELETE FROM google_contact_links').run();
+  db.prepare('DELETE FROM google_contact_links WHERE gone = 0').run();
+  db.prepare(
+    "UPDATE google_contact_links SET resource_name = '', filled = '{}', created_by_ezychat = 0",
+  ).run();
   db.prepare('DELETE FROM google_contacts').run();
 }
 
@@ -176,6 +183,14 @@ export function directChats(db: DB, jids?: readonly string[]): DirectChat[] {
     const phone = r.phone.replace(/\D/g, '');
     return phone ? [{ jid: r.jid, phone, inboxId: r.inbox_id ?? 1, whatsappName: r.wa_name }] : [];
   });
+}
+
+/** The time of a chat's first stored message, or null. */
+export function firstMessageAt(db: DB, chatJid: string): number | null {
+  const r = db
+    .prepare('SELECT MIN(timestamp) AS at FROM messages WHERE chat_jid = ?')
+    .get(chatJid) as { at: number | null };
+  return r.at;
 }
 
 /** The country a local Google number (leading 0) gets: the first inbox's own number's, else Malaysia. */

@@ -620,7 +620,8 @@
     "google": {
       "saved": "Disimpan dalam Google Contacts oleh {{product}}",
       "from": "Daripada Google Contacts: {{fields}}",
-      "linked": "Dipautkan ke Google Contacts"
+      "linked": "Dipautkan ke Google Contacts",
+      "separator": ", "
     }
   },
   "groupInfo": {

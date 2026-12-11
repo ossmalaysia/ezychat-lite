@@ -602,13 +602,14 @@ function CustomerForm({
  * values came from Google, or that EzyChat saved the customer to Google Contacts. Nothing otherwise.
  */
 export function GoogleContactLine({ jid }: Readonly<{ jid: string }>) {
-  const { t } = useTranslation('inbox');
+  const { t, i18n } = useTranslation('inbox');
   const link = useGoogleContactLink(jid).data;
   if (!link?.linked) return null;
-  const fields = link.fromGoogle.map((f) => t(`customer.${f}`).toLocaleLowerCase());
+  const fields = link.fromGoogle.map((f) => t(`customer.${f}`).toLocaleLowerCase(i18n.language));
   let text = t('customer.google.linked');
   if (link.createdByEzyChat) text = t('customer.google.saved');
-  else if (fields.length) text = t('customer.google.from', { fields: fields.join(', ') });
+  else if (fields.length)
+    text = t('customer.google.from', { fields: fields.join(t('customer.google.separator')) });
   return (
     <p
       className="flex items-start gap-1.5 text-xs text-muted-foreground"

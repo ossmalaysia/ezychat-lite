@@ -1383,6 +1383,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- A sync that saves in the background (timer, events, Sync now) keeps one save loop at a time (chain every start on
+  the running promise, never a second loop on the same queue), and its Disconnect first blocks new saves and awaits
+  the running sync and loop before it deletes what came from the outside service; else a reply that lands after the
+  delete writes the data back. Test it with a fake that holds the reply until Disconnect has started.
 - A flow that must finish on 127.0.0.1 (Google sign-in callback, Google's file picker) cannot be started from a
   remote or LAN browser: the page opened a tab on the visitor's own 127.0.0.1 ("refused to connect"). Decide "on this
   computer" on the server with the same `isHostRequest` rule as the host-only routes, send it as `onThisComputer`

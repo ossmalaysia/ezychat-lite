@@ -11,19 +11,25 @@ Read this before changing the sync, and add a decision line when you change a ru
   token; when Google refuses an old token, about 7 days, the run reads everything again). A contact is
   matched to a direct chat **by phone number only** (digits, E.164; a local `0…` number gets the first
   inbox's country, else +60). It fills **empty** Customer details (name, company, email, address). A value
-  Google filled follows later changes in Google only while nobody in the team changed it.
+  Google filled follows later changes in Google only while nobody in the team changed it; one a teammate
+  cleared stays empty (marked `CLEARED` in the link) until they type their own.
 - **EzyChat → Google.** When a teammate saves Customer details (`customers/service.ts#save`), and on each
   run, a customer with a name (setting "Save named customers", on) or every new direct chat (setting "Save
-  every new chat", off) is saved to Google: an existing contact with that number only gets its **empty**
+  every new chat", off; only chats whose first message came after the switch was turned on, setting
+  `google_contacts_every_chat_since`, never the old history) is saved to Google: an existing contact with that number only gets its **empty**
   fields filled (etag-guarded, one re-read on a conflict); otherwise a new contact is created with the
-  number, in the contact group **"EzyChat"** (name from Customer details, else the WhatsApp name).
+  number, in the contact group **"EzyChat"** (name from Customer details, else the WhatsApp name). When
+  Google refuses the saved group (deleted or renamed there), it is looked up or made again once.
 - **Never** an overwrite of a value on either side, never a delete on either side. A number two Google
   contacts share is ambiguous: not matched, and EzyChat adds no third contact. A contact deleted in Google
-  is never created again from EzyChat (the link is kept as `gone`).
+  is never created again from EzyChat (the link is kept as `gone`; after Disconnect only the chat key stays,
+  without the Google id or any value).
 - When: a sync starts right after sign-in, a minute after start, then every 6 hours; **Sync now** (admins).
-  Writes to Google run one at a time (Google's rule for contact changes), at most 200 a run.
+  Writes to Google run one at a time (Google's rule for contact changes; one save loop at a time), at most
+  200 a run; a customer whose save failed because Google was unreachable waits for the next run.
 - **Disconnect** deletes everything read from Google (`google_contacts`, `google_contact_links`, the sync
-  token) and clears the Customer details values Google filled that nobody changed since. What EzyChat saved
+  token) and clears the Customer details values Google filled that nobody changed since. It first stops
+  new saves and waits for a sync or save in progress, so nothing is written back after it. What EzyChat saved
   in Google stays in Google.
 
 ## Why it is a system sync, not an AI tool
@@ -77,3 +83,6 @@ EzyChat → Google half anyway.
   Overview / Settings tabs, Sync now, Disconnect confirm). Customer details shows one line from
   `GET /api/chats/:jid/google-contact` (any teammate who may open the chat; which fields came from Google, never
   the contact itself).
+- 2026-12-11 (code review before merge): one save loop at a time; Disconnect waits for it; a cleared value stays
+  cleared; "Save every new chat" never uploads old chats; the "EzyChat" group is found again when deleted in Google;
+  a failed save is retried next run; a deleted-in-Google marker (chat key only) survives Disconnect.

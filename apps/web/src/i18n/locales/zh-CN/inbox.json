@@ -620,7 +620,8 @@
     "google": {
       "saved": "已由 {{product}} 保存到 Google 通讯录",
       "from": "来自 Google 通讯录：{{fields}}",
-      "linked": "已关联 Google 通讯录"
+      "linked": "已关联 Google 通讯录",
+      "separator": "、"
     }
   },
   "groupInfo": {

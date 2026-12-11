@@ -48,7 +48,7 @@ const fake = () => service().fake as FakeGooglePeople;
 const profile = (jid: string) => new CustomerRepo(t.ctx.db).get(jid);
 const enc = encodeURIComponent;
 
-async function incoming(chatJid: string, senderName: string) {
+async function incoming(chatJid: string, senderName: string, at = Date.now() + seq) {
   seq += 1;
   await getMessages(t.ctx).ingest(
     {
@@ -60,7 +60,7 @@ async function incoming(chatJid: string, senderName: string) {
       type: 'text',
       body: 'hi',
       quotedId: null,
-      timestamp: Date.now() + seq,
+      timestamp: at,
       media: null,
     },
     'live',
@@ -341,6 +341,64 @@ describe('Google Contacts sync', () => {
     expect(contactWith('60177770000')).toMatchObject({ name: 'Ali Hassan' });
   });
 
+  it('"every new chat" saves only chats that start after it was switched on, once each', async () => {
+    const { admin } = await setUp();
+    const OLD = '60177771111@s.whatsapp.net';
+    await incoming(OLD, 'Old Customer', Date.now() - 86_400_000);
+    await connectAndSync(admin);
+    await req().put(`${BASE}/settings`, admin, { saveNamed: true, saveEveryChat: true });
+    // An old chat writing again, and the next sync: the history is never uploaded.
+    await incoming(OLD, 'Old Customer');
+    await service().sync();
+    expect(contactWith('60177771111')).toBeUndefined();
+    // A new chat while a sync runs: one contact, never two.
+    await incoming(NEW, 'Ali Hassan');
+    await Promise.all([service().sync(), settle()]);
+    const made = [...fake().contacts.values()].filter((c) =>
+      c.phones.some((p) => p.endsWith('177770000')),
+    );
+    expect(made).toHaveLength(1);
+    // Switched off and on again: the time moves, old chats stay out.
+    await req().put(`${BASE}/settings`, admin, { saveNamed: true, saveEveryChat: false });
+    await req().put(`${BASE}/settings`, admin, { saveNamed: true, saveEveryChat: true });
+    await service().sync();
+    expect(contactWith('60177771111')).toBeUndefined();
+  });
+
+  it('finds the EzyChat group again when it was deleted in Google', async () => {
+    const { admin } = await setUp();
+    await incoming(NEW, 'Someone');
+    await connectAndSync(admin);
+    await saveProfile(NEW, admin, { name: 'Farah' });
+    await settle();
+    const [first] = [...fake().groups.keys()];
+    fake().groups.clear();
+    const OTHER = '60177772222@s.whatsapp.net';
+    await incoming(OTHER, 'Other');
+    await saveProfile(OTHER, admin, { name: 'Other Person' });
+    await settle();
+    const created = contactWith('60177772222')!;
+    expect(created).toMatchObject({ name: 'Other Person' });
+    expect([...fake().groups.values()]).toEqual(['EzyChat']);
+    expect(created.groups).toEqual([...fake().groups.keys()]);
+    expect(created.groups).not.toContain(first);
+  });
+
+  it('keeps a change for Google while Google is unreachable, and saves it on the next run', async () => {
+    const { admin } = await setUp();
+    await incoming(TAN, 'Tan WA');
+    await connectAndSync(admin);
+    const tan = contactWith('60128881234')!;
+    await req().post('/api/dev/fake-google-contacts', admin, { state: 'unavailable' });
+    await saveProfile(TAN, admin, { name: 'Tan', company: 'Tan Trading' });
+    await vi.waitFor(() => expect(service().status().syncing).toBe(false));
+    await settle();
+    expect(fake().contacts.get(tan.resourceName)!.company ?? null).toBeNull();
+    await req().post('/api/dev/fake-google-contacts', admin, { state: 'ok' });
+    await settle();
+    expect(fake().contacts.get(tan.resourceName)).toMatchObject({ company: 'Tan Trading' });
+  });
+
   it('stops while Google is unreachable and reports the failed run', async () => {
     const { admin } = await setUp();
     await connectAndSync(admin);
@@ -375,6 +433,49 @@ describe('Google Contacts sync', () => {
       .prepare("SELECT meta FROM audit_log WHERE action = 'google_contacts.forget'")
       .get() as { meta: string };
     expect(JSON.parse(forget.meta)).toEqual({ cleared: 2 });
+  });
+
+  it('disconnect waits for a save in progress, so nothing from Google is written back after it', async () => {
+    const { admin } = await setUp();
+    await incoming(NEW, 'Someone');
+    await connectAndSync(admin);
+    // Google answers the new contact only after Disconnect has started.
+    let creating!: () => void;
+    const created = new Promise<void>((resolve) => (creating = resolve));
+    let release!: () => void;
+    fake().beforeCreate = () => {
+      creating();
+      return new Promise<void>((resolve) => (release = resolve));
+    };
+    await saveProfile(NEW, admin, { name: 'Farah' });
+    await created;
+    const disconnecting = req().post(`${BASE}/disconnect`, admin);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    expect((await disconnecting).statusCode).toBe(200);
+    // Let a save that Disconnect did not wait for finish before counting.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const count = (table: string) =>
+      (t.ctx.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    expect(count('google_contacts')).toBe(0);
+    expect(count('google_contact_links')).toBe(0);
+  });
+
+  it('a contact deleted in Google is not created again after a new sign-in', async () => {
+    const { admin } = await setUp();
+    await incoming(TAN, 'Tan WA');
+    await connectAndSync(admin);
+    await saveProfile(TAN, admin, { name: 'Tan' });
+    await settle();
+    fake().remove(contactWith('60128881234')!.resourceName);
+    await service().sync();
+    await req().post(`${BASE}/disconnect`, admin);
+    // Only a bare marker stays: no Google id, no Google value.
+    expect(link(t.ctx.db, TAN)).toMatchObject({ resourceName: '', filled: {}, gone: true });
+    await connectAndSync(admin);
+    await saveProfile(TAN, admin, { name: 'Tan Ah Kow' });
+    await settle();
+    expect(contactWith('60128881234')).toBeUndefined();
   });
 });
 

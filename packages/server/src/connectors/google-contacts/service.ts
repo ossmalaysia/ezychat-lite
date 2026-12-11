@@ -45,6 +45,7 @@ import {
   cachedContacts,
   defaultCountry,
   directChats,
+  firstMessageAt,
   forgetAll,
   forgetContact,
   link,
@@ -75,6 +76,8 @@ export const TOKENS_SETTING = 'google_contacts_tokens';
 export const PROBLEM_SETTING = 'google_contacts_problem';
 export const SETTINGS_SETTING = 'google_contacts_settings';
 export const SYNC_SETTING = 'google_contacts_sync';
+/** When "save every new chat" was switched on: only chats that start after it are saved. */
+export const EVERY_CHAT_SINCE_SETTING = 'google_contacts_every_chat_since';
 export const FAKE_CONSENT_PATH = '/api/dev/fake-google-contacts/consent';
 export const GROUP_NAME = 'EzyChat';
 export const SYNC_EVERY_MS = 6 * 60 * 60_000;
@@ -144,9 +147,11 @@ export function createGoogleContactsService(
   });
 
   let running: Promise<GoogleContactsSyncResult | null> | null = null;
-  let draining: Promise<void> | null = null;
+  let draining: Promise<number> | null = null;
   const queue = new Set<string>();
   let closed = false;
+  /** Set while Disconnect runs: nothing new is read or saved until it is done. */
+  let disconnecting = false;
   let timer: NodeJS.Timeout | undefined;
   let nextSyncAt: number | null = null;
 
@@ -162,7 +167,7 @@ export function createGoogleContactsService(
     ctx.settings.set(SYNC_SETTING, { ...readState(), ...change });
   const settings = (): GoogleContactsSettings =>
     GoogleContactsSettings.parse(ctx.settings.get<unknown>(SETTINGS_SETTING, null) ?? {});
-  const open = () => !closed && ctx.access.state().open;
+  const open = () => !closed && !disconnecting && ctx.access.state().open;
   const country = () => defaultCountry(ctx.db);
 
   function schedule(delay: number) {
@@ -256,14 +261,23 @@ export function createGoogleContactsService(
   }
 
   /** May EzyChat write this customer to Google? */
-  function eligible(profile: Profile): boolean {
+  function eligible(chatJid: string, profile: Profile): boolean {
     const s = settings();
-    return s.saveEveryChat || (s.saveNamed && !!profile.name?.trim());
+    if (s.saveNamed && !!profile.name?.trim()) return true;
+    if (!s.saveEveryChat) return false;
+    // "Every new chat": only chats that started after the switch was turned on, never the history.
+    const since = ctx.settings.get<number | null>(EVERY_CHAT_SINCE_SETTING, null);
+    const first = firstMessageAt(ctx.db, chatJid);
+    return since !== null && first !== null && first >= since;
   }
 
   async function groupResource(): Promise<string | null> {
     const state = readState();
     if (state.group) return state.group;
+    return lookUpGroup();
+  }
+
+  async function lookUpGroup(): Promise<string | null> {
     try {
       const group = await account.withToken((token) => client!.group(token, GROUP_NAME));
       writeState({ group });
@@ -306,7 +320,7 @@ export function createGoogleContactsService(
     const chat = directChats(ctx.db, [chatJid])[0];
     if (!chat) return false;
     const profile = profileOf(customers.get(chat.jid));
-    if (!eligible(profile)) return false;
+    if (!eligible(chat.jid, profile)) return false;
     let l = link(ctx.db, chat.jid);
     if (l?.gone) return false; // deleted in Google on purpose: never brought back
     if (!l) {
@@ -322,14 +336,24 @@ export function createGoogleContactsService(
     }
     if (l) return fillGoogle(l.resourceName, profile, new Set(Object.keys(l.filled)));
     const values = newContact(profile, chat.whatsappName);
-    const group = await groupResource();
-    const body = {
+    const bodyWith = (group: string | null) => ({
       ...personBody(values, chat.phone),
       ...(group
         ? { memberships: [{ contactGroupMembership: { contactGroupResourceName: group } }] }
         : {}),
-    };
-    const person = await account.withToken((token) => client!.create(token, body));
+    });
+    const group = await groupResource();
+    let person: Person;
+    try {
+      person = await account.withToken((token) => client!.create(token, bodyWith(group)));
+    } catch (error) {
+      // The saved "EzyChat" group was deleted or renamed in Google: find (or make) it again, once.
+      if (!group || !(error instanceof GoogleError && error.kind === 'rejected')) throw error;
+      writeState({ group: null });
+      const again = await lookUpGroup();
+      person = await account.withToken((token) => client!.create(token, bodyWith(again)));
+    }
+    if (disconnecting) return false;
     saveContact(ctx.db, person, personDigits(person, country()), now());
     saveLink(
       ctx.db,
@@ -351,21 +375,39 @@ export function createGoogleContactsService(
           { event: 'google_contacts_push_failed', status: (error as GoogleError)?.status ?? null },
           'Google Contacts save failed',
         );
-        if (!(error instanceof GoogleError && error.kind === 'rejected')) break;
+        if (!(error instanceof GoogleError && error.kind === 'rejected')) {
+          // Google unreachable or sign-in expired: this customer waits for the next run.
+          queue.add(jid);
+          break;
+        }
       }
     }
     return saved;
   }
 
+  /** One drain at a time: a new one starts only after the one running ends. */
+  function runDrain(): Promise<number> {
+    const next = (draining ?? Promise.resolve(0))
+      .catch(() => 0)
+      .then(() => drain())
+      .then((saved) => {
+        emitChanged();
+        return saved;
+      });
+    const tracked = next.finally(() => {
+      if (draining === tracked) draining = null;
+    });
+    draining = tracked;
+    return next;
+  }
+
   function kickDrain() {
-    if (draining || !queue.size) return;
-    draining = drain()
+    if (!queue.size || disconnecting) return;
+    void runDrain()
       .then((saved) => {
         if (saved) log.info({ event: 'google_contacts_saved', saved }, 'Google Contacts saved');
       })
-      .finally(() => {
-        draining = null;
-      });
+      .catch(() => null);
   }
 
   function emitChanged() {
@@ -378,7 +420,7 @@ export function createGoogleContactsService(
   }
 
   const onMessage = ({ chat }: { chat: { jid: string; type: string } }) => {
-    if (chat.type !== 'dm' || !settings().saveEveryChat || !linked()) return;
+    if (chat.type !== 'dm' || !settings().saveEveryChat || !linked() || disconnecting) return;
     if (link(ctx.db, chat.jid)) return;
     queue.add(chat.jid);
     kickDrain();
@@ -420,6 +462,8 @@ export function createGoogleContactsService(
       const before = settings();
       const after = GoogleContactsSettings.parse(next);
       ctx.settings.set(SETTINGS_SETTING, after);
+      if (after.saveEveryChat !== before.saveEveryChat)
+        ctx.settings.set(EVERY_CHAT_SINCE_SETTING, after.saveEveryChat ? now() : null);
       if (JSON.stringify(before) !== JSON.stringify(after))
         audit(ctx.db, {
           userId: actor.userId,
@@ -435,14 +479,14 @@ export function createGoogleContactsService(
       const l = link(ctx.db, chatJid);
       return {
         linked: !!l && !l.gone,
-        fromGoogle: l ? GOOGLE_CONTACT_FIELDS.filter((f) => l.filled[f] !== undefined) : [],
+        fromGoogle: l && !l.gone ? GOOGLE_CONTACT_FIELDS.filter((f) => !!l.filled[f]) : [],
         createdByEzyChat: !!l?.createdByEzyChat,
       };
     },
 
     /** A teammate saved Customer details of these chats: save them to Google (in the background). */
     profileSaved(chatJids: readonly string[]) {
-      if (!linked()) return;
+      if (!linked() || disconnecting) return;
       for (const jid of chatJids) queue.add(jid);
       kickDrain();
     },
@@ -480,9 +524,9 @@ export function createGoogleContactsService(
           emitChanged();
           // Customers to save to Google: named ones (or every chat) not linked yet.
           for (const chat of directChats(ctx.db))
-            if (!link(ctx.db, chat.jid) && eligible(profileOf(customers.get(chat.jid))))
+            if (!link(ctx.db, chat.jid) && eligible(chat.jid, profileOf(customers.get(chat.jid))))
               queue.add(chat.jid);
-          const saved = await (draining ?? Promise.resolve()).then(() => drain());
+          const saved = await runDrain();
           const result: GoogleContactsSyncResult = {
             at,
             ok: true,
@@ -537,38 +581,12 @@ export function createGoogleContactsService(
      * details values Google filled that nobody changed since. What EzyChat saved in Google stays there.
      */
     async disconnect(actor: { userId: number; ip: string | null }): Promise<void> {
-      queue.clear();
-      await running?.catch(() => null);
-      let cleared = 0;
-      ctx.db.transaction(() => {
-        for (const l of links(ctx.db)) {
-          const current = customers.get(l.chatJid);
-          if (!current) continue;
-          const fields = untouchedFilled(profileOf(current), l.filled);
-          if (!fields.length) continue;
-          const next: ProfileFields = {
-            name: current.name,
-            company: current.company,
-            email: current.email,
-            otherPhone: current.otherPhone,
-            address: current.address,
-          };
-          for (const f of fields) next[f] = null;
-          customers.save(l.chatJid, next, customers.tags(l.chatJid), actor.userId, now());
-          changedChats.add(l.chatJid);
-          cleared++;
-        }
-        forgetAll(ctx.db);
-        ctx.settings.set(SYNC_SETTING, null);
-      })();
-      emitChanged();
-      audit(ctx.db, {
-        userId: actor.userId,
-        action: 'google_contacts.forget',
-        ip: actor.ip,
-        meta: { cleared },
-      });
-      await account.disconnect(actor);
+      disconnecting = true;
+      try {
+        await forget(actor);
+      } finally {
+        disconnecting = false;
+      }
     },
 
     shutdown() {
@@ -579,6 +597,44 @@ export function createGoogleContactsService(
       account.shutdown();
     },
   };
+
+  /** Disconnect's work, after every running sync and save has ended (nothing writes back after it). */
+  async function forget(actor: { userId: number; ip: string | null }): Promise<void> {
+    queue.clear();
+    await running?.catch(() => null);
+    await draining?.catch(() => 0);
+    queue.clear();
+    let cleared = 0;
+    ctx.db.transaction(() => {
+      for (const l of links(ctx.db)) {
+        const current = customers.get(l.chatJid);
+        if (!current) continue;
+        const fields = untouchedFilled(profileOf(current), l.filled);
+        if (!fields.length) continue;
+        const next: ProfileFields = {
+          name: current.name,
+          company: current.company,
+          email: current.email,
+          otherPhone: current.otherPhone,
+          address: current.address,
+        };
+        for (const f of fields) next[f] = null;
+        customers.save(l.chatJid, next, customers.tags(l.chatJid), actor.userId, now());
+        changedChats.add(l.chatJid);
+        cleared++;
+      }
+      forgetAll(ctx.db);
+      ctx.settings.set(SYNC_SETTING, null);
+    })();
+    emitChanged();
+    audit(ctx.db, {
+      userId: actor.userId,
+      action: 'google_contacts.forget',
+      ip: actor.ip,
+      meta: { cleared },
+    });
+    await account.disconnect(actor);
+  }
 
   if (account.tokens()) schedule(FIRST_SYNC_DELAY_MS);
   return service;

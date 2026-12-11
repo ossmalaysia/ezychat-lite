@@ -5,6 +5,7 @@ import {
   personDigits,
   phoneDigits,
   phoneIndex,
+  CLEARED,
   planFill,
   planPush,
   untouchedFilled,
@@ -69,6 +70,23 @@ describe('Google Contacts rules', () => {
     expect(planFill({ ...blank, name: 'Aisyah' }, { name: 'Aisyah' }, nameOnly).set).toEqual({});
     // Empty in Google: nothing to write.
     expect(planFill(blank, {}, { ...blank, name: '  ' }).set).toEqual({});
+  });
+
+  it('never fills again a value a teammate cleared, until they type their own', () => {
+    // Cleared here: marked, and Google's value is not written back.
+    const cleared = planFill(blank, { email: 'old@x.com' }, { ...blank, email: 'old@x.com' });
+    expect(cleared).toEqual({ set: {}, filled: { email: CLEARED } });
+    // Next run: still cleared, even when Google changes it.
+    expect(planFill(blank, cleared.filled, { ...blank, email: 'new@x.com' })).toEqual({
+      set: {},
+      filled: { email: CLEARED },
+    });
+    // A value the teammate typed is theirs: the mark goes, Google never writes it.
+    expect(
+      planFill({ ...blank, email: 'me@x.com' }, cleared.filled, { ...blank, email: 'new@x.com' }),
+    ).toEqual({ set: {}, filled: {} });
+    // Disconnect does not count a cleared mark as a Google value.
+    expect(untouchedFilled(blank, { email: CLEARED })).toEqual([]);
   });
 
   it('fills only empty Google fields; a new contact gets the WhatsApp name when unnamed', () => {
