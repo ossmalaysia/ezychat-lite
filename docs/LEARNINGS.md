@@ -446,6 +446,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- Ask the owner for several merges as **one** list after one word: `merge 472, 467, 176 and release`. The merge gate reads
+  only the first list of a sentence, so "merge 472, merge 467" covers 472 alone. With a release, put the version bump into
+  one of the named PRs: a release PR opened later needs its own word.
 - A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
   one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
   `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.
@@ -1070,7 +1073,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   Prove it on a real bundle by printing counts of the values, never the values. A new value also needs its
   secrets in Enterprise's `installers.yml` and repository (same core bundle), and Enterprise's own copy of
   `scripts/google-oauth-define.mjs` must read it, else Enterprise ships without it; list both repos in the PR's
-  owner to-do, and before the release tag check `gh secret list` in both repos (names only).
+  owner to-do, and before the release tag check `gh secret list` in both repos (names only). The fake
+  Google also hides a Google API that is off in project `ezychat-prod`: look at its console page before the release.
 - Playwright on this PC has no downloaded Chromium: launch `{ channel: 'chrome' }` (installed Chrome).
   A `tsx` run outside npm needs `NODE_OPTIONS=--conditions=ezychat-source`: a `--conditions` flag before
   `tsx/dist/cli.mjs` does not reach the child node, which then loads stale `dist/`. PowerShell
@@ -1383,6 +1387,13 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- A session that slides on the server needs a cookie that slides too: `Max-Age` counts from the last `Set-Cookie`, so a
+  cookie set only at sign-in ends 30 days later in the middle of daily use. `GET /api/me` renews it. Before blaming an
+  update for a sign-out, compare the 401 with the sign-in time of that address in the log.
+- A Dev Build for the owner's browser on a PC with the live app opens as `http://localhost:<port>`: browsers share cookies
+  between all ports of one host, so a sign-in on `127.0.0.1:<test port>` replaces the live app's `sid` on `127.0.0.1`.
+- Try a sync that also **writes** to a real account (Google Contacts) on an empty data folder, never on the demo or test
+  data: its invented customers would land in the owner's own account (`D:dev	est-envcontactsstart.ps1`).
 - A sync that saves in the background (timer, events, Sync now) keeps one save loop at a time (chain every start on
   the running promise, never a second loop on the same queue), and its Disconnect first blocks new saves and awaits
   the running sync and loop before it deletes what came from the outside service; else a reply that lands after the
@@ -1410,6 +1421,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A third-party browser widget that needs outside scripts (Google's file picker) never goes into the app window: its
   CSP stays `script-src 'self'`. Serve it on its own host-only page with a CSP limited to that vendor, guarded by a
   one-time token, and hand it an access token once (`connectors/google-sheets/picker-page.ts`).
+- `include_granted_scopes=true` makes every Google token carry all scopes that person ever gave the project: revoking one
+  (a connector's Disconnect) cancels the others' access too, also in another install, and an unverified scope brings
+  Google's warning to every later sign-in. Ask only for the connector's own scopes, and
+  revoke only through `google-account.ts#revokeIfLast`.
 - Google `drive.file` grants only what the app created and each item picked in the picker: a picked folder lets the
   app create inside it, but its existing files stay 404 until each is picked. Design "read files" as files the admin
   picks; reading a whole folder needs a restricted scope (security assessment), so never assume it.
@@ -2205,11 +2220,14 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A sync result never shows a bare "0 read": the owner took it as "my contacts are gone". When a run reads only changes,
+  say so ("No changes in Google since the last sync") and keep the total of linked or known items on the screen.
 - Web push TTL is how long a push service queues an alert for a device that is off: a long TTL (Lite had 24 h)
   replays every alert the person already read elsewhere, one by one, when that computer wakes or a browser signs in.
   Keep it short (2 min, as Cloud) **with `urgency: 'high'`** (Android holds a normal push while the phone sleeps, so the
   short TTL would drop it), send `sentAt` and let the service worker drop an old push. Test the worker with
-  CDP `ServiceWorker.deliverPushMessage` + `registration.getNotifications()` (`e2e/push-freshness.spec.ts`).
+  CDP `ServiceWorker.deliverPushMessage` + `registration.getNotifications()` (`e2e/push-freshness.spec.ts`). On the Windows PC the headless
+  browser refuses every notification (`Notification.permission` is `denied`): run that spec with `--headed`.
 
 - When the server reads "the words of a message" in more than one way (text, a voice note's transcript), the web
   needs the same helper for every reader (translation request, bubble, Copy): Live translate translated transcripts on

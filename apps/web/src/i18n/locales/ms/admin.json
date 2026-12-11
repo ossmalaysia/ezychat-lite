@@ -3421,6 +3421,7 @@
       "never": "Belum diselaraskan.",
       "running": "Menyelaras dengan Google…",
       "last": "Penyelarasan terakhir {{when}}",
+      "noChanges": "Tiada perubahan dalam Google sejak penyelarasan terakhir",
       "read_one": "{{count}} kenalan dibaca",
       "read_other": "{{count}} kenalan dibaca",
       "filled_one": "{{count}} pelanggan diisi",

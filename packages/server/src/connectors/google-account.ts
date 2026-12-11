@@ -23,6 +23,17 @@ const MAX_PENDING = 20;
 /** Refresh this long before the access token runs out. */
 const REFRESH_EARLY_MS = 60_000;
 
+/**
+ * The sign-ins of every Google connector. Google keeps one grant per person and project, so cancelling one
+ * connector's token there can cancel the others' access too: `revokeIfLast` looks at all of them.
+ */
+export const GOOGLE_TOKEN_SETTINGS = [
+  'google_calendar_tokens',
+  'google_sheets_tokens',
+  'google_drive_tokens',
+  'google_contacts_tokens',
+] as const;
+
 export interface StoredGoogleTokens extends GoogleTokens {
   connectedAt: number;
 }
@@ -64,7 +75,7 @@ export interface GoogleAccountOptions {
   tokensSetting: string;
   problemSetting: string;
   scopes: readonly string[];
-  /** Without these the connector cannot work: the sign-in is refused and revoked. */
+  /** Without these the connector cannot work: the sign-in is refused (and revoked when nothing else uses it). */
   requiredScopes: readonly string[];
   client: GoogleClient | null;
   fake: FakeSignIn | null;
@@ -83,8 +94,8 @@ export function createGoogleAccount(ctx: AppContext, options: GoogleAccountOptio
   let refreshing: Promise<StoredGoogleTokens> | null = null;
   const listeners = new Set<() => void>();
 
-  const loadTokens = (): StoredGoogleTokens | null => {
-    const raw = ctx.settings.getSecret(options.tokensSetting);
+  const loadTokens = (setting: string = options.tokensSetting): StoredGoogleTokens | null => {
+    const raw = ctx.settings.getSecret(setting);
     if (!raw) return null;
     try {
       const value = JSON.parse(raw) as StoredGoogleTokens;
@@ -95,6 +106,17 @@ export function createGoogleAccount(ctx: AppContext, options: GoogleAccountOptio
   };
   const saveTokens = (tokens: StoredGoogleTokens | null) =>
     ctx.settings.setSecret(options.tokensSetting, tokens ? JSON.stringify(tokens) : null);
+  /** Cancels a sign-in at Google, unless another connector uses the same (or an unknown) Google account. */
+  async function revokeIfLast(tokens: GoogleTokens) {
+    const mine = tokens.account?.toLowerCase();
+    const shared = GOOGLE_TOKEN_SETTINGS.some((setting) => {
+      const other = setting === options.tokensSetting ? null : loadTokens(setting);
+      return other !== null && (!mine || !other.account || other.account.toLowerCase() === mine);
+    });
+    if (shared)
+      log.info({ event: `${key}_kept_grant` }, 'Google access kept for another connector');
+    else await client!.revoke(tokens.refreshToken);
+  }
   const problem = (): Problem | null =>
     ctx.settings.get<Problem | null>(options.problemSetting, null);
   const changed = () => {
@@ -153,7 +175,7 @@ export function createGoogleAccount(ctx: AppContext, options: GoogleAccountOptio
 
   const account = {
     configured,
-    tokens: loadTokens,
+    tokens: () => loadTokens(),
 
     state(): GoogleCalendarState {
       if (!configured()) return 'not_configured';
@@ -298,7 +320,7 @@ export function createGoogleAccount(ctx: AppContext, options: GoogleAccountOptio
         return fail('error', 'Sign-in failed');
       }
       if (!options.requiredScopes.every((scope) => tokens.scope.includes(scope))) {
-        await client!.revoke(tokens.refreshToken);
+        await revokeIfLast(tokens);
         return fail('error', `${options.label} access was not allowed`);
       }
       saveTokens({ ...tokens, connectedAt: now() });
@@ -337,7 +359,7 @@ export function createGoogleAccount(ctx: AppContext, options: GoogleAccountOptio
       saveTokens(null);
       ctx.settings.set(options.problemSetting, null);
       changed();
-      if (tokens && client) await client.revoke(tokens.refreshToken);
+      if (tokens && client) await revokeIfLast(tokens);
       audit(ctx.db, { userId: actor.userId, action: `${key}.disconnect`, ip: actor.ip });
       log.info({ event: `${key}_disconnected` }, 'Google disconnected');
     },
