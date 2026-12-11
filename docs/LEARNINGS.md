@@ -1732,6 +1732,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- A scripted model that runs tools itself (a simulation of a real turn) must end the call when the turn's `signal` aborts,
+  as the AI SDK does: a failed look-up aborts the signal, and a mock that ignores it sends an answer the real app never sends.
 - AI work that must not be lost (every message of a listening group) is saved in the database and removed only after
   a turn handled it, and one turn acts for one sender: a mixed-sender batch makes `asker` null, so every member photo
   is refused to a write tool and the model answers "cannot be sent" without calling it. A failed tool or model step
