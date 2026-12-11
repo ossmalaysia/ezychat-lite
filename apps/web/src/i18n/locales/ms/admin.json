@@ -10,7 +10,8 @@
     "audit": "Audit",
     "connectors": "Penyambung",
     "reports": "Laporan",
-    "safety": "Keselamatan"
+    "safety": "Keselamatan",
+    "contactSync": "Segerak kenalan"
   },
   "layout": {
     "footer": "Alatan pentadbir dan sokongan",
@@ -3385,5 +3386,67 @@
     "unsupportedOs": "Kemas kini malam berfungsi pada Windows buat masa ini. Pasang versi baharu daripada Perihal.",
     "editionUnsupported": "Kemas kini malam belum sedia untuk edisi ini. Pasang versi baharu daripada Perihal.",
     "timeZone": "Zon waktu: {{zone}}"
+  },
+  "contactSync": {
+    "title": "Segerak kenalan",
+    "intro": "Pastikan pelanggan dan kenalan telefon anda sentiasa sama. Hanya penyegerakan: ejen AI tidak pernah menggunakannya.",
+    "name": "Google Contacts",
+    "long": "Log masuk dengan satu akaun Google. {{product}} memadankan setiap pelanggan dengan kenalan Google yang mempunyai nombor telefon yang sama, dan mengisi kedua-dua pihak.",
+    "ways": {
+      "fromGoogle": "Daripada Google Contacts",
+      "fromGoogleHint": "Butiran pelanggan yang kosong (nama, syarikat, e-mel, alamat) diisi daripada kenalan Google dengan nombor yang sama.",
+      "toGoogle": "Ke Google Contacts",
+      "toGoogleHint": "Apabila pasukan anda menamakan pelanggan, {{product}} menyimpannya dalam Google Contacts, dalam kumpulan “EzyChat”. Kenalan sedia ada hanya diisi pada ruangan yang kosong."
+    },
+    "never": "Tiada apa yang ditulis ganti atau dipadam, di mana-mana pihak. Nombor yang dikongsi dua kenalan Google tidak diusik.",
+    "notAi": "Ini penyelarasan antara {{product}} dan Google. Ejen AI tidak boleh membaca atau mengubah Google Contacts anda.",
+    "accountDescription": "Satu akaun Google untuk seluruh aplikasi. Biasanya akaun perniagaan yang telefonnya menyimpan pelanggan anda.",
+    "what1": "Mengisi butiran pelanggan yang kosong daripada kenalan Google anda.",
+    "what2": "Menyimpan pelanggan yang dinamakan pasukan anda ke Google Contacts.",
+    "what3": "Berjalan setiap beberapa jam, dan apabila anda tekan Selaras sekarang.",
+    "connect": "Sambung Google Contacts",
+    "connectHint": "Log masuk Google dibuka pada komputer yang menjalankan {{product}}.",
+    "connectedToast": "Google Contacts disambungkan. Penyegerakan pertama telah bermula.",
+    "expiredBody": "Google telah menamatkan log masuk ini. Penyelarasan berhenti sehingga anda log masuk semula. Tiada yang hilang.",
+    "unavailableTitle": "Tidak dapat menghubungi Google",
+    "unavailableBody": "{{product}} akan cuba lagi pada penyelarasan seterusnya. Butiran pelanggan kekal seperti sedia ada.",
+    "whoIsSaved": "Pilih pelanggan yang disimpan ke Google.",
+    "disconnectTitle": "Putuskan Google Contacts?",
+    "disconnectBody": "{{product}} memadam semua yang dibaca daripada Google, dan membuang butiran pelanggan yang datang daripada Google dan belum diubah sesiapa. Kenalan yang disimpan {{product}} dalam Google kekal dalam Google. Butiran yang ditaip pasukan anda kekal dalam {{product}}.",
+    "disconnected": "Google Contacts diputuskan",
+    "privacy1": "{{product}} hanya membaca nama, syarikat, e-mel, alamat dan nombor telefon kenalan Google anda. Sembang dan mesej tidak pernah dihantar ke Google.",
+    "privacy2": "Log masuk disimpan secara tersulit pada komputer ini. Putuskan sambungan memadam semua yang dibaca {{product}} daripada Google.",
+    "privacy3": "Log aktiviti hanya menyimpan bilangan, bukan nama atau nombor.",
+    "sync": {
+      "never": "Belum diselaraskan.",
+      "running": "Menyelaras dengan Google…",
+      "last": "Penyelarasan terakhir {{when}}",
+      "read_one": "{{count}} kenalan dibaca",
+      "read_other": "{{count}} kenalan dibaca",
+      "filled_one": "{{count}} pelanggan diisi",
+      "filled_other": "{{count}} pelanggan diisi",
+      "saved_one": "{{count}} disimpan ke Google",
+      "saved_other": "{{count}} disimpan ke Google",
+      "ambiguous_one": "{{count}} nombor ada dalam dua kenalan Google: betulkan dalam Google untuk memautkannya.",
+      "ambiguous_other": "{{count}} nombor ada dalam dua kenalan Google: betulkan dalam Google untuk memautkannya.",
+      "failed": "Penyelarasan terakhir {{when}} tidak dapat menghubungi Google.",
+      "failedToast": "Tidak dapat menghubungi Google. {{product}} akan cuba lagi.",
+      "done": "Penyelarasan selesai.",
+      "schedule": "Diselaraskan setiap {{hours}} jam dan selepas pasukan anda menyimpan butiran pelanggan.",
+      "now": "Selaras sekarang"
+    },
+    "settings": {
+      "notConnected": "Sambung Google Contacts dahulu",
+      "notConnectedHint": "Log masuk dengan Google pada tab Gambaran keseluruhan.",
+      "title": "Simpan ke Google Contacts",
+      "description": "Pelanggan yang ditambah {{product}} ke Google Contacts.",
+      "saveNamed": "Pelanggan yang dinamakan pasukan anda",
+      "saveNamedHint": "Apabila seseorang menyimpan nama dalam butiran pelanggan.",
+      "saveEvery": "Setiap sembang baharu",
+      "saveEveryHint": "Termasuk orang yang belum dinamakan, dengan nama WhatsApp mereka. Google Contacts anda boleh penuh dengan cepat.",
+      "group": "Kenalan baharu dimasukkan ke kumpulan “EzyChat” dalam Google Contacts.",
+      "save": "Simpan",
+      "saved": "Disimpan."
+    }
   }
 }

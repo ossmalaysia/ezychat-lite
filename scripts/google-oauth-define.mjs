@@ -22,11 +22,22 @@ export function googleOAuthDefine(env = process.env) {
     throw new Error('Set both GOOGLE_PICKER_API_KEY and GOOGLE_PICKER_APP_ID, or neither');
   if (pickerAppId && !/^\d{6,20}$/.test(pickerAppId))
     throw new Error('GOOGLE_PICKER_APP_ID is not a Google Cloud project number');
+  // The Google Contacts sync's own OAuth client (a system sync, never marked as an AI agent's
+  // client; docs/google-contacts.md). Optional; both or neither. Without it the sync uses the app above.
+  const contactsClientId = env.GOOGLE_CONTACTS_OAUTH_CLIENT_ID?.trim();
+  const contactsClientSecret = env.GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET?.trim();
+  if (!!contactsClientId !== !!contactsClientSecret)
+    throw new Error(
+      'Set both GOOGLE_CONTACTS_OAUTH_CLIENT_ID and GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET, or neither',
+    );
+  if (contactsClientId && !contactsClientId.endsWith('.apps.googleusercontent.com'))
+    throw new Error('GOOGLE_CONTACTS_OAUTH_CLIENT_ID is not a Google OAuth client id');
   return {
     __EZYCHAT_GOOGLE_OAUTH__: JSON.stringify({
       clientId,
       clientSecret,
       ...(pickerApiKey ? { pickerApiKey, pickerAppId } : {}),
+      ...(contactsClientId ? { contactsClientId, contactsClientSecret } : {}),
     }),
   };
 }

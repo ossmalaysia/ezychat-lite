@@ -67,4 +67,29 @@ describe('parseArgs Google sign-in app', () => {
       appId: '42',
     });
   });
+
+  it("reads the Google Contacts sync's own client from the environment, else from the bundle", () => {
+    expect(parseArgs(['--data', 'x'], {}).googleContactsOAuth).toBeNull();
+    g.__EZYCHAT_GOOGLE_OAUTH__ = {
+      ...bundled,
+      contactsClientId: 'bundled-contacts',
+      contactsClientSecret: 'bundled-contacts-secret',
+    };
+    expect(parseArgs(['--data', 'x'], {}).googleContactsOAuth).toEqual({
+      clientId: 'bundled-contacts',
+      clientSecret: 'bundled-contacts-secret',
+    });
+    const env = {
+      GOOGLE_CONTACTS_OAUTH_CLIENT_ID: ' env-contacts ',
+      GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET: 'env-contacts-secret',
+    };
+    expect(parseArgs(['--data', 'x'], env).googleContactsOAuth).toEqual({
+      clientId: 'env-contacts',
+      clientSecret: 'env-contacts-secret',
+    });
+    // half an environment pair does not replace the bundled client
+    expect(
+      parseArgs(['--data', 'x'], { GOOGLE_CONTACTS_OAUTH_CLIENT_ID: 'x' }).googleContactsOAuth,
+    ).toEqual({ clientId: 'bundled-contacts', clientSecret: 'bundled-contacts-secret' });
+  });
 });

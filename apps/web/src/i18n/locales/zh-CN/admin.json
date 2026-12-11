@@ -10,7 +10,8 @@
     "audit": "审计日志",
     "connectors": "连接器",
     "reports": "报表",
-    "safety": "安全"
+    "safety": "安全",
+    "contactSync": "联系人同步"
   },
   "layout": {
     "footer": "管理工具与支持",
@@ -3380,5 +3381,67 @@
     "unsupportedOs": "每晚更新目前只支持 Windows。请在“关于”中安装新版本。",
     "editionUnsupported": "这个版本暂不支持每晚更新。请在“关于”中安装新版本。",
     "timeZone": "时区：{{zone}}"
+  },
+  "contactSync": {
+    "title": "联系人同步",
+    "intro": "让客户资料与手机联系人保持一致。仅用于同步：AI 助手不会使用它。",
+    "name": "Google 通讯录",
+    "long": "使用一个 Google 账号登录。{{product}} 按电话号码把每位客户与 Google 通讯录中的联系人对应起来，并让两边的资料保持完整。",
+    "ways": {
+      "fromGoogle": "从 Google 通讯录",
+      "fromGoogleHint": "客户资料中空着的项目（姓名、公司、电子邮件、地址）会从号码相同的 Google 联系人补上。",
+      "toGoogle": "到 Google 通讯录",
+      "toGoogleHint": "团队为客户填写姓名后，{{product}} 会把客户保存到 Google 通讯录的“EzyChat”群组。已有的联系人只补上空着的项目。"
+    },
+    "never": "两边的资料都不会被覆盖或删除。两个 Google 联系人共用的号码不会被处理。",
+    "notAi": "这是 {{product}} 与 Google 之间的同步。AI 代理无法读取或修改您的 Google 通讯录。",
+    "accountDescription": "整个应用使用一个 Google 账号，通常是手机里存有客户的商家账号。",
+    "what1": "用您的 Google 联系人补上客户资料中空着的项目。",
+    "what2": "把团队已命名的客户保存到 Google 通讯录。",
+    "what3": "每隔几小时自动同步，也可以按“立即同步”。",
+    "connect": "连接 Google 通讯录",
+    "connectHint": "Google 登录会在运行 {{product}} 的电脑上打开。",
+    "connectedToast": "已连接 Google 通讯录，首次同步已开始。",
+    "expiredBody": "Google 已结束此次登录。重新登录前同步会暂停，资料不会丢失。",
+    "unavailableTitle": "无法连接 Google",
+    "unavailableBody": "{{product}} 会在下次同步时重试。客户资料保持不变。",
+    "whoIsSaved": "选择要保存到 Google 的客户。",
+    "disconnectTitle": "断开 Google 通讯录？",
+    "disconnectBody": "{{product}} 会删除从 Google 读取的所有内容，并移除来自 Google 且无人修改过的客户资料。{{product}} 保存到 Google 的联系人仍留在 Google。团队自己填写的资料仍留在 {{product}}。",
+    "disconnected": "已断开 Google 通讯录",
+    "privacy1": "{{product}} 只读取 Google 联系人的姓名、公司、电子邮件、地址和电话号码。聊天和消息绝不会发送到 Google。",
+    "privacy2": "登录信息加密保存在这台电脑上。断开连接会删除 {{product}} 从 Google 读取的所有内容。",
+    "privacy3": "活动记录只保存数量，不保存姓名或号码。",
+    "sync": {
+      "never": "尚未同步。",
+      "running": "正在与 Google 同步…",
+      "last": "上次同步：{{when}}",
+      "read_one": "读取了 {{count}} 位联系人",
+      "read_other": "读取了 {{count}} 位联系人",
+      "filled_one": "补全了 {{count}} 位客户",
+      "filled_other": "补全了 {{count}} 位客户",
+      "saved_one": "{{count}} 位已保存到 Google",
+      "saved_other": "{{count}} 位已保存到 Google",
+      "ambiguous_one": "{{count}} 个号码在两个 Google 联系人中：请在 Google 中修正后再关联。",
+      "ambiguous_other": "{{count}} 个号码在两个 Google 联系人中：请在 Google 中修正后再关联。",
+      "failed": "上次同步（{{when}}）无法连接 Google。",
+      "failedToast": "无法连接 Google，{{product}} 会再试。",
+      "done": "同步完成。",
+      "schedule": "每 {{hours}} 小时同步一次，团队保存客户资料后也会同步。",
+      "now": "立即同步"
+    },
+    "settings": {
+      "notConnected": "请先连接 Google 通讯录",
+      "notConnectedHint": "在“概览”标签页使用 Google 登录。",
+      "title": "保存到 Google 通讯录",
+      "description": "{{product}} 会把哪些客户添加到 Google 通讯录。",
+      "saveNamed": "团队已命名的客户",
+      "saveNamedHint": "有人在客户资料中保存姓名时。",
+      "saveEvery": "每个新聊天",
+      "saveEveryHint": "也包括还没有命名的人，使用其 WhatsApp 名称。您的 Google 通讯录可能很快变满。",
+      "group": "新联系人会放进 Google 通讯录的“EzyChat”群组。",
+      "save": "保存",
+      "saved": "已保存。"
+    }
   }
 }

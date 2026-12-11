@@ -35,6 +35,10 @@ into AGENTS.md.
   it in the same PR. Read the duplicated blocks with `api/duplications/show?key=<project>:<path>&pullRequest=<n>`.
   A same-shaped test added to each connector's test file (8 lines ×2) also fails it: write it once as a loop over
   the connectors. Find the files with `api/measures/component_tree?metricKeys=new_duplicated_lines&strategy=leaves`.
+- A new migration that creates tables also needs a `DROP TABLE` in `lite-import-merge.test.ts` ("migrates an older Lite
+  copy"): that test rebuilds an old schema by hand and re-runs every later migration, so `CREATE TABLE` fails there.
+- A background run that starts on an event (a sync after a Google sign-in) starts at once, not on `setTimeout(0)`: then
+  a "Sync now" request joins the same run instead of racing a second one, and tests wait for the first run's result.
 - A time-based cache of counted data (`cachedReport`) also keys on whether the database changed (SQLite
   `total_changes()` + `PRAGMA data_version`, both free): a TTL alone serves a count from before the newest write, which
   users see as missing data and the full e2e as an order-dependent flake (L-23).
@@ -352,6 +356,8 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   `draft` calls hard-code `low` reasoning even on the main model, so "same as today" defaults must say so.
 
 ## Multi-agent process
+
+- Create a feature workbook only with `node scripts/build-summary.mjs record …`: it names the file after the branch with `/` → `__` (`claude__x.md`); a hand-made `claude-x.md` leaves two workbooks and the summary reads the empty one.
 
 - Merge `origin/main` before you create a feature mock folder, and again before its PR: two branches that clone a
   mock at the same time take the same `creationOrder`, both apply the five-folder retention to the same oldest
@@ -1377,6 +1383,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- A sync that saves in the background (timer, events, Sync now) keeps one save loop at a time (chain every start on
+  the running promise, never a second loop on the same queue), and its Disconnect first blocks new saves and awaits
+  the running sync and loop before it deletes what came from the outside service; else a reply that lands after the
+  delete writes the data back. Test it with a fake that holds the reply until Disconnect has started.
 - A flow that must finish on 127.0.0.1 (Google sign-in callback, Google's file picker) cannot be started from a
   remote or LAN browser: the page opened a tab on the visitor's own 127.0.0.1 ("refused to connect"). Decide "on this
   computer" on the server with the same `isHostRequest` rule as the host-only routes, send it as `onThisComputer`
@@ -2181,6 +2191,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A provider mode whose request format is undocumented for a content type (ChatGPT backend and PDFs) gets a text fallback, never a guessed part type.
 
 ## Desktop and web UI
+
+- A new admin page in `ADMIN_NAV` also goes into `WEB_EXTENSION_ADMIN_SECTIONS` (extensions API, pinned by `extensions.test.tsx`) and a group of `settingsHomeGroups`, or phones list it under More.
 
 - A component of the app shell that starts to use a context (`useQueryClient`, a provider hook) breaks every test
   that renders the shell without it, and an error boundary hides the crash from most of them. Before the push, search

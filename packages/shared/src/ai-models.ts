@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { AiConnectionMode } from './ai.js';
 
 /**
- * AI models per task (design docs/features/ai-models-per-task/design.md, lasting rules docs/ai-models.md).
+ * AI models per task (archived design: git show d3fb45fe:docs/features/ai-models-per-task/design.md; lasting rules docs/ai-models.md).
  * Settings → AI → AI models: five rows, each Fast, Main model or a model the current connection lists, plus
  * "Speed and quality" (Faster · Balanced · Smarter = reasoning low · medium · high) for models that have it.
  * Stored per connection mode in the setting `ai_task_models`; a missing row is its default.

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Copy, Loader2, Pencil, Plus, UserRound } from 'lucide-react';
+import { ContactRound, Copy, Loader2, Pencil, Plus, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import {
@@ -13,6 +13,7 @@ import {
   type CustomerProfileResponse,
 } from '@ezychat/shared';
 import { errorMessage } from '../api/client';
+import { useGoogleContactLink } from '../api/contact-sync';
 import { useCustomerProfile, useCustomerTags, useSaveCustomerProfile } from '../api/queries';
 import {
   AlertDialog,
@@ -596,6 +597,30 @@ function CustomerForm({
   );
 }
 
+/**
+ * One quiet line when this customer is linked to a Google contact (Settings → Contact sync): which
+ * values came from Google, or that EzyChat saved the customer to Google Contacts. Nothing otherwise.
+ */
+export function GoogleContactLine({ jid }: Readonly<{ jid: string }>) {
+  const { t, i18n } = useTranslation('inbox');
+  const link = useGoogleContactLink(jid).data;
+  if (!link?.linked) return null;
+  const fields = link.fromGoogle.map((f) => t(`customer.${f}`).toLocaleLowerCase(i18n.language));
+  let text = t('customer.google.linked');
+  if (link.createdByEzyChat) text = t('customer.google.saved');
+  else if (fields.length)
+    text = t('customer.google.from', { fields: fields.join(t('customer.google.separator')) });
+  return (
+    <p
+      className="flex items-start gap-1.5 text-xs text-muted-foreground"
+      data-testid="customer-google-contact"
+    >
+      <ContactRound className="mt-px size-4 shrink-0" aria-hidden="true" />
+      <span>{text}</span>
+    </p>
+  );
+}
+
 function CustomerBody({
   jid,
   directory,
@@ -688,6 +713,7 @@ function CustomerBody({
                 whatsapp={data.whatsapp}
                 directory={directory}
               />
+              <GoogleContactLine jid={jid} />
               <BlockNumber jid={jid} />
             </>
           ) : (
@@ -701,6 +727,7 @@ function CustomerBody({
                   {t('customer.addDetails')}
                 </Button>
               </div>
+              <GoogleContactLine jid={jid} />
               {data.whatsapp ? (
                 <WhatsappFacts facts={data.whatsapp} />
               ) : (

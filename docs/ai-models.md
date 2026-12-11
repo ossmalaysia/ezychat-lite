@@ -1,7 +1,7 @@
 # AI models per task
 
 Lasting rules and decision log for which AI model does each job (owner rule: a core feature's decisions outlive its
-feature folder). Design, full inventory and mock: [docs/features/ai-models-per-task/design.md](features/ai-models-per-task/design.md)
+feature folder). Design, full inventory and mock: `git show d3fb45fe:docs/features/ai-models-per-task/design.md` (folder pruned)
 (pruned later; the revision is in `docs/features/mock-index.json`). Add a decision line here whenever a rule changes.
 
 ## Rules
