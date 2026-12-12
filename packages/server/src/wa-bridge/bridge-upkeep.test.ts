@@ -96,6 +96,33 @@ describe('wa bridge / dropped messages', () => {
     expect(jidKind(null)).toBe('other');
   });
 
+  it('logs when an undecrypted message arrives later, never for other drops', async () => {
+    open();
+    const chatJid = '60123456789@s.whatsapp.net';
+    t.wa.emit('messageDropped', {
+      id: 'C-1',
+      chatJid,
+      reason: 'ciphertext',
+      detail: 'no_message',
+      source: 'live',
+    });
+    t.wa.emit('messageDropped', {
+      id: 'U-1',
+      chatJid,
+      reason: 'unsupported',
+      detail: 'contactMessage',
+      source: 'live',
+    });
+    t.wa.simulateIncoming({ id: 'C-1', chatJid, body: 'resent text' });
+    t.wa.simulateIncoming({ id: 'U-1', chatJid, body: 'other' });
+    await flush();
+    const lines = logged('wa dropped message arrived later');
+    expect(lines).toEqual([
+      expect.objectContaining({ inboxId: 1, id: 'C-1', detail: 'no_message', source: 'live' }),
+    ]);
+    expect(JSON.stringify(lines)).not.toMatch(/resent|60123456789/);
+  });
+
   it('a detached bridge logs nothing', () => {
     detach();
     t.wa.emit('messageDropped', { id: 'X', chatJid: GROUP, reason: 'empty', source: 'live' });
