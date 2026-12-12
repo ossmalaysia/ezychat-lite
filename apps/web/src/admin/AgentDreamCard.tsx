@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { ErrorState, ListSkeleton } from './adminUi';
+import { ErrorState, ListSkeleton, Pending } from './adminUi';
 import { DreamChangeDialog } from './DreamChangeDialog';
 
 /** Every half hour of the day. */
@@ -26,6 +26,10 @@ const TIMES = Array.from(
   { length: 48 },
   (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
 );
+
+/** Nights shown at first, and how many more each "Show older nights" adds (owner 2026-12-13: 30 was too long). */
+const NIGHTS_FIRST = 5;
+const NIGHTS_STEP = 10;
 
 const STATUS_TONE: Record<DreamChangeStatus, string> = {
   waiting: 'border-transparent bg-warning/15 text-warning',
@@ -48,6 +52,7 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
   const save = useSaveDream(agentId);
   const act = useDreamAction(agentId);
   const [open, setOpen] = useState<DreamChange | null>(null);
+  const [shown, setShown] = useState(NIGHTS_FIRST);
   const when = useMemo(
     () =>
       new Intl.DateTimeFormat(i18n.language, {
@@ -75,8 +80,15 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
       },
     );
 
-  const data = q.data;
+  const data = q.data?.pages[0];
   const settings = data?.settings;
+  const runs = q.data?.pages.flatMap((p) => p.runs) ?? [];
+  const showOlder = () => {
+    const next = shown + NIGHTS_STEP;
+    setShown(next);
+    // One server page holds more nights than one step, so one read is enough per click.
+    if (next > runs.length && q.hasNextPage) void q.fetchNextPage();
+  };
   const times =
     settings && !TIMES.includes(settings.runTime)
       ? [...TIMES, settings.runTime].sort((a, b) => a.localeCompare(b))
@@ -180,18 +192,18 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
                 </div>
               </>
             )}
-            {(settings.enabled || data.runs.length > 0) && (
+            {(settings.enabled || runs.length > 0) && (
               <section className="flex flex-col gap-3" aria-labelledby={`${ids.dream}-history`}>
                 <h3 id={`${ids.dream}-history`} className="text-sm font-medium">
                   {t('ai.dream.history')}
                 </h3>
-                {data.runs.length === 0 ? (
+                {runs.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t('ai.dream.historyEmpty', { time: settings.runTime })}
                   </p>
                 ) : (
                   <ol className="flex flex-col divide-y">
-                    {data.runs.map((r) => (
+                    {runs.slice(0, shown).map((r) => (
                       <li key={r.id} className="flex flex-col gap-2 py-3 first:pt-0">
                         <p className="text-sm">
                           <span className="font-medium">{when.format(r.slot)}</span>{' '}
@@ -267,6 +279,18 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
                       </li>
                     ))}
                   </ol>
+                )}
+                {(runs.length > shown || q.hasNextPage) && (
+                  <Button
+                    variant="outline"
+                    size="touch"
+                    className="self-center md:min-h-9"
+                    disabled={q.isFetchingNextPage}
+                    onClick={showOlder}
+                  >
+                    <Pending show={q.isFetchingNextPage} />
+                    {t('ai.dream.more')}
+                  </Button>
                 )}
               </section>
             )}

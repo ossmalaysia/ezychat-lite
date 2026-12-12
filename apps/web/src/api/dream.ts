@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DreamChange,
   DreamChangeDetail,
@@ -17,10 +17,20 @@ export const dreamKey = (agentId: number) => ['dream', agentId] as const;
 export const dreamChangeKey = (agentId: number, id: number) =>
   [...dreamKey(agentId), 'change', id] as const;
 
+/**
+ * Settings and the nights, newest first, one server page (`DREAM_RUNS_SHOWN`) at a time: `fetchNextPage` reads the
+ * nights before the last one shown. An Apply, Undo or settings save reads every loaded page again.
+ */
 export function useDream(agentId: number) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: dreamKey(agentId),
-    queryFn: ({ signal }) => api(`/ai/agents/${agentId}/dream`, { signal, schema: DreamHistory }),
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam, signal }) =>
+      api(`/ai/agents/${agentId}/dream?${pageParam ? `before=${pageParam}` : ''}`, {
+        signal,
+        schema: DreamHistory,
+      }),
+    getNextPageParam: (last) => last.nextBefore,
   });
 }
 

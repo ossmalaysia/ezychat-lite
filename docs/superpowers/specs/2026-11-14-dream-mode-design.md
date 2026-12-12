@@ -165,8 +165,9 @@ itself), `created_at`, `decided_at`.
 ### 8. History and UI (confirmed mock)
 
 Agent page, a **Dream mode** card between Business context and Closing chats: intro line, Dream mode switch, nightly
-time, Apply by itself switch with its scope line, then **History** (last 30 runs: date, chats read, take-overs,
-changes; each change with its state chip and actions). Off state: intro + switch. Paused state: a note when the AI is
+time, Apply by itself switch with its scope line, then **History** (runs newest first: date, chats read, take-overs,
+changes; each change with its state chip and actions; the 5 newest at first, **Show older nights** adds 10 and reads
+the next server page of 30 when the loaded runs end; owner 2026-12-13, 30 at once was too long). Off state: intro + switch. Paused state: a note when the AI is
 not connected. "See change" dialog: before/after, why (team replies), checks, Dismiss/Apply. Phone 360 px and dark as in
 the mock. Strings in en, ms, zh-CN. Routes: `GET …/dream/history?before=<runId>`, `GET …/dream/changes/:id`,
 `POST …/dream/changes/:id/{apply,dismiss,undo}`.
