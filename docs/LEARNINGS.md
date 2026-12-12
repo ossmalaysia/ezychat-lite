@@ -2706,6 +2706,9 @@ helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot i
 - One concept, one English word on every screen (the AI's "hand-off", not "hand-over" on one page): when renaming a
   label, also change the sentences that refer to it, then grep tests and e2e for every old sentence, not only the label.
 - `<Trans>` component tags must be non-void elements (`<a>`, `<b>`).
+- Before adding a catalog key, grep the feature's own catalog block: its first PR may hold the text for a control
+  that was never built (Dream's `ai.dream.more` "Show older nights" sat unused beside a server cursor no screen read).
+  Use that key; a duplicate drifts in ms and zh-CN.
 - Never write the product name into a catalog string: use `{{product}}` (i18next default variable set by
   `createInboxApp({ productName })`). Only the share-the-app texts keep "EzyChat Lite"; a test enforces it.
 - Extension keys (`ext.<name>.*`) are not in the typed core catalogs: read them with
