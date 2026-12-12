@@ -2223,6 +2223,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A "Show older" list on `useInfiniteQuery`: a failed `fetchNextPage` sets the whole query's `isError`, so show the
+  error panel only while no page is loaded (`isError && !data`) and toast a failed older read. A list that hides older
+  rows still shows any row that waits for a decision (Dream's waiting changes). Give each page a literal `api()`
+  path (`pageParam ? api(`…?before=${p}`) : api(`…`)`): the web-client contract test cannot read a `?` inside `${}`.
 - A sync result never shows a bare "0 read": the owner took it as "my contacts are gone". When a run reads only changes,
   say so ("No changes in Google since the last sync") and keep the total of linked or known items on the screen.
 - Web push TTL is how long a push service queues an alert for a device that is off: a long TTL (Lite had 24 h)
