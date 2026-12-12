@@ -1,4 +1,4 @@
-import type { Chat, ChatEvent, Message, Note } from '@ezychat/shared';
+import type { Chat, ChatEvent, McpUploadLinkResponse, Message, Note } from '@ezychat/shared';
 import {
   McpGetActivityInput,
   McpGetChatInput,
@@ -14,6 +14,11 @@ import type { MessageFilePort } from './file.js';
 import type { InboxInfo, InboxReadPort } from './inbox.js';
 import type { InboxManagePort } from './manage.js';
 import type { InboxSendPort } from './send.js';
+
+/** Makes a one-time upload link of the calling token, on the address the request came in on. */
+export interface UploadLinkPort {
+  create(): McpUploadLinkResponse;
+}
 
 /** Longest message text returned per message; longer text is cut and flagged `truncated`. */
 export const MAX_TEXT_CHARS = 4000;
@@ -32,6 +37,8 @@ export interface ToolContext {
   manage: InboxManagePort;
   /** Message files for `get_message_file` (MCP only; Ask Ezy has none). */
   files?: MessageFilePort;
+  /** One-time upload links for `create_upload_link` (MCP only: built per request, from its address). */
+  uploadLinks?: UploadLinkPort;
   principal: ApiPrincipal;
 }
 

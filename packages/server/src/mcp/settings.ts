@@ -8,6 +8,8 @@ export const MCP_MEMBERS_SETTING = 'mcp_members_enabled';
 export const MCP_PATH = '/mcp';
 /** Binary or multipart file uploads for the send tools (`uploadId`). */
 export const MCP_UPLOADS_PATH = '/mcp/uploads';
+/** One-time upload links (create_upload_link): `<this>/<secret>`, no access token. */
+export const MCP_UPLOAD_LINK_PATH = '/mcp/upload-links';
 
 /** AI assistant (MCP) access is off until an admin turns it on. */
 export function isMcpEnabled(ctx: AppContext): boolean {

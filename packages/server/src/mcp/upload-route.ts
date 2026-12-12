@@ -2,11 +2,13 @@ import type { Readable } from 'node:stream';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ApiPrincipal } from '../api-tokens/index.js';
 import type { AppContext } from '../context.js';
-import { errors } from '../http/errors.js';
+import { HttpError, errors } from '../http/errors.js';
 import { scopeIds, visibleInboxIds } from '../inboxes/access.js';
 import { maxBytesOfInboxes } from '../inboxes/media-limits.js';
 import type { UploadStore } from '../uploads/store.js';
-import { MCP_UPLOADS_PATH } from './settings.js';
+import { MCP_UPLOAD_LINK_PATH, MCP_UPLOADS_PATH } from './settings.js';
+import { sendUploadLinkPage, wantsHtml } from './upload-link-page.js';
+import type { UploadLink, UploadLinks } from './upload-links.js';
 
 /** The request's Content-Length, when it sent a usable one. */
 export function declaredLength(req: FastifyRequest): number | undefined {
@@ -52,6 +54,8 @@ export async function registerUploadRoute(
   ctx: AppContext,
   principalOf: (req: FastifyRequest) => ApiPrincipal,
   uploads: UploadStore,
+  linkOf: (req: FastifyRequest) => UploadLink,
+  links: UploadLinks,
 ): Promise<void> {
   await scope.register(async (up) => {
     up.removeContentTypeParser(['application/json', 'text/plain']);
@@ -87,5 +91,40 @@ export async function registerUploadRoute(
         return reply.status(201).header('cache-control', 'no-store').send(uploaded);
       },
     );
+
+    // One-time upload links (create_upload_link): the /mcp onRequest found the link and its token
+    // (still valid, may send) before this runs; nothing of the body is read before that.
+    up.get(`${MCP_UPLOAD_LINK_PATH}/:secret`, async (_req, reply) =>
+      sendUploadLinkPage(reply, 200, { kind: 'form' }),
+    );
+    up.post(`${MCP_UPLOAD_LINK_PATH}/:secret`, async (req, reply) => {
+      const link = linkOf(req);
+      const html = wantsHtml(req.headers.accept);
+      if (!links.begin(link)) {
+        const message = 'Another upload through this link is running. Wait for it to end.';
+        req.raw.resume();
+        if (html) return sendUploadLinkPage(reply, 409, { kind: 'refused', message });
+        throw new HttpError(409, 'upload_link_busy', message);
+      }
+      let received = false;
+      try {
+        const file = await uploadedFile(req, link.maxBytes);
+        const uploaded = await uploads.receive(link.tokenId, file.body, {
+          name: file.name,
+          declaredLength: file.declared,
+          maxBytes: link.maxBytes,
+          id: link.uploadId,
+        });
+        received = true;
+        if (html) return sendUploadLinkPage(reply, 201, { kind: 'done', ...uploaded });
+        return reply.status(201).header('cache-control', 'no-store').send(uploaded);
+      } catch (err) {
+        if (html && err instanceof HttpError)
+          return sendUploadLinkPage(reply, err.status, { kind: 'refused', message: err.message });
+        throw err;
+      } finally {
+        links.finish(link, received);
+      }
+    });
   });
 }

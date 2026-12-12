@@ -2126,6 +2126,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `mcp-ai-setup.test.ts`): grep `server/test` for an existing tool name before pushing.
 - The server applies a token's scope change on the next call, but MCP clients cache `tools/list` until
   they refresh or reconnect: tell the owner to refresh the connection (same token) after a change.
+- An OAuth-connected MCP client keeps the token; the model never sees it, and its sandbox may not reach the host. A
+  side route that needs "the same Bearer token" (e.g. `POST /mcp/uploads`) works only for token holders (curl,
+  Claude Code): give OAuth clients a tool-made one-time link or page, or the feature is closed to them.
 - MCP analytics are aggregated on the server (`get_stats`, `get_activity`), never left to the model
   paging through `get_messages`; define every derived metric in the tool description (e.g. "new
   conversation = customer message after 12 h of silence") so the client cannot guess its meaning.
