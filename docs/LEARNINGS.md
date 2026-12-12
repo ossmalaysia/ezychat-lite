@@ -1563,6 +1563,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## WhatsApp / Baileys
 
+- Work that grows with the contact or chat count and runs on every reconnect (alias recovery, name sync) goes in
+  parts with a turn of the event loop between them (`upsertContactAliasesInParts`), never as one transaction:
+  better-sqlite3 holds the whole server, and 4,900 pairs held it 6.8 s on a live install.
 - `mapWAMessage` returns null for every message kind it has no branch for, and nothing logs it: contact cards
   (`contactMessage`, `contactsArrayMessage`) were dropped that way, so the card never showed and a reply quoting it
   pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
