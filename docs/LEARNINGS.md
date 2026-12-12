@@ -138,7 +138,10 @@ into AGENTS.md.
   code path", and for a new core migration check before merge that the previous release still opens the
   migrated data dir (downgrade), or say it is untested.
 - Dev Build check scripts (`e2e/devbuild-*.mjs`) assume a fresh data dir: run each once per new temp
-  folder; a second run on the same data reports false FAILs (duplicate rows, existing chats).
+  folder; a second run on the same data reports false FAILs (duplicate rows, existing chats). Fresh data has no
+  AI agent: `GET /ai` lists none until a `PUT /ai` saves the AI member, so a script that needs agent 1 saves it
+  first. In these Node scripts, wait with `poll(() => locator.count() …)`, not `waitForFunction` with `document`
+  (ESLint `no-undef`).
 - When the owner confirms a mock but leaves its open questions unanswered, do not block: write the default
   for each in `design.md` as "my call", build to it, and keep each easy to change; list them in the report.
 - Console output meant for the owner (and pasted into chat) fits ~80 columns: wider tables wrap and
