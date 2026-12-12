@@ -331,6 +331,26 @@ export const McpUploadResponse = z.object({
 });
 export type McpUploadResponse = z.infer<typeof McpUploadResponse>;
 
+/** How long a one-time upload link (create_upload_link) can be used. */
+export const MCP_UPLOAD_LINK_TTL_MS = 15 * 60_000;
+
+/** create_upload_link takes no arguments. */
+export const McpCreateUploadLinkInput = z.strictObject({});
+export type McpCreateUploadLinkInput = z.infer<typeof McpCreateUploadLinkInput>;
+
+/** The answer of create_upload_link. */
+export const McpUploadLinkResponse = z.object({
+  /** The upload this link fills: pass it to send_image, send_file or send_video after the upload. */
+  uploadId: z.string(),
+  /** One-time link: open it in a browser to pick the file, or POST the file to it (no token). */
+  uploadUrl: z.string(),
+  /** When the link stops working (ms since epoch). */
+  expiresAt: z.number().int(),
+  /** Largest file the link takes (the WhatsApp number's limit, and the tunnel's); null = none known. */
+  maxBytes: z.number().int().nullable(),
+});
+export type McpUploadLinkResponse = z.infer<typeof McpUploadLinkResponse>;
+
 export const McpSendImageInput = z.strictObject({
   jid: McpSendMessageInput.shape.jid,
   imageUrl: z

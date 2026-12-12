@@ -49,6 +49,8 @@ const OAUTH_URL =
   /(https?:\/\/(?:auth\.openai\.com\/oauth\/(?:authorize|token)|(?:localhost|127\.0\.0\.1):1455\/auth\/callback))\?[^\s"'<>]*/gi;
 // Personal access tokens (api-tokens/service.ts); the 12-character display prefix stays visible.
 const PAT = /\bezc_pat_[A-Za-z0-9_-]{8,}/g;
+// One-time MCP upload links (mcp/upload-links.ts): the secret is the whole authorization.
+const UPLOAD_LINK = /\bezc_upl_[A-Za-z0-9_-]{8,}/g;
 // GitHub tokens: fine-grained (github_pat_) and classic/App/OAuth (ghp_, gho_, ghu_, ghs_, ghr_).
 const GITHUB_TOKEN = /\b(?:github_pat_[A-Za-z0-9_]{8,}|gh[pousr]_[A-Za-z0-9]{8,})/g;
 const JWT = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g;
@@ -83,6 +85,7 @@ export function redactSecretText(text: string): string {
   return text
     .replace(OAUTH_URL, '$1?[REDACTED]')
     .replace(PAT, 'ezc_pat_[REDACTED]')
+    .replace(UPLOAD_LINK, 'ezc_upl_[REDACTED]')
     .replace(GITHUB_TOKEN, '[REDACTED_GITHUB_TOKEN]')
     .replace(JWT, '[REDACTED_JWT]')
     .replace(BEARER, 'Bearer [REDACTED]')

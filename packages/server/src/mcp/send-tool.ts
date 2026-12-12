@@ -1,4 +1,5 @@
 import {
+  McpCreateUploadLinkInput,
   McpReactToMessageInput,
   McpSendFileInput,
   McpSendImageInput,
@@ -7,15 +8,16 @@ import {
   McpSendVideoInput,
 } from '@ezychat/shared';
 import { SEND_LIMITS } from './send.js';
-import type { ToolDef } from './tools.js';
+import { ToolError, type ToolDef } from './tools.js';
 
 /**
  * How a file reaches a send tool, shared by their descriptions. Base64 stays small because it travels
  * inside the JSON of one MCP request (8 MB limit); an upload streams the file to disk.
  */
 export const UPLOAD_HELP =
-  'Three ways to pass the file (exactly one): (1) uploadId, for a file of any size: the user or a ' +
-  'script first POSTs the file to this MCP server address with /uploads added (for example ' +
+  'Three ways to pass the file (exactly one): (1) uploadId, for a file of any size: call ' +
+  'create_upload_link and give its uploadUrl to the person (they pick the file in a browser; no ' +
+  'access token needed), or the user or a script POSTs the file to this MCP server address with /uploads added (for example ' +
   'https://<host>/mcp/uploads), with the same access token, either as the raw body ' +
   "(curl -H 'Authorization: Bearer <token>' -H 'X-File-Name: quote.pdf' --data-binary @quote.pdf " +
   "<address>/uploads) or as multipart form data with one part named file (curl -H 'Authorization: " +
@@ -179,7 +181,32 @@ const reactToMessage: ToolDef<typeof McpReactToMessageInput> = {
   },
 };
 
+const createUploadLink: ToolDef<typeof McpCreateUploadLinkInput> = {
+  name: 'create_upload_link',
+  title: 'Get a link to upload a file',
+  description:
+    'Makes a one-time upload link for a file to send with send_image, send_file or send_video, for ' +
+    'files too large for base64 or when you cannot attach the access token to a request yourself ' +
+    '(an assistant signed in through the app sign-in never sees its token). Give uploadUrl to the ' +
+    'person: they open it in a browser, pick the file and press Upload. A script may instead POST ' +
+    'the file to uploadUrl (raw body with an X-File-Name header, or multipart with one part named ' +
+    'file), with no Authorization header. When the person says it is uploaded, pass uploadId to the ' +
+    'send tool; before that the send answers that the file is not uploaded yet. The link works for ' +
+    'one file and 15 minutes; the upload is then kept 1 hour. maxBytes is the largest file it takes ' +
+    "(the WhatsApp number's limit, and 100 MB through the internet address). The link is a secret: " +
+    'give it only to the person you work with, never in a WhatsApp message. Up to 5 links wait at ' +
+    'a time and 20 can be made an hour per token.',
+  scope: 'inbox:send',
+  readOnly: false,
+  input: McpCreateUploadLinkInput,
+  run(_args, { uploadLinks }) {
+    if (!uploadLinks) throw new ToolError('Upload links are not available here.');
+    return { result: uploadLinks.create(), count: 1 };
+  },
+};
+
 export const SEND_TOOLS: readonly ToolDef[] = [
+  createUploadLink,
   sendMessage,
   sendImage,
   sendFile,

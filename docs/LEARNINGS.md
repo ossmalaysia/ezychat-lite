@@ -1387,6 +1387,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- A server page whose form posts back behind an Origin check never sets `referrer: no-referrer` (meta or header): the
+  browser then sends `Origin: null` and the check refuses every post. A test that sets `origin` itself cannot see
+  this; assert the page's referrer policy instead.
 - A session that slides on the server needs a cookie that slides too: `Max-Age` counts from the last `Set-Cookie`, so a
   cookie set only at sign-in ends 30 days later in the middle of daily use. `GET /api/me` renews it. Before blaming an
   update for a sign-out, compare the 401 with the sign-in time of that address in the log.
@@ -2126,6 +2129,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `mcp-ai-setup.test.ts`): grep `server/test` for an existing tool name before pushing.
 - The server applies a token's scope change on the next call, but MCP clients cache `tools/list` until
   they refresh or reconnect: tell the owner to refresh the connection (same token) after a change.
+- An OAuth-connected MCP client keeps the token; the model never sees it, and its sandbox may not reach the host. A
+  side route that needs "the same Bearer token" (e.g. `POST /mcp/uploads`) works only for token holders (curl,
+  Claude Code): give OAuth clients a tool-made one-time link or page, or the feature is closed to them.
 - MCP analytics are aggregated on the server (`get_stats`, `get_activity`), never left to the model
   paging through `get_messages`; define every derived metric in the tool description (e.g. "new
   conversation = customer message after 12 h of silence") so the client cannot guess its meaning.
