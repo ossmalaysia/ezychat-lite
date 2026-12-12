@@ -25,11 +25,11 @@ export function useDream(agentId: number) {
   return useInfiniteQuery({
     queryKey: dreamKey(agentId),
     initialPageParam: null as number | null,
+    // Two literal paths, so the web-client contract test can read both.
     queryFn: ({ pageParam, signal }) =>
-      api(`/ai/agents/${agentId}/dream?${pageParam ? `before=${pageParam}` : ''}`, {
-        signal,
-        schema: DreamHistory,
-      }),
+      pageParam
+        ? api(`/ai/agents/${agentId}/dream?before=${pageParam}`, { signal, schema: DreamHistory })
+        : api(`/ai/agents/${agentId}/dream`, { signal, schema: DreamHistory }),
     getNextPageParam: (last) => last.nextBefore,
   });
 }

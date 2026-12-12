@@ -72,7 +72,8 @@ test('Dream mode: switches, a night in the history, See change, Apply and Undo',
       const nights = card.locator('ol > li');
       await expect(nights).toHaveCount(5);
       await card.getByRole('button', { name: 'Show older nights' }).click();
-      await expect.poll(() => nights.count()).toBeGreaterThanOrEqual(7);
+      await expect(nights).toHaveCount(7);
+      await expect(card.getByRole('button', { name: 'Show older nights' })).toHaveCount(0);
       await expect(row.getByText('Undone')).toBeVisible();
     } else {
       await page.goto(`/admin/members/ai/${agent.id}`);

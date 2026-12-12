@@ -45,7 +45,9 @@ try {
   const page = await context.newPage();
   const reads = [];
   page.on('request', (r) => {
-    if (r.url().includes('/dream?')) reads.push(new URL(r.url()).search || '?');
+    const url = new URL(r.url());
+    if (url.pathname.endsWith('/dream') && r.method() === 'GET')
+      reads.push(url.search || '(first page)');
   });
   await page.goto(`${BASE}/admin/members/ai/${agent.id}`);
   const nights = page.locator(LIST);

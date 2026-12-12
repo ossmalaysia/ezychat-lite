@@ -83,11 +83,17 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
   const data = q.data?.pages[0];
   const settings = data?.settings;
   const runs = q.data?.pages.flatMap((p) => p.runs) ?? [];
+  // A night with a change still waiting for a decision always shows, also past the newest `shown`.
+  const visible = runs.filter((r, i) => i < shown || r.changes.some((c) => c.status === 'waiting'));
   const showOlder = () => {
     const next = shown + NIGHTS_STEP;
     setShown(next);
-    // One server page holds more nights than one step, so one read is enough per click.
-    if (next > runs.length && q.hasNextPage) void q.fetchNextPage();
+    // One server page holds more nights than one step, so one read is enough per click. A failed read keeps the
+    // card and the loaded nights (the button stays to try again).
+    if (next > runs.length && q.hasNextPage)
+      void q.fetchNextPage().then((r) => {
+        if (r.isFetchNextPageError) toast.error(t('ai.dream.moreFailed'));
+      });
   };
   const times =
     settings && !TIMES.includes(settings.runTime)
@@ -116,7 +122,7 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
         <CardDescription>{t('ai.dream.description', { name })}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {q.isError ? (
+        {q.isError && !data ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : !data || !settings ? (
           <ListSkeleton rows={2} />
@@ -203,7 +209,7 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
                   </p>
                 ) : (
                   <ol className="flex flex-col divide-y">
-                    {runs.slice(0, shown).map((r) => (
+                    {visible.map((r) => (
                       <li key={r.id} className="flex flex-col gap-2 py-3 first:pt-0">
                         <p className="text-sm">
                           <span className="font-medium">{when.format(r.slot)}</span>{' '}
@@ -280,7 +286,7 @@ export function AgentDreamCard({ agentId, name }: Readonly<{ agentId: number; na
                     ))}
                   </ol>
                 )}
-                {(runs.length > shown || q.hasNextPage) && (
+                {(runs.length > visible.length || q.hasNextPage) && (
                   <Button
                     variant="outline"
                     size="touch"
