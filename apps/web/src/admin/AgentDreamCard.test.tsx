@@ -3,7 +3,10 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DreamChange, DreamHistory } from '@ezychat/shared';
+import { toast } from 'sonner';
 import { AgentDreamCard } from './AgentDreamCard';
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 const json = (body: unknown, code = 200) =>
   new Response(JSON.stringify(body), {
@@ -49,7 +52,15 @@ const history = (
   ...over,
 });
 
-function renderCard(data: DreamHistory) {
+/** `count` finished nights with ids from `from` down, newest first. */
+const nights = (from: number, count: number): DreamHistory['runs'] =>
+  Array.from({ length: count }, (_, i) => ({
+    ...history({}, []).runs[0]!,
+    id: from - i,
+    slot: Date.UTC(2026, 9, 1, 18, 0) + (from - i) * 86_400_000,
+  }));
+
+function renderCard(data: DreamHistory, older?: DreamHistory) {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
   vi.stubGlobal(
     'fetch',
@@ -60,6 +71,8 @@ function renderCard(data: DreamHistory) {
       if (url.endsWith('/dream') && method === 'PUT')
         return json({ ...data.settings, ...(body as object) });
       if (url.endsWith('/dream')) return json(data);
+      if (/\/dream\?before=\d+$/.test(url))
+        return older ? json(older) : json({ error: { code: 'internal', message: 'Down' } }, 500);
       if (/\/changes\/\d+$/.test(url))
         return json({
           ...data.runs[0]!.changes[0],
@@ -122,6 +135,60 @@ describe('AgentDreamCard', () => {
     expect(within(row).queryByRole('button', { name: 'Apply' })).toBeNull();
     await userEvent.click(within(row).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/changes/11/undo'))).toBe(true));
+  });
+
+  it('shows 5 nights first and reads the next page only when the loaded nights run out', async () => {
+    const calls = renderCard(
+      history({ runs: nights(40, 8), nextBefore: 33 }),
+      history({ runs: nights(32, 4), nextBefore: null }),
+    );
+    const list = await screen.findByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    await userEvent.click(screen.getByRole('button', { name: 'Show older nights' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(12));
+    expect(calls.filter((c) => c.url.endsWith('/dream?before=33'))).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Show older nights' })).toBeNull();
+  });
+
+  it('shows 10 more of the loaded nights without a new read', async () => {
+    const calls = renderCard(history({ runs: nights(40, 20), nextBefore: 21 }));
+    const list = await screen.findByRole('list');
+    await userEvent.click(screen.getByRole('button', { name: 'Show older nights' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(15);
+    expect(calls.filter((c) => c.url.includes('before='))).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Show older nights' })).toBeTruthy();
+  });
+
+  it('always shows an older night whose change still waits for a decision', async () => {
+    const runs = nights(40, 8);
+    runs[6] = { ...runs[6]!, saved: 1, changes: [change({ id: 21, runId: runs[6]!.id })] };
+    renderCard(history({ runs }));
+    const list = await screen.findByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(6);
+    expect(within(list).getByRole('button', { name: 'Apply' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show older nights' })).toBeTruthy();
+  });
+
+  it('keeps the card and the nights when the older read fails', async () => {
+    renderCard(history({ runs: nights(40, 8), nextBefore: 33 }));
+    const list = await screen.findByRole('list');
+    await userEvent.click(screen.getByRole('button', { name: 'Show older nights' }));
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+        'Could not load older nights. Try again.',
+      ),
+    );
+    expect(within(list).getAllByRole('listitem')).toHaveLength(8);
+    expect(screen.getByRole('switch', { name: 'Dream mode' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show older nights' })).toBeTruthy();
+  });
+
+  it('shows no Show older nights button when every night fits', async () => {
+    const calls = renderCard(history({ runs: nights(40, 5) }));
+    const list = await screen.findByRole('list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: 'Show older nights' })).toBeNull();
+    expect(calls.filter((c) => c.url.includes('before='))).toHaveLength(0);
   });
 
   it('says dream mode is paused while the AI is not connected', async () => {

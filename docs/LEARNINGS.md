@@ -23,7 +23,9 @@ into AGENTS.md.
 
 - A change that touches many places (8+ files or 400+ lines, docs and lockfiles excluded; the `review-nudge` hook
   says so) gets `/code-review` before its PR, its findings fixed or reported in the PR; merging still waits for the
-  owner's explicit request.
+  owner's explicit request. Run it right after unit tests, before the full e2e, screenshots and the Dev Build: the
+  release review counts that proof only on a commit at or after the last code change, so fixes made after it mean
+  doing all three again (Dream history: the full e2e re-run was then stopped for low memory).
 - Do not edit, rename or check out files while a full `npm test` / `test:coverage` run is in progress: tests that
   migrate a data dir mid-run see two schema versions ("duplicate column") and the result proves nothing. Run it again
   on the final tree before reporting it.
@@ -138,7 +140,10 @@ into AGENTS.md.
   code path", and for a new core migration check before merge that the previous release still opens the
   migrated data dir (downgrade), or say it is untested.
 - Dev Build check scripts (`e2e/devbuild-*.mjs`) assume a fresh data dir: run each once per new temp
-  folder; a second run on the same data reports false FAILs (duplicate rows, existing chats).
+  folder; a second run on the same data reports false FAILs (duplicate rows, existing chats). Fresh data has no
+  AI agent: `GET /ai` lists none until a `PUT /ai` saves the AI member, so a script that needs agent 1 saves it
+  first. In these Node scripts, wait with `poll(() => locator.count() …)`, not `waitForFunction` with `document`
+  (ESLint `no-undef`).
 - When the owner confirms a mock but leaves its open questions unanswered, do not block: write the default
   for each in `design.md` as "my call", build to it, and keep each easy to change; list them in the report.
 - Console output meant for the owner (and pasted into chat) fits ~80 columns: wider tables wrap and
@@ -2220,6 +2225,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Desktop and web UI
 
+- A "Show older" list on `useInfiniteQuery`: a failed `fetchNextPage` sets the whole query's `isError`, so show the
+  error panel only while no page is loaded (`isError && !data`) and toast a failed older read. A list that hides older
+  rows still shows any row that waits for a decision (Dream's waiting changes). Give each page a literal `api()`
+  path (`pageParam ? api(`…?before=${p}`) : api(`…`)`): the web-client contract test cannot read a `?` inside `${}`.
 - A sync result never shows a bare "0 read": the owner took it as "my contacts are gone". When a run reads only changes,
   say so ("No changes in Google since the last sync") and keep the total of linked or known items on the screen.
 - Web push TTL is how long a push service queues an alert for a device that is off: a long TTL (Lite had 24 h)
@@ -2706,6 +2715,9 @@ helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot i
 - One concept, one English word on every screen (the AI's "hand-off", not "hand-over" on one page): when renaming a
   label, also change the sentences that refer to it, then grep tests and e2e for every old sentence, not only the label.
 - `<Trans>` component tags must be non-void elements (`<a>`, `<b>`).
+- Before adding a catalog key, grep the feature's own catalog block: its first PR may hold the text for a control
+  that was never built (Dream's `ai.dream.more` "Show older nights" sat unused beside a server cursor no screen read).
+  Use that key; a duplicate drifts in ms and zh-CN.
 - Never write the product name into a catalog string: use `{{product}}` (i18next default variable set by
   `createInboxApp({ productName })`). Only the share-the-app texts keep "EzyChat Lite"; a test enforces it.
 - Extension keys (`ext.<name>.*`) are not in the typed core catalogs: read them with

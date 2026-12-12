@@ -1538,6 +1538,7 @@
       },
       "saveFailed": "Tidak dapat menyimpan. Cuba lagi.",
       "actionFailed": "Tidak dapat mengubah ini. Cuba lagi.",
+      "moreFailed": "Tidak dapat memuatkan malam lebih lama. Cuba lagi.",
       "outdated": "Teks telah berubah selepas cadangan ini. Ia kini lapuk."
     },
     "scheduled": {

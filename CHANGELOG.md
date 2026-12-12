@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dream mode history is shorter: it shows the 5 newest nights, and Show older nights adds 10 more each time, back to the first night.
+
 ## [0.1.101] - 2026-12-12
 
 ### Added

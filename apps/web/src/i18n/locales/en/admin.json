@@ -1551,6 +1551,7 @@
       },
       "saveFailed": "Could not save. Try again.",
       "actionFailed": "Could not change this. Try again.",
+      "moreFailed": "Could not load older nights. Try again.",
       "outdated": "The text changed after this suggestion. It is now outdated."
     },
     "scheduled": {
