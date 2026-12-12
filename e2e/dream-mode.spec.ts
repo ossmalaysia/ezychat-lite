@@ -62,6 +62,18 @@ test('Dream mode: switches, a night in the history, See change, Apply and Undo',
       await expect(page.getByText(item).first()).toBeVisible();
       await row.getByRole('button', { name: 'Undo' }).click();
       await expect(row.getByText('Undone')).toBeVisible();
+      // History shows the 5 newest nights; Show older nights adds the rest.
+      for (let i = 0; i < 6; i++)
+        await page.request.post(`/api/dev/fake-dream-run`, {
+          headers: origin,
+          data: { agentId: agent.id, changes: [] },
+        });
+      await page.reload();
+      const nights = card.locator('ol > li');
+      await expect(nights).toHaveCount(5);
+      await card.getByRole('button', { name: 'Show older nights' }).click();
+      await expect.poll(() => nights.count()).toBeGreaterThanOrEqual(7);
+      await expect(row.getByText('Undone')).toBeVisible();
     } else {
       await page.goto(`/admin/members/ai/${agent.id}`);
       await expect(page.getByTestId('agent-dream')).toBeVisible();
