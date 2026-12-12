@@ -1387,6 +1387,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- A server page whose form posts back behind an Origin check never sets `referrer: no-referrer` (meta or header): the
+  browser then sends `Origin: null` and the check refuses every post. A test that sets `origin` itself cannot see
+  this; assert the page's referrer policy instead.
 - A session that slides on the server needs a cookie that slides too: `Max-Age` counts from the last `Set-Cookie`, so a
   cookie set only at sign-in ends 30 days later in the middle of daily use. `GET /api/me` renews it. Before blaming an
   update for a sign-out, compare the 401 with the sign-in time of that address in the log.

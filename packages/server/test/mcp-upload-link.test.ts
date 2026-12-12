@@ -149,6 +149,9 @@ describe('the link: browser page, upload and send', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(r.body).toContain('<form method="post" enctype="multipart/form-data">');
     expect(r.body).not.toContain('<script');
+    // a no-referrer policy makes a browser post the form with Origin: null, which the Origin check refuses
+    expect(r.body).not.toContain('no-referrer');
+    expect(r.headers['referrer-policy']).toBe('same-origin');
   });
 
   it('a send before the file arrives says it is not uploaded yet; after the upload it sends it', async () => {
@@ -231,7 +234,11 @@ describe('the link: browser page, upload and send', () => {
     setMcpEnabled(t.ctx, false);
     expect((await page(path)).statusCode).toBe(404);
     setMcpEnabled(t.ctx, true);
-    expect((await page(path, '192.168.1.30')).statusCode).toBe(403);
+    const lan = await page(path, '192.168.1.30');
+    expect(lan.statusCode).toBe(403);
+    // a browser gets the refusal as the page, never raw JSON
+    expect(lan.headers['content-type']).toMatch(/^text\/html/);
+    expect(lan.body).toContain('The file was not uploaded');
     expect((await page(path)).statusCode).toBe(200);
 
     tokens.updatePermissions(

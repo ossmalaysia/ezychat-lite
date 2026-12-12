@@ -54,7 +54,7 @@ export async function registerUploadRoute(
   ctx: AppContext,
   principalOf: (req: FastifyRequest) => ApiPrincipal,
   uploads: UploadStore,
-  linkOf: (req: FastifyRequest) => UploadLink,
+  linkOf: (req: FastifyRequest) => UploadLink | undefined,
   links: UploadLinks,
 ): Promise<void> {
   await scope.register(async (up) => {
@@ -94,11 +94,14 @@ export async function registerUploadRoute(
 
     // One-time upload links (create_upload_link): the /mcp onRequest found the link and its token
     // (still valid, may send) before this runs; nothing of the body is read before that.
-    up.get(`${MCP_UPLOAD_LINK_PATH}/:secret`, async (_req, reply) =>
-      sendUploadLinkPage(reply, 200, { kind: 'form' }),
-    );
+    up.get(`${MCP_UPLOAD_LINK_PATH}/:secret`, async (req, reply) => {
+      if (!linkOf(req)) throw errors.notFound('Upload link');
+      return sendUploadLinkPage(reply, 200, { kind: 'form' });
+    });
     up.post(`${MCP_UPLOAD_LINK_PATH}/:secret`, async (req, reply) => {
       const link = linkOf(req);
+      // only a request the /mcp hook matched to a link (never a differently spelled path)
+      if (!link) throw errors.notFound('Upload link');
       const html = wantsHtml(req.headers.accept);
       if (!links.begin(link)) {
         const message = 'Another upload through this link is running. Wait for it to end.';

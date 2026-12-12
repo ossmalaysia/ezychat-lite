@@ -128,21 +128,29 @@ export async function registerMcp(app: FastifyInstance, ctx: AppContext): Promis
         return;
       }
       // A one-time upload link: its secret replaces the token. An unknown, used or expired secret,
-      // or a token that was revoked or may no longer send, reads as "not valid any more".
-      const { ipKey } = checkReach(req);
-      const link = links.find(path.slice(linkPrefix.length));
-      const principal = link ? tokens.principalFor(link.tokenId) : null;
-      if (!link || !principal?.scopes.has('inbox:send')) {
-        limit(failureLimiter, ipKey);
-        if (wantsHtml(req.headers.accept)) return sendUploadLinkPage(reply, 404, { kind: 'gone' });
-        throw new HttpError(
-          404,
-          'upload_link_gone',
-          'This upload link does not work any more: it was used, it expired or it is wrong.',
-        );
+      // or a token that was revoked or may no longer send, reads as "not valid any more". A browser
+      // gets every refusal as the page, a script as JSON.
+      try {
+        const { ipKey } = checkReach(req);
+        const link = links.find(path.slice(linkPrefix.length));
+        const principal = link ? tokens.principalFor(link.tokenId) : null;
+        if (!link || !principal?.scopes.has('inbox:send')) {
+          limit(failureLimiter, ipKey);
+          throw new HttpError(
+            404,
+            'upload_link_gone',
+            'This upload link does not work any more: it was used, it expired or it is wrong.',
+          );
+        }
+        limit(tokenLimiter, `token:${principal.tokenId}`);
+        principals.set(req, principal);
+        linkOfReq.set(req, link);
+      } catch (err) {
+        if (!(err instanceof HttpError) || !wantsHtml(req.headers.accept)) throw err;
+        return err.code === 'upload_link_gone'
+          ? sendUploadLinkPage(reply, 404, { kind: 'gone' })
+          : sendUploadLinkPage(reply, err.status, { kind: 'refused', message: err.message });
       }
-      principals.set(req, principal);
-      linkOfReq.set(req, link);
     });
 
     /** The largest file a link of this principal takes: WhatsApp's limit, and the tunnel's. */
@@ -197,7 +205,7 @@ export async function registerMcp(app: FastifyInstance, ctx: AppContext): Promis
       ctx,
       (req) => principals.get(req)!,
       uploads,
-      (req) => linkOfReq.get(req)!,
+      (req) => linkOfReq.get(req),
       links,
     );
 
