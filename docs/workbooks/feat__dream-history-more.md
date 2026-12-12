@@ -8,7 +8,7 @@ Branch: `feat/dream-history-more` · Every agent updates its stage with
 | Design | done | Owner picked the Show more layout (AskUserQuestion preview, 2026-12-13); reuses the confirmed Dream mock card and the existing ai.dream.more text | b97629e | 2026-12-12 |
 | Dev | done | useDream is an infinite query on the existing ?before= cursor; card shows 5 nights, +10 per click | b97629e | 2026-12-12 |
 | Unit tests | done | AgentDreamCard.test.tsx 9/9 (5 first, +10 without a read, next page read, no button) + web-client-contract; web typecheck, lint, prettier clean | b97629e | 2026-12-12 |
-| E2E | todo |  |  |  |
+| E2E | done | npm run e2e 209 passed / 1 failed (push-freshness, fails locally on other branches too, passes in main CI, not touched here) / 36 skipped; dream-mode spec passes in all 3 projects; e2e:electron-links 19/19 | 4cfe171 | 2026-12-12 |
 | Dev Build | skip | Web-only list change on an existing route; the dream-mode e2e drives the real server with seeded nights | b97629e | 2026-12-12 |
 | Screen review | done | Desktop 1280 + phone 360, light + dark, 5 nights and after one tap (9 nights): https://claude.ai/artifact/XEsVvgBgBvkDXeFtGtaVRq; button matches Audit Load older, no overflow (dream-mode e2e expectNoHorizontalScroll) | b97629e | 2026-12-12 |
 
@@ -19,3 +19,4 @@ Branch: `feat/dream-history-more` · Every agent updates its stage with
 - 2026-12-12 Unit tests: done — AgentDreamCard.test.tsx 9/9 (5 first, +10 without a read, next page read, no button) + web-client-contract; web typecheck, lint, prettier clean (b97629e)
 - 2026-12-12 Screen review: done — Desktop 1280 + phone 360, light + dark, 5 nights and after one tap (9 nights): https://claude.ai/artifact/XEsVvgBgBvkDXeFtGtaVRq; button matches Audit Load older, no overflow (dream-mode e2e expectNoHorizontalScroll) (b97629e)
 - 2026-12-12 Dev Build: skip — Web-only list change on an existing route; the dream-mode e2e drives the real server with seeded nights (b97629e)
+- 2026-12-12 E2E: done — npm run e2e 209 passed / 1 failed (push-freshness, fails locally on other branches too, passes in main CI, not touched here) / 36 skipped; dream-mode spec passes in all 3 projects; e2e:electron-links 19/19 (4cfe171)
