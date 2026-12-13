@@ -454,9 +454,10 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
-- Ask the owner for several merges as **one** list after one word: `merge 472, 467, 176 and release`. The merge gate reads
-  only the first list of a sentence, so "merge 472, merge 467" covers 472 alone. With a release, put the version bump into
-  one of the named PRs: a release PR opened later needs its own word.
+- Ask the owner for several merges in one message: `merge 472, 467, 176 and release` and "merge 472, merge 467" both
+  work (each "merge" word owns the numbers up to the next one; "and release" covers only its own list). With a release,
+  put the version bump into one of the named PRs: a release PR opened later needs its own word. A gate deny message
+  can name the wrong cause: read the hook's order of checks before you report why it refused.
 - A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
   one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
   `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.
@@ -750,8 +751,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   day missing from that stack, not only today's (two days were in no PR). Its `npm test` needs `pnpm install` and
   Node 24; compare failures with the base branch before blaming the change. Only the bottom PR of the stack reaches
   `main`: keep it mergeable (merge `main` into it, never rebase a stacked branch), name it in the merge request and
-  merge from the top down (each PR into its base, the bottom one last). The merge gate refuses merges in other
-  repositories, so give the owner the exact `gh pr merge` commands in that order. Before fixing an old conflicting
+  merge from the top down (each PR into its base, the bottom one last). The owner's `merge <n>` works there too; the
+  final check scores only this repository. A PR left behind when its base was squash-merged conflicts with `main`:
+  merge `main` into it with the base's old head as merge base (`git merge-tree --merge-base=<old head>`), after
+  checking that the squash has the same tree as that head. Before fixing an old conflicting
   release PR, compare its versions with `main`'s calendar: a later PR may already carry them (close it as superseded),
   and check a whitelist mark against McAfee's answer in Outlook, since the antivirus record can still say Submitted.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
