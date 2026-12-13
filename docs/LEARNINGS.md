@@ -381,6 +381,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   docs-only commit, or the stages show as `✗ missing`. The same holds for the commit cited in a
   `docs/dev-build-checks.md` row: cite the commit that already contains a new check script, not the one before it;
   a row with no commit in backticks never counts. Record screen and devbuild only on a commit after the last UI fix.
+- An owner's "test working" covers only what the server log shows they ran: before writing their Dev Build row, read
+  the live log (`mod: mcp` tool lines, routes hit) and list each feature as tested or not; a stacked build tested for
+  one PR is not a test of the PR on top. Name the tested PR's own commit in the row (with `real:` for a real client).
 - Never rebase, stash or switch branches in a checkout where subagents are still writing files: commit each finished
   agent's files first, and rebase onto a newly merged base only after the last agent has handed back.
 - AGENTS.md is the single source of truth (CLAUDE.md imports it); edit rules there.
