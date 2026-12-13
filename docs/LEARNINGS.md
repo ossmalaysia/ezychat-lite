@@ -1041,6 +1041,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `--dry-run` leaves the version "Not submitted" and its promote blocked for days. Check `results.json`, never the
   dry-run screenshots, before saying a file went out. `--edition all` sends only the newest release of each edition:
   compare the record with `gh release list` first and give each skipped Lite draft its own `--version` run.
+- Read McAfee's answers at every release, not only on request: search Outlook for the sender with the phrase
+  "has been Whitelisted" (the summary names the file), then mark the record and the website `security` in the same
+  run and move each pin to the newest **published** version with all three files whitelisted (`checkedPins` fails the
+  build when a newer whitelisted version exists). Unread answers left the pins 12 Lite versions behind.
 - A script that starts Windows `powershell` removes `PSModulePath` from the child's environment: PowerShell 7 passes on
   its own value, and then `Get-AuthenticodeSignature` and `Compress-Archive` do not load. Test such a script from the
   shell that its instructions name, not only from Bash.
