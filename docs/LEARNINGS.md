@@ -745,6 +745,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   PR is opened ships in that release without its notes. A release PR opened before later merges is rebuilt on a
   fresh `origin/main` (bump, `version:sync`, lockfile, changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
   of a table row garbled the whole file. Before a release, check `main`'s own CI and run e2e + links on it.
+- Website `/releases` PRs pile up unmerged and all insert at the top of `release-calendar.json`: before opening one,
+  list the open website PRs, branch from the newest release PR (stacked, base = its branch) and add every released
+  day missing from that stack, not only today's (two days were in no PR). Its `npm test` needs `pnpm install` and
+  Node 24; compare failures with the base branch before blaming the change.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
   `gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs` (job id from `gh run view <id> --json jobs`).
 - A red check on a release (version-only) PR: read `gh run view --log-failed`, compare with `main`'s run
@@ -1049,6 +1053,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   submit." (nothing was sent; the script then stops on its 480 s wait). Read `after.png` before any rerun, then rerun
   the same command: `results.json` skips what went out. From a Mac, `mcafee-submit.mjs --only mac-arm64,mac-x64`
   checks the app inside each `.dmg` and only then names the Developer ID and notarization in the report.
+  Claude Code may stop a background `mcafee-submit.mjs` while the session is idle and memory is low (nothing sent,
+  no `results.json`): run it in the foreground (`timeout` 600000) on the owner's PC, and record a stopped file as
+  Not submitted, never Submitted; restart a stopped run only on the owner's word.
 - A cloud container (Linux) can run `mcafee-submit.mjs` (headless Chromium from `/opt/pw-browsers/chromium` through
   `HTTPS_PROXY`, details from `MCAFEE_REPORTER_JSON`, signature by `osslsigncode`; without it the report claims none), but
   www.mcafee.com answered it with HTTP/2 INTERNAL_ERROR, 403 and timeouts (2026-11-20, edge block of the egress): that is
