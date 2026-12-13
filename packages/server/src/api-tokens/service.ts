@@ -132,6 +132,11 @@ export interface ApiTokenService {
   resolve(secret: string): ResolveResult;
   /** Re-checks a resolved token mid-request (it may have been revoked or its owner demoted). */
   stillValid(tokenId: number): boolean;
+  /**
+   * The principal of a token as it is now, found by id (a one-time upload link names its token):
+   * null when it is revoked, expired or its owner may no longer hold it. Does not mark it used.
+   */
+  principalFor(tokenId: number): ApiPrincipal | null;
   shutdown(): void;
 }
 
@@ -224,6 +229,17 @@ export function createApiTokenService(
     const refused = mcpHolderRefusal(ctx, user);
     if (refused || !user) return { reason: refused ?? 'user_inactive' };
     return { user };
+  };
+
+  /** Only the scopes the owner's live role may use, whatever is stored. */
+  const principalOf = (row: TokenRow, user: User): ApiPrincipal => {
+    const allowed = ROLE_SCOPES[user.role === 'admin' ? 'admin' : 'agent'];
+    const scopes = new Set(
+      row.scopes
+        .split(' ')
+        .filter((s): s is TokenScope => KNOWN_SCOPES.has(s) && allowed.has(s as TokenScope)),
+    );
+    return { tokenId: row.id, user, scopes };
   };
 
   // Tokens act with the owner's live role and access. A disabled owner's tokens are refused anyway;
@@ -411,19 +427,19 @@ export function createApiTokenService(
       if (row.last_used_at === null || t - row.last_used_at >= TOUCH_INTERVAL_MS) {
         q.touch.run(t, row.id);
       }
-      // Only the scopes the owner's live role may use, whatever is stored.
-      const allowed = ROLE_SCOPES[result.user.role === 'admin' ? 'admin' : 'agent'];
-      const scopes = new Set(
-        row.scopes
-          .split(' ')
-          .filter((s): s is TokenScope => KNOWN_SCOPES.has(s) && allowed.has(s as TokenScope)),
-      );
-      return { ok: true, principal: { tokenId: row.id, user: result.user, scopes } };
+      return { ok: true, principal: principalOf(row, result.user) };
     },
 
     stillValid(tokenId) {
       const row = q.byId.get(tokenId) as TokenRow | undefined;
       return row !== undefined && 'user' in check(row, now());
+    },
+
+    principalFor(tokenId) {
+      const row = q.byId.get(tokenId) as TokenRow | undefined;
+      if (!row) return null;
+      const result = check(row, now());
+      return 'user' in result ? principalOf(row, result.user) : null;
     },
 
     shutdown() {

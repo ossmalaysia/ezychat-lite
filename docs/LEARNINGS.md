@@ -381,6 +381,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   docs-only commit, or the stages show as `✗ missing`. The same holds for the commit cited in a
   `docs/dev-build-checks.md` row: cite the commit that already contains a new check script, not the one before it;
   a row with no commit in backticks never counts. Record screen and devbuild only on a commit after the last UI fix.
+- An owner's "test working" covers only what the server log shows they ran: before writing their Dev Build row, read
+  the live log (`mod: mcp` tool lines, routes hit) and list each feature as tested or not; a stacked build tested for
+  one PR is not a test of the PR on top. Name the tested PR's own commit in the row (with `real:` for a real client).
 - Never rebase, stash or switch branches in a checkout where subagents are still writing files: commit each finished
   agent's files first, and rebase onto a newly merged base only after the last agent has handed back.
 - AGENTS.md is the single source of truth (CLAUDE.md imports it); edit rules there.
@@ -1392,6 +1395,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- A server page whose form posts back behind an Origin check never sets `referrer: no-referrer` (meta or header): the
+  browser then sends `Origin: null` and the check refuses every post. A test that sets `origin` itself cannot see
+  this; assert the page's referrer policy instead.
 - A session that slides on the server needs a cookie that slides too: `Max-Age` counts from the last `Set-Cookie`, so a
   cookie set only at sign-in ends 30 days later in the middle of daily use. `GET /api/me` renews it. Before blaming an
   update for a sign-out, compare the 401 with the sign-in time of that address in the log.
@@ -2131,6 +2137,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `mcp-ai-setup.test.ts`): grep `server/test` for an existing tool name before pushing.
 - The server applies a token's scope change on the next call, but MCP clients cache `tools/list` until
   they refresh or reconnect: tell the owner to refresh the connection (same token) after a change.
+- An OAuth-connected MCP client keeps the token; the model never sees it, and its sandbox may not reach the host. A
+  side route that needs "the same Bearer token" (e.g. `POST /mcp/uploads`) works only for token holders (curl,
+  Claude Code): give OAuth clients a tool-made one-time link or page, or the feature is closed to them.
 - MCP analytics are aggregated on the server (`get_stats`, `get_activity`), never left to the model
   paging through `get_messages`; define every derived metric in the tool description (e.g. "new
   conversation = customer message after 12 h of silence") so the client cannot guess its meaning.

@@ -861,7 +861,8 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `'unsafe-eval'` or inline scripts). The desktop window grants `media` only for audio from the inbox
   main frame (`inboxPermissionAllowed`), never the camera.
 - AI assistant access (MCP: `/mcp`, `mcp/route.ts`) is off by default, answers only direct loopback or the
-  tunnel, and accepts only a personal access token (`ezc_pat_…`, SHA-256 hashed). Its owner is rechecked on
+  tunnel, and accepts only a personal access token (`ezc_pat_…`, SHA-256 hashed; the one exception is a one-time
+  upload link `/mcp/upload-links/ezc_upl_…` of such a token, below). Its owner is rechecked on
   every call and again before every tool (`mcp/settings.ts#mcpHolderRefusal`, the only holder rule): an
   active human admin, or an active human team member (`agent`) while the admin switch "Members can connect AI
   assistants" (`mcp_members_enabled`, default off, audit `settings.mcp_members` before/after + revoked count)
@@ -904,7 +905,7 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   (one `file` part), never parsed or buffered, streamed to `<data>/uploads/` (0700/0600, random names, emptied on
   start), typed from the bytes (JPEG/PNG/WebP/PDF/.docx/MP4, else 415); an upload belongs to its token, is sent once
   and expires after 1 hour; per token 30 an hour, 10 waiting, 2 at once (4 in total); 1 GB free disk kept, counting
-  declared sizes in progress (507); 60 s idle / 60 min total (408); logs ids, type and size only. `/mcp`
+  declared sizes in progress (507); 60 s idle / 60 min total (408); logs ids, type and size only. An assistant that never sees its token (OAuth) uses `create_upload_link` (`mcp/upload-links.ts`, same scope): a one-time link `/mcp/upload-links/ezc_upl_<secret>` on the address the call came in on, 15 min, one file, for an `uploadId` promised in advance (a send before the file arrives says so); the secret is the whole authorization, only its SHA-256 is kept (in memory), `ezc_upl_` is redacted in logs; the `/mcp` hook checks reach, Origin and the IP limit, then the link and its token as it is now (`principalFor`: revoked, demoted or no `inbox:send` = 404 `upload_link_gone`, counted by the failure limiter); 5 open and 20 an hour per token, 5 refused tries per link; through the tunnel at most 100 MB; its page (`upload-link-page.ts`) has no script, its own CSP and `no-store`. `/mcp`
   accepts bodies up to 8 MB (`MCP_BODY_LIMIT`), only after the token check in `onRequest`. `send_to_new_number` (scope
   `inbox:send_new`, ticked at creation under "Can send", default off) may start a chat with a number not
   in the inbox only after `WaAdapter.checkNumber` confirms it, through the New chat service (20 checks a day per

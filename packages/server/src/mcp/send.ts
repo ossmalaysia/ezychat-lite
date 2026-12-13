@@ -319,6 +319,8 @@ export function createInboxSendPort(
     fetchFile?: ImageFetcher;
     fetchVideo?: ImageFetcher;
     uploads?: UploadStore;
+    /** True while `uploadId` is an upload link of the token still waiting for its file. */
+    linkWaiting?: (tokenId: number, uploadId: string) => boolean;
   },
 ): InboxSendPort {
   const uploads = deps?.uploads ?? uploadStore(ctx);
@@ -404,6 +406,10 @@ export function createInboxSendPort(
 
   function uploadSource(principal: ApiPrincipal, uploadId: string): Source {
     const upload = uploads.take(principal.tokenId, uploadId);
+    if (!upload && deps?.linkWaiting?.(principal.tokenId, uploadId))
+      throw new SendError(
+        `The file for upload ${uploadId} has not been uploaded yet: ask the person to open the uploadUrl of create_upload_link, pick the file and press Upload, then try again.`,
+      );
     if (!upload)
       throw new SendError(
         `No upload ${uploadId} from this token: it was already sent, it expired (uploads are kept 1 hour) or the id is wrong. Upload the file again.`,
