@@ -748,7 +748,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - Website `/releases` PRs pile up unmerged and all insert at the top of `release-calendar.json`: before opening one,
   list the open website PRs, branch from the newest release PR (stacked, base = its branch) and add every released
   day missing from that stack, not only today's (two days were in no PR). Its `npm test` needs `pnpm install` and
-  Node 24; compare failures with the base branch before blaming the change.
+  Node 24; compare failures with the base branch before blaming the change. Only the bottom PR of the stack reaches
+  `main`: keep it mergeable (merge `main` into it, never rebase a stacked branch), name it in the merge request and
+  merge from the top down (each PR into its base, the bottom one last). The merge gate refuses merges in other
+  repositories, so give the owner the exact `gh pr merge` commands in that order.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
   `gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs` (job id from `gh run view <id> --json jobs`).
 - A red check on a release (version-only) PR: read `gh run view --log-failed`, compare with `main`'s run
