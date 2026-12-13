@@ -52,7 +52,8 @@ export function newestUserMessage(jsonl) {
 /** Does the owner's message carry the merge word for PR `n`? `release` = a release PR (needs "and release"). */
 export function hasMergeWord(message, n, { release = false } = {}) {
   const num = String(n);
-  const re = /\bmerge\b([^.!?\n]*)/gi;
+  // Each "merge" word owns the text up to the next one, so "merge 193, merge 194" names both PRs.
+  const re = /\bmerge\b((?:(?!\bmerge\b)[^.!?\n])*)/gi;
   const text = String(message);
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const rest = m[1];
@@ -129,7 +130,8 @@ export function decide(event, ctx) {
   if (hasMergeWord(message, n, { release })) return { allow: true };
   if (release)
     return deny('release PR: needs the owner\'s "merge <n> and release" in his newest message');
-  if (!sameRepo(input, ctx.repo)) return deny('no merge word from the owner (other repository)');
+  if (!sameRepo(input, ctx.repo))
+    return deny(`no "merge ${n}" from the owner (the final check scores only this repository)`);
   let out;
   try {
     out = ctx.review(n);
@@ -191,10 +193,12 @@ export function main(stdin, deps = {}) {
     isRelease: (input) => {
       if (/^chore\(release\)/i.test(String(input.commit_title ?? ''))) return true;
       try {
+        // The PR's own repository: without -R, gh reads the same number in this checkout's repository.
+        const where = input.owner && input.repo ? ['-R', `${input.owner}/${input.repo}`] : [];
         const title = exec(
           cwd,
           'gh',
-          ['pr', 'view', String(input.pullNumber), '--json', 'title', '--jq', '.title'],
+          ['pr', 'view', String(input.pullNumber), ...where, '--json', 'title', '--jq', '.title'],
           15000,
         );
         return /^chore\(release\)/i.test(title.trim());
