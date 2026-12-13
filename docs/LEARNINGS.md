@@ -745,6 +745,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   PR is opened ships in that release without its notes. A release PR opened before later merges is rebuilt on a
   fresh `origin/main` (bump, `version:sync`, lockfile, changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
   of a table row garbled the whole file. Before a release, check `main`'s own CI and run e2e + links on it.
+- Website `/releases` PRs pile up unmerged and all insert at the top of `release-calendar.json`: before opening one,
+  list the open website PRs, branch from the newest release PR (stacked, base = its branch) and add every released
+  day missing from that stack, not only today's (two days were in no PR). Its `npm test` needs `pnpm install` and
+  Node 24; compare failures with the base branch before blaming the change.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
   `gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs` (job id from `gh run view <id> --json jobs`).
 - A red check on a release (version-only) PR: read `gh run view --log-failed`, compare with `main`'s run
