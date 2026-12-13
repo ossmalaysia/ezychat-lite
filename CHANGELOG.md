@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.102] - 2026-12-13
+
 ### Added
 
 - AI assistants signed in through the app sign-in (for example Claude in the browser) can now send large files. The new tool create_upload_link gives a one-time link: you open it, pick the file and press Upload, and your assistant sends it in WhatsApp. The link works once and for 15 minutes.
