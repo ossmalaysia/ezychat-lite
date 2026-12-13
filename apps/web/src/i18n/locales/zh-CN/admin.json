@@ -1537,6 +1537,7 @@
       },
       "saveFailed": "无法保存。请重试。",
       "actionFailed": "无法更改。请重试。",
+      "moreFailed": "无法加载更早的记录。请重试。",
       "outdated": "此建议之后文本已更改，现已过时。"
     },
     "scheduled": {
