@@ -1649,7 +1649,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A `logged_out` adapter is stopped (no socket): a screen that shows "Waiting for QR code" for it must start a
   link (`takeover`/`connect`) itself, or the QR never comes (Admin → Inboxes did not, 2026-12-01).
 - Baileys reports every stream error it does not know (e.g. `<ack class="status" type="media"/>`) as 500
-  `badSession`. A login is never deleted at all (owner rule, AGENTS.md security invariants): a 401 keeps it in
+  `badSession`. A 500 "Connection Failure" 1 s after "logging in…" on every reconnect of one number: ask whether its
+  other linked clients (EzyChat Cloud, WhatsApp Web) fail too before blaming our build or the WA version; all failing =
+  the account itself (restriction, re-registration), so the owner checks the phone and does not Link again yet. A login is never deleted at all (owner rule, AGENTS.md security invariants): a 401 keeps it in
   place, the admin's own Log out / Link again moves it aside whole, and nothing prunes the copies.
 - `<stream:error><ack class="status" …/>` (500, the same id every 50 min) = a top-level `<status>` stanza Baileys
   never acked (rc14 has no `CB:status` handler; upstream #2858): WhatsApp also holds back new messages meanwhile, so
