@@ -454,6 +454,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- This repository is public: docs, tests, commit messages and PR text never name a customer (person or company);
+  write "an Enterprise customer". Before the first push, `git log -p origin/main..` for the name: a local commit
+  that has it is folded away (`git reset --soft origin/main`), because a squash merge still shows the PR commits.
 - Ask the owner for several merges in one message: `merge 472, 467, 176 and release` and "merge 472, merge 467" both
   work (each "merge" word owns the numbers up to the next one; "and release" covers only its own list). With a release,
   put the version bump into one of the named PRs: a release PR opened later needs its own word. A gate deny message
