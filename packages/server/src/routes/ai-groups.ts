@@ -59,7 +59,9 @@ export default async function aiGroupRoutes(app: FastifyInstance, ctx: AppContex
     // The group is one this person may open (404 otherwise); the agent named must be one they manage.
     const jid = chatJidParam(ctx, req);
     const body = parse(AiGroupChatBody, req.body);
-    if (body.agentId !== undefined) manageableAgent(ctx, req.user!, body.agentId);
+    // (an admin's wrong agent keeps the service's own 400)
+    if (req.user!.role !== 'admin' && body.agentId !== undefined)
+      manageableAgent(ctx, req.user!, body.agentId);
     return setGroupChat(ctx, jid, body, actor(req));
   });
 }
