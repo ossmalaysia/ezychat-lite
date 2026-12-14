@@ -331,7 +331,9 @@ export function createAuthService(
       // "Can manage AI agents": only for a human team member who opens whole inboxes; a promotion to
       // admin clears it (an admin manages every agent anyway, and a later demotion starts without it).
       const roleAfter = patch.role ?? row.role;
-      if (patch.canManageAi === true) {
+      // A promotion in the same request wins (the tick goes off below), so a whole-form save still works;
+      // the tick for someone who is and stays an admin, or for an AI member, is refused.
+      if (patch.canManageAi === true && (roleAfter === 'agent' || patch.role === undefined)) {
         if (row.kind !== 'human' || roleAfter !== 'agent')
           throw errors.validation('Only team members can be given "Can manage AI agents"');
         if (row.chat_scope === 'chosen')

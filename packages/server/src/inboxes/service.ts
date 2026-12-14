@@ -568,6 +568,11 @@ export function createInboxService(ctx: AppContext, deps?: { now?: () => number 
       const before = listMemberChats(userId);
       const was = new Set(before.chats.map((c) => c.jid));
       const now = Date.now();
+      const managedAi =
+        (
+          ctx.db.prepare('SELECT can_manage_ai FROM users WHERE id = ?').get(userId) as
+            { can_manage_ai: number } | undefined
+        )?.can_manage_ai === 1;
       ctx.db.transaction(() => {
         // A member limited to chosen chats opens no whole inbox, so "Can manage AI agents" goes off.
         ctx.db
@@ -598,6 +603,8 @@ export function createInboxService(ctx: AppContext, deps?: { now?: () => number 
           after: body.scope,
           added: jids.filter((j) => !was.has(j)),
           removed: [...was].filter((j) => !jids.includes(j)),
+          // "Can manage AI agents" went off with the chosen chats
+          ...(managedAi && body.scope === 'chosen' ? { canManageAi: false } : {}),
         },
       });
       ctx.bus.emit('member-chats:changed', userId);

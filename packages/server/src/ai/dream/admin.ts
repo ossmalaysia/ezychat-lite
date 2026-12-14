@@ -5,8 +5,10 @@ import type {
   DreamSettings,
   DreamSettingsBody,
   DreamSource,
+  User,
 } from '@ezychat/shared';
 import type { AppContext } from '../../context.js';
+import { canOpenChat } from '../../inboxes/access.js';
 import { audit } from '../../db/audit.js';
 import { HttpError } from '../../http/errors.js';
 import { agentById } from '../agents.js';
@@ -70,17 +72,33 @@ export function dreamAdmin(ctx: AppContext) {
       return after;
     },
 
-    detail(agentId: number, id: number): DreamChangeDetail {
+    /**
+     * One change with the messages it came from, only those of chats the viewer may open now: a change
+     * collected before the agent moved to another inbox never shows the old inbox's messages to someone who
+     * manages the agent there (docs/manage-ai-agents.md), and a chat hidden on Log out shows to nobody.
+     */
+    detail(agentId: number, id: number, viewer: User): DreamChangeDetail {
       const c = requireChange(repo, agentId, id);
       const read = ctx.db.prepare(
-        `SELECT m.from_me AS fromMe, u.display_name AS name, m.body AS text, m.created_at AS at FROM messages m
+        `SELECT m.from_me AS fromMe, u.display_name AS name, m.body AS text, m.created_at AS at,
+                c.jid, c.inbox_id, c.hidden_at FROM messages m
+           JOIN chats c ON c.jid = m.chat_jid
            LEFT JOIN users u ON u.id = m.sent_by_user_id
           WHERE m.id = ? AND m.deleted_at IS NULL AND m.hidden_at IS NULL AND m.body IS NOT NULL`,
       );
       const sources = c.sourceMessageIds.flatMap((messageId): DreamSource[] => {
         const m = read.get(messageId) as
-          { fromMe: number; name: string | null; text: string; at: number } | undefined;
-        if (!m) return [];
+          | {
+              fromMe: number;
+              name: string | null;
+              text: string;
+              at: number;
+              jid: string;
+              inbox_id: number;
+              hidden_at: number | null;
+            }
+          | undefined;
+        if (!m || !canOpenChat(ctx, viewer, m)) return [];
         return [
           {
             role: m.fromMe ? 'team' : 'customer',

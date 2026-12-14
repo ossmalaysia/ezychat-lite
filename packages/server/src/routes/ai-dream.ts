@@ -40,7 +40,7 @@ export default async function dreamRoutes(app: FastifyInstance, ctx: AppContext)
   );
   app.get('/ai/agents/:agentId/dream/changes/:id', async (req) => {
     const { agentId, id } = change(req);
-    return dream.detail(agentId, id);
+    return dream.detail(agentId, id, req.user!);
   });
   app.post('/ai/agents/:agentId/dream/changes/:id/apply', async (req) => {
     const { agentId, id } = change(req);

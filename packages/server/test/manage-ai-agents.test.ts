@@ -7,7 +7,8 @@ import { createAiService } from '../src/ai/service.js';
 import { setMcpEnabled, setMcpMembersEnabled } from '../src/mcp/settings.js';
 import { authHeaders } from './auth-helpers.js';
 import { makeTestApp, type TestApp } from './helpers.js';
-import { data, mcpClient, rpc } from './mcp-helpers.js';
+import { data, mcpClient, rpc, waitFor } from './mcp-helpers.js';
+import { DreamRepo } from '../src/ai/dream/repo.js';
 
 let t: TestApp;
 let admin: User;
@@ -50,6 +51,14 @@ function user(username: string, role: 'admin' | 'agent'): User {
 }
 const cookieOf = (u: User) =>
   `sid=${t.ctx.services.auth!.createSession(u.id, { ip: '127.0.0.1', userAgent: 't' })}`;
+const lastAudit = (action: string) =>
+  JSON.parse(
+    (
+      t.ctx.db
+        .prepare('SELECT meta FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT 1')
+        .get(action) as { meta: string }
+    ).meta,
+  ) as Record<string, unknown>;
 const tick = (u: User, on: boolean) =>
   inject('PATCH', `/api/users/${u.id}`, adminCookie, { canManageAi: on });
 
@@ -130,9 +139,29 @@ describe('the tick', () => {
     const pat = user('pat', 'agent');
     t.ctx.inboxes.repo.setMembers(2, [sam.id, lee.id, pat.id]);
     expect((await tick(pat, true)).json().canManageAi).toBe(true);
-    await inject('PATCH', `/api/users/${pat.id}`, adminCookie, { role: 'admin' });
+    // one whole-form save that promotes and still sends the tick: the promotion wins
+    const up = await inject('PATCH', `/api/users/${pat.id}`, adminCookie, {
+      role: 'admin',
+      canManageAi: true,
+    });
+    expect(up.statusCode, up.body).toBe(200);
+    expect(lastAudit('user.update')).toMatchObject({ targetId: pat.id, canManageAi: false });
     const back = await inject('PATCH', `/api/users/${pat.id}`, adminCookie, { role: 'agent' });
     expect(back.json().canManageAi).toBeUndefined();
+  });
+
+  it('goes off, audited, when the member is limited to chosen chats', async () => {
+    const kim = user('kim', 'agent');
+    t.ctx.inboxes.repo.setMembers(2, [sam.id, lee.id, kim.id]);
+    await tick(kim, true);
+    const res = await inject('PUT', `/api/users/${kim.id}/chats`, adminCookie, {
+      scope: 'chosen',
+      chats: [],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(lastAudit('user.chat_scope')).toMatchObject({ targetId: kim.id, canManageAi: false });
+    expect((await inject('GET', '/api/me', cookieOf(kim))).json().canManageAi).toBeUndefined();
+    t.ctx.inboxes.repo.setMembers(2, [sam.id, lee.id]);
   });
 });
 
@@ -226,6 +255,50 @@ describe('agent routes for a ticked member', () => {
     t.ctx.inboxes.repo.setMembers(2, [lee.id]);
     expect((await inject('GET', `/api/ai/agents/${keyAccounts}`, samCookie)).statusCode).toBe(404);
     t.ctx.inboxes.repo.setMembers(2, [sam.id, lee.id]);
+  });
+});
+
+describe('Dream for a ticked member', () => {
+  it('shows only source messages of chats the member may open (a change from before a move)', async () => {
+    const personalChat = '60111111111@s.whatsapp.net';
+    const keyChat = '60122222222@s.whatsapp.net';
+    t.inboxWa(1).simulateIncoming({
+      chatJid: personalChat,
+      body: 'Family secret',
+      senderName: 'Mum',
+    });
+    t.inboxWa(2).simulateIncoming({
+      chatJid: keyChat,
+      body: 'Studio app price?',
+      senderName: 'Ben',
+    });
+    const idOf = (jid: string) =>
+      (
+        t.ctx.db.prepare('SELECT id FROM messages WHERE chat_jid = ? LIMIT 1').get(jid) as
+          { id: string } | undefined
+      )?.id;
+    await waitFor(() => !!idOf(personalChat) && !!idOf(`${keyChat}#2`));
+    const repo = new DreamRepo(t.ctx.db);
+    const run = repo.claimRun(keyAccounts, 100, 100)!;
+    const change = repo.addChange(run, keyAccounts, {
+      target: 'instructions',
+      itemId: null,
+      itemName: null,
+      before: 'Sell the studio app',
+      after: 'Sell the studio app; say the price',
+      summary: 'Say the price',
+      sourceMessageIds: [idOf(personalChat)!, idOf(`${keyChat}#2`)!],
+      checks: [{ name: 'replay', ok: true }],
+      status: 'waiting',
+      auto: false,
+      versionId: null,
+      createdAt: 102,
+    });
+    const url = `/api/ai/agents/${keyAccounts}/dream/changes/${change}`;
+    const texts = async (as: string) =>
+      ((await inject('GET', url, as)).json().sources as Array<{ text: string }>).map((s) => s.text);
+    expect(await texts(samCookie)).toEqual(['Studio app price?']);
+    expect(await texts(adminCookie)).toEqual(['Family secret', 'Studio app price?']);
   });
 });
 

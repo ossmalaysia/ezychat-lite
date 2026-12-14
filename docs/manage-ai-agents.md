@@ -14,8 +14,10 @@ A team member (`role = 'agent'`, human, `chat_scope = 'all'`) with `users.can_ma
 manages an AI agent **only while the agent's inbox is one they may open** (`ai/agent-access.ts`:
 `canOpen(scopeFor(ctx, user), agent.inboxId)`, read on every request). Every other agent, and an agent with no
 inbox, answers **404 `agent_not_found`**, the same as an unknown agent. Admins are unchanged. Only admins set
-the tick (`PATCH /api/users/:id {canManageAi}`, audit `user.update`); it is refused for admins, AI members and
-members limited to chosen chats, cleared on promotion to admin and when the chat choice becomes "chosen".
+the tick (`PATCH /api/users/:id {canManageAi}`, audit `user.update` with `canManageAi` as it really changed); it
+is refused for admins, AI members and members limited to chosen chats, cleared on promotion to admin (a
+promotion that also sends the tick succeeds) and when the chat choice becomes "chosen" (audit `user.chat_scope`
+with `canManageAi: false`).
 
 ## What the tick opens
 
@@ -43,7 +45,13 @@ audit and the rest of Settings.
   may be an inbox the member cannot open: admin-only routes, and `agentId_required` over MCP.
 - Saved versions: `get_ai_setup_version` takes only a version id, so `scopeAiSetup#version` checks the
   version's agent (found during the build; a read-only review before it did not list it).
-- Not a leak: Dream reads only the agent's inbox (`ai/dream/collect.ts`), scheduled tasks refuse chats of
+- Dream sources: a change keeps message ids from the night it was made; after the agent moved inbox they
+  belong to the old one. `dreamAdmin#detail` shows only sources of chats the viewer may open now
+  (`canOpenChat`, so a chat hidden on Log out shows to nobody, admins too). Found by the code review.
+- Existing apps: the tick adds the AI setup tools to the member's apps that are already connected, with no new
+  consent page. Intended: the admin grants it with the tick (audited `user.update` `canManageAi`), and the
+  member's own approval page never offered AI setup to a member before.
+- Not a leak: Dream collects only the agent's inbox (`ai/dream/collect.ts`), scheduled tasks refuse chats of
   other inboxes (`scheduled/service.ts`), Try it sends no customer data, the audit log stays admin-only.
 - Still to check when the agent pages open for members (second PR): the web reads `GET /api/ai` (inbox 1's
   agent and the connection), templates, AI models, the connector card and Enterprise `agentSections`, all

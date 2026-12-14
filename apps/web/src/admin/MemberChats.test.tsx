@@ -276,7 +276,7 @@ it('closes without a call when nothing changed', async () => {
 it('Can manage AI agents: ticks it for a team member and saves only that', async () => {
   const fetchMock = setup({});
   const { user, dialog } = await openEdit('Bob Agent');
-  const box = within(dialog).getByRole('checkbox', { name: /Can manage AI agents/ });
+  const box = await within(dialog).findByRole('checkbox', { name: /Can manage AI agents/ });
   expect(box.getAttribute('aria-checked')).toBe('false');
   await user.click(box);
   await user.click(within(dialog).getByRole('button', { name: 'Save' }));

@@ -802,7 +802,9 @@ function EditMemberDialog({
   const chatChoice = draft ?? saved.data ?? { scope: 'all' as const, chats: [] };
   // "Can manage AI agents": a team member who opens whole inboxes (docs/manage-ai-agents.md).
   const [manageAi, setManageAi] = useState(user.canManageAi === true);
-  const canTickAi = human && role === 'agent' && chatChoice.scope === 'all';
+  // only once the saved chat choice is known: a chosen-chats member is never offered the tick
+  const choiceKnown = draft !== null || saved.data !== undefined;
+  const canTickAi = human && role === 'agent' && choiceKnown && chatChoice.scope === 'all';
   const manageAiAfter = canTickAi && manageAi;
   const pending = patch.isPending || setChats.isPending;
 
