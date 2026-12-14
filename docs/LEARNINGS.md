@@ -1416,6 +1416,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- Scoping a port by its `agentId`/`inboxId` arguments misses the methods that take only an object id (a saved
+  version, an item, a phrase): wrap the whole port per caller and check every method's input, and look for a
+  "none given = the default one" fallback, which can point outside the caller's scope (`scopeAiSetup`).
 - A server page whose form posts back behind an Origin check never sets `referrer: no-referrer` (meta or header): the
   browser then sends `Origin: null` and the check refuses every post. A test that sets `origin` itself cannot see
   this; assert the page's referrer policy instead.

@@ -16,7 +16,9 @@ import {
   VoiceSettingBody,
   EnrichmentSettingBody,
 } from '@ezychat/shared';
-import { getAuth, requireAdmin } from '../auth/guards.js';
+import { checkAgentManager, getAuth, requireAgentManager } from '../auth/guards.js';
+import { canManageAgent } from '../ai/agent-access.js';
+import { agentById } from '../ai/agents.js';
 import type { AppContext } from '../context.js';
 import { clientIp } from '../http/client-ip.js';
 import { HttpError, errors, parse } from '../http/errors.js';
@@ -29,15 +31,35 @@ const IdParams = z.object({ id: z.coerce.number().int().positive() });
 const AgentParams = z.object({ agentId: z.coerce.number().int().positive() });
 const AgentItemParams = AgentParams.extend({ id: z.coerce.number().int().positive() });
 
+/**
+ * What a team member with "Can manage AI agents" may use here (docs/manage-ai-agents.md), always for
+ * an agent of their own inboxes. Creating, deleting and moving an agent, the agent-less old routes (they
+ * mean inbox 1's agent), the connection, models and voice stay admin-only.
+ */
+const MEMBER_ROUTES: ReadonlySet<string> = new Set([
+  'GET /ai/agents',
+  'GET /ai/agents/:agentId',
+  'PUT /ai/agents/:agentId',
+  'PUT /ai/agents/:agentId/resolution-check',
+  'POST /ai/agents/:agentId/documents',
+  'POST /ai/agents/:agentId/documents/text',
+  'GET /ai/agents/:agentId/documents/:id',
+  'PATCH /ai/agents/:agentId/documents/:id',
+  'DELETE /ai/agents/:agentId/documents/:id',
+  'POST /ai/agents/:agentId/try',
+  'POST /ai/agents/:agentId/edit',
+]);
+
 export default async function aiRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.addHook('preHandler', requireAdmin(ctx));
+  app.addHook('preHandler', requireAgentManager(ctx, MEMBER_ROUTES));
   const ai = ctx.services.ai!;
   const actor = (req: FastifyRequest) => ({ userId: req.user!.id, ip: clientIp(req) });
+  /** After an await: the same rule for the user as they are now (demoted, untick, inbox removed). */
   const recheck = (req: FastifyRequest) => {
     const current = getAuth(ctx).resolveSession(req.sessionToken!);
     if (!current) throw errors.unauthorized();
-    if (current.role !== 'admin' || current.mustChangePassword)
-      throw errors.forbidden('Admin only');
+    if (current.mustChangePassword) throw errors.forbidden('Admin only');
+    checkAgentManager(ctx, req, current, MEMBER_ROUTES);
   };
   const signInLimiter = new WindowLimiter({ windowMs: 60_000, max: 5 });
   const pasteLimiter = new WindowLimiter({ windowMs: 60_000, max: 10 });
@@ -87,7 +109,11 @@ export default async function aiRoutes(app: FastifyInstance, ctx: AppContext) {
   };
   const agentId = (req: FastifyRequest) => parse(AgentParams, req.params).agentId;
   const agentItem = (req: FastifyRequest) => parse(AgentItemParams, req.params);
-  const agentList = () => ({ agents: ai.listAgents(), maxAgents: ai.maxAgents() });
+  const agentList = (req: FastifyRequest) => ({
+    // A member sees only the agents they manage; another inbox's agent does not exist for them.
+    agents: ai.listAgents().filter((a) => canManageAgent(ctx, req.user!, a)),
+    maxAgents: ai.maxAgents(),
+  });
 
   // Old routes mean the default agent (null: the only one, else inbox 1's) and answer in the old shape.
   app.post('/ai/documents', async (req) => {
@@ -116,18 +142,32 @@ export default async function aiRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   // Agents: each has its own name, preset, texts and items; every item route checks the agent.
-  app.get('/ai/agents', async () => agentList());
+  app.get('/ai/agents', async (req) => agentList(req));
   app.post('/ai/agents', async (req) => ai.createAgent(parse(AiAgentBody, req.body), actor(req)));
   app.get('/ai/agents/:agentId', async (req) => ai.agentStatus(agentId(req)));
-  app.put('/ai/agents/:agentId', async (req) =>
-    ai.saveAgent(agentId(req), parse(AiAgentBody, req.body), actor(req)),
-  );
+  app.put('/ai/agents/:agentId', async (req) => {
+    const id = agentId(req);
+    const body = parse(AiAgentBody, req.body);
+    // Only an admin moves an agent to another inbox: a member could otherwise point it at one they
+    // cannot open (or free it from theirs).
+    if (
+      req.user!.role !== 'admin' &&
+      body.inboxId !== undefined &&
+      body.inboxId !== agentById(ctx.db, id)?.inboxId
+    )
+      throw new HttpError(
+        403,
+        'agent_inbox_locked',
+        'Only an admin can change the inbox of an AI agent',
+      );
+    return ai.saveAgent(id, body, actor(req));
+  });
   app.put('/ai/agents/:agentId/resolution-check', async (req) =>
     ai.setResolutionCheck(agentId(req), parse(AiResolutionCheckBody, req.body).enabled, actor(req)),
   );
   app.delete('/ai/agents/:agentId', async (req) => {
     ai.deleteAgent(agentId(req), actor(req));
-    return agentList();
+    return agentList(req);
   });
   app.post('/ai/agents/:agentId/documents', async (req) => {
     const id = agentId(req);

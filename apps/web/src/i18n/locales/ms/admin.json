@@ -25,6 +25,11 @@
     "unsaved": "Belum disimpan"
   },
   "members": {
+    "manageAi": {
+      "label": "Boleh mengurus ejen AI",
+      "hint": "Menyediakan ejen AI bagi peti masuk ahli ini, juga melalui pembantu AI. Tidak pernah melihat peti masuk lain.",
+      "badge": "Urus AI"
+    },
     "title": "Ahli",
     "description": "Orang yang boleh log masuk ke peti masuk pasukan.",
     "add": "Tambah ahli",

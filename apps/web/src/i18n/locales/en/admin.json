@@ -25,6 +25,11 @@
     "unsaved": "Unsaved"
   },
   "members": {
+    "manageAi": {
+      "label": "Can manage AI agents",
+      "hint": "Sets up the AI agents of this member's inboxes, also through an AI assistant. Never sees other inboxes.",
+      "badge": "Manages AI"
+    },
     "title": "Members",
     "description": "People who can sign in to the team inbox.",
     "add": "Add member",

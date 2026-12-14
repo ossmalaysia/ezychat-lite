@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ScheduledPreviewBody, ScheduledTaskBody, ScheduledTaskPatch } from '@ezychat/shared';
-import { requireAdmin } from '../auth/guards.js';
+import { requireAgentManager } from '../auth/guards.js';
 import type { AppContext } from '../context.js';
 import { clientIp } from '../http/client-ip.js';
 import { errors, parse } from '../http/errors.js';
@@ -14,8 +14,19 @@ const TaskParams = AgentParams.extend({ id: z.coerce.number().int().positive() }
  * create / edit / delete, the run history, Run now and a preview that sends nothing. Every write is
  * audited with ids only.
  */
+/** Every route here names its agent: a member with "Can manage AI agents" uses them for their agents. */
+const MEMBER_ROUTES: ReadonlySet<string> = new Set([
+  'GET /ai/agents/:agentId/scheduled-tasks',
+  'POST /ai/agents/:agentId/scheduled-tasks',
+  'POST /ai/agents/:agentId/scheduled-tasks/preview',
+  'PATCH /ai/agents/:agentId/scheduled-tasks/:id',
+  'DELETE /ai/agents/:agentId/scheduled-tasks/:id',
+  'GET /ai/agents/:agentId/scheduled-tasks/:id/runs',
+  'POST /ai/agents/:agentId/scheduled-tasks/:id/run',
+]);
+
 export default async function scheduledTaskRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.addHook('preHandler', requireAdmin(ctx));
+  app.addHook('preHandler', requireAgentManager(ctx, MEMBER_ROUTES));
   const service = () => {
     const scheduled = ctx.services.scheduled;
     if (!scheduled) throw errors.notFound('Scheduled tasks');

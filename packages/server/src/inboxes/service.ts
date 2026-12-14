@@ -569,7 +569,13 @@ export function createInboxService(ctx: AppContext, deps?: { now?: () => number 
       const was = new Set(before.chats.map((c) => c.jid));
       const now = Date.now();
       ctx.db.transaction(() => {
-        ctx.db.prepare('UPDATE users SET chat_scope = ? WHERE id = ?').run(body.scope, userId);
+        // A member limited to chosen chats opens no whole inbox, so "Can manage AI agents" goes off.
+        ctx.db
+          .prepare(
+            `UPDATE users SET chat_scope = ?,
+               can_manage_ai = CASE WHEN ? = 'chosen' THEN 0 ELSE can_manage_ai END WHERE id = ?`,
+          )
+          .run(body.scope, body.scope, userId);
         ctx.db
           .prepare(
             `DELETE FROM member_chats WHERE user_id = ?

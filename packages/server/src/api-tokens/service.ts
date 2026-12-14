@@ -7,6 +7,7 @@ import type {
 } from '@ezychat/shared';
 import type { AppContext } from '../context.js';
 import { getAuth } from '../auth/guards.js';
+import { managesAiAgents } from '../ai/agent-access.js';
 import { randomToken, sha256 } from '../crypto/secret.js';
 import { audit } from '../db/audit.js';
 import { errors, HttpError } from '../http/errors.js';
@@ -42,7 +43,10 @@ const KNOWN_SCOPES: ReadonlySet<string> = new Set<TokenScope>([
   'inbox:manage',
 ]);
 const NEW_TOKEN_SCOPES = 'inbox:read ai:setup';
-/** A team member's token never holds `ai:setup` (AI setup is for admins only). */
+/**
+ * A team member's token never stores `ai:setup`; a member with "Can manage AI agents" gets it live for
+ * their own agents only (`principalOf`).
+ */
 const NEW_MEMBER_TOKEN_SCOPES = 'inbox:read';
 /** Scopes a token can use for its owner's role, whatever is stored (defence in depth). */
 const ROLE_SCOPES: Record<'admin' | 'agent', ReadonlySet<TokenScope>> = {
@@ -231,7 +235,11 @@ export function createApiTokenService(
     return { user };
   };
 
-  /** Only the scopes the owner's live role may use, whatever is stored. */
+  /**
+   * Only the scopes the owner's live role may use, whatever is stored. A team member with "Can manage
+   * AI agents" also gets `ai:setup` while the tick is on (never stored: untick = gone on the next call),
+   * and the AI setup port then reaches only the agents of their inboxes (`scopeAiSetup`).
+   */
   const principalOf = (row: TokenRow, user: User): ApiPrincipal => {
     const allowed = ROLE_SCOPES[user.role === 'admin' ? 'admin' : 'agent'];
     const scopes = new Set(
@@ -239,6 +247,7 @@ export function createApiTokenService(
         .split(' ')
         .filter((s): s is TokenScope => KNOWN_SCOPES.has(s) && allowed.has(s as TokenScope)),
     );
+    if (user.role !== 'admin' && managesAiAgents(user)) scopes.add('ai:setup');
     return { tokenId: row.id, user, scopes };
   };
 

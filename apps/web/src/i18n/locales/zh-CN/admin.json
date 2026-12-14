@@ -25,6 +25,11 @@
     "unsaved": "未保存"
   },
   "members": {
+    "manageAi": {
+      "label": "可管理 AI 客服",
+      "hint": "设置此成员所属收件箱的 AI 客服，也可通过 AI 助手。永远看不到其他收件箱。",
+      "badge": "管理 AI"
+    },
     "title": "成员",
     "description": "可以登录团队收件箱的人员。",
     "add": "添加成员",
