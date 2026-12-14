@@ -157,7 +157,15 @@ async function turn(chatJid: string | null = jid) {
   const result = await agentTurnTools(
     t.ctx,
     silentLogger(),
-    { agent: 'sales', agentId, chatJid, signal: controller.signal },
+    {
+      agent: 'sales',
+      agentId,
+      chatJid,
+      turn: chatJid === null ? 'try' : 'live',
+      chatKind: chatJid === null ? null : 'direct',
+      sender: null,
+      signal: controller.signal,
+    },
     { onFailure },
   );
   turns.push(result);
@@ -241,7 +249,15 @@ describe('tools offered', () => {
     const group = await agentTurnTools(
       t.ctx,
       silentLogger(),
-      { agent: 'sales', agentId, chatJid: jid, signal: new AbortController().signal },
+      {
+        agent: 'sales',
+        agentId,
+        chatJid: jid,
+        turn: 'live',
+        chatKind: 'group',
+        sender: null,
+        signal: new AbortController().signal,
+      },
       { onFailure: vi.fn(), lookupsOnly: true },
     );
     turns.push(group);
@@ -256,7 +272,14 @@ describe('tools offered', () => {
     const none = await agentTurnTools(
       t.ctx,
       silentLogger(),
-      { agent: 'sales', chatJid: jid, signal: new AbortController().signal },
+      {
+        agent: 'sales',
+        chatJid: jid,
+        turn: 'live',
+        chatKind: 'direct',
+        sender: null,
+        signal: new AbortController().signal,
+      },
       { onFailure: vi.fn() },
     );
     expect(Object.keys(none.tools).some((n) => n.startsWith('test-'))).toBe(false);

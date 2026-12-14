@@ -13,6 +13,8 @@ import { agentById, updateAgentTexts } from '../src/ai/agents.js';
 import { HANDOFF_REPLY } from '../src/ai/prompt.js';
 import type { AiPrompt, AiProvider } from '../src/ai/provider-types.js';
 import { tryAgentReply, type AgentToolsInput, type ServerExtension } from '../src/index.js';
+import { FAKE_API_TYPE } from '../src/inboxes/fake-api.js';
+import { getInboxService } from '../src/inboxes/service.js';
 import { createMessageService } from '../src/messages/service.js';
 import { getChats, getMessages } from '../src/wa-bridge/index.js';
 import { makeTestApp, type TestApp } from './helpers.js';
@@ -170,6 +172,23 @@ describe('with three inboxes', { timeout: 30_000 }, () => {
         { agent: 'sales', agentId: one.id, chatJid: key(1) },
       ],
     );
+  });
+
+  it('uses the customer wa_id from a Business API inbox address without its inbox suffix', async () => {
+    await getInboxService(t.ctx).changeType(2, FAKE_API_TYPE, actor);
+    const { two } = twoAgents();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    await incoming(2, 'api-in');
+    await vi.advanceTimersByTimeAsync(AI_FALLBACK_MS);
+    expect(getChats(t.ctx).get(key(2))).toMatchObject({ jid: key(2), waJid: C, inboxId: 2 });
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toMatchObject({
+      agentId: two.id,
+      chatJid: key(2),
+      turn: 'live',
+      chatKind: 'direct',
+      sender: { phone: '+60123456789' },
+    });
   });
 
   it('leaves an inbox without an agent to the team', async () => {

@@ -5,14 +5,21 @@ import { tool } from 'ai';
 import { Bus } from '../../bus.js';
 import type { AppContext } from '../../context.js';
 import type { ServerExtension } from '../../extensions.js';
-import { AGENT_TOOLS_SETUP_MS, extensionAgentTools } from './extension-tools.js';
+import {
+  AGENT_TOOLS_SETUP_MS,
+  extensionAgentTools,
+  type AgentToolsInput,
+} from './extension-tools.js';
 
 const log = pino({ level: 'silent' });
 const ctxWith = (extensions: ServerExtension[]) =>
   ({ extensions, bus: new Bus(), log }) as unknown as AppContext;
-const input = () => ({
-  agent: 'sales' as const,
+const input = (): AgentToolsInput => ({
+  agent: 'sales',
   chatJid: null,
+  turn: 'try',
+  chatKind: null,
+  sender: null,
   signal: new AbortController().signal,
 });
 
@@ -109,7 +116,7 @@ it('does not count a call that fails because the turn was cancelled', async () =
       },
     ]),
     log,
-    { agent: 'sales', chatJid: null, signal: controller.signal },
+    { ...input(), signal: controller.signal },
     { onFailure },
   );
   const execute = turn.tools.find!.execute as (i: object, o: object) => Promise<unknown>;
@@ -145,7 +152,7 @@ it('marks a tool that changes data in its chat line and audits each call, ok or 
   const turn = await extensionAgentTools(
     ctx,
     log,
-    { ...input(), chatJid: 'group@g.us', agentId: 7 },
+    { ...input(), chatJid: 'group@g.us', turn: 'live', chatKind: 'group', agentId: 7 },
     { onFailure: () => {} },
   );
   const run = (name: string) =>
@@ -204,7 +211,7 @@ it('does not audit a change tool in a turn without a chat, and an audit failure 
     const turn = await extensionAgentTools(
       ctx,
       log,
-      { ...input(), chatJid },
+      chatJid === null ? input() : { ...input(), chatJid, turn: 'live', chatKind: 'direct' },
       { onFailure: () => failed++ },
     );
     const execute = turn.tools.create_customer!.execute as (

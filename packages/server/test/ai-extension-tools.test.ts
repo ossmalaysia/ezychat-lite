@@ -30,7 +30,9 @@ let lookup: (args: { orderId: string }) => Promise<string>;
 let extraTools: ToolSet;
 /** The extension marks its tool as one that changes data (chat line "AI did", audit row). */
 let changesData = false;
-const jid = 'customer@s.whatsapp.net';
+const jid = '60123456789@s.whatsapp.net';
+const phone = '+60123456789';
+const lid = '123456789@lid';
 const body: AiMemberBody = { displayName: 'Sales Agent', enabled: true, instructions: '' };
 
 const orders: ServerExtension = {
@@ -123,15 +125,17 @@ async function setUp(extensions: ServerExtension[], { context = true } = {}) {
     t.ctx.services.ai!.saveMember(body, actor);
 }
 
-async function incoming(id = 'in-1', text = 'Where is order A-1001?') {
-  return getMessages(t.ctx).ingest(
+async function answerLive(chatJid = jid, chatJidAlt?: string) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  await getMessages(t.ctx).ingest(
     {
-      id,
-      chatJid: jid,
-      body: text,
+      id: 'in-1',
+      chatJid,
+      chatJidAlt,
+      body: 'Where is order A-1001?',
       type: 'text',
       fromMe: false,
-      senderJid: jid,
+      senderJid: chatJid,
       senderName: 'Customer',
       timestamp: Date.now(),
       quotedId: null,
@@ -139,11 +143,6 @@ async function incoming(id = 'in-1', text = 'Where is order A-1001?') {
     },
     'live',
   );
-}
-
-async function answerLive() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  await incoming();
   await vi.advanceTimersByTimeAsync(AI_FALLBACK_MS + 1500);
 }
 
@@ -165,7 +164,14 @@ it('merges extension tools with the core tools for a live reply and disposes the
   expect(Object.keys(prompt.tools ?? {})).toEqual(['get_order_status']);
   expect(inputs).toHaveLength(1);
   // A live direct-chat reply is the only turn that may offer tools that change data.
-  expect(inputs[0]).toMatchObject({ agent: 'sales', chatJid: jid, lookupsOnly: false });
+  expect(inputs[0]).toMatchObject({
+    agent: 'sales',
+    chatJid: jid,
+    turn: 'live',
+    chatKind: 'direct',
+    sender: { phone },
+    lookupsOnly: false,
+  });
   expect(inputs[0]!.signal).toBeInstanceOf(AbortSignal);
   expect(disposed).toBe(1);
   expect(t.wa.sent[0]?.text).toContain('shipped');
@@ -327,6 +333,17 @@ const ask = (question: string) =>
     payload: { question, knowledge: { displayName: 'Agent', instructions: '' } },
   });
 
+it.each([false, true])(
+  'passes a live LID sender with a phone only if WhatsApp supplied it (%s)',
+  async (hasAlias) => {
+    await setUp([orders]);
+    await answerLive(lid, hasAlias ? jid : undefined);
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toMatchObject({ chatJid: lid, turn: 'live', chatKind: 'direct' });
+    expect(inputs[0]!.sender).toEqual(hasAlias ? { lid, phone } : { lid });
+  },
+);
+
 it('Try it uses extension tools without a chat and lists the look-ups', async () => {
   await setUp([orders]);
   const events: AiToolCallEvent[] = [];
@@ -347,7 +364,14 @@ it('Try it uses extension tools without a chat and lists the look-ups', async ()
     ],
   });
   // No chat: look-ups only.
-  expect(inputs[0]).toMatchObject({ agent: 'sales', chatJid: null, lookupsOnly: true });
+  expect(inputs[0]).toMatchObject({
+    agent: 'sales',
+    chatJid: null,
+    turn: 'try',
+    chatKind: null,
+    sender: null,
+    lookupsOnly: true,
+  });
   expect(events[0]).toMatchObject({ chatJid: null, ok: true });
   expect(disposed).toBe(1);
   expect(t.ctx.db.prepare('SELECT count(*) AS n FROM chat_events').get()).toEqual({ n: 0 });
@@ -378,8 +402,33 @@ it('tells extensions a scheduled task turn and its preview are look-ups only', a
   for (const preview of [false, true])
     await ai.scheduledTurn({ agentId, chatJid: jid, task, preview }, new AbortController().signal);
   expect(inputs).toHaveLength(2);
-  expect(inputs[0]).toMatchObject({ chatJid: jid, lookupsOnly: true });
-  expect(inputs[1]).toMatchObject({ chatJid: null, lookupsOnly: true });
+  expect(inputs[0]).toMatchObject({
+    chatJid: jid,
+    turn: 'scheduled',
+    chatKind: 'direct',
+    sender: { phone },
+    lookupsOnly: true,
+  });
+  expect(inputs[1]).toMatchObject({
+    chatJid: null,
+    turn: 'scheduled',
+    chatKind: null,
+    sender: null,
+    lookupsOnly: true,
+  });
+  const groupJid = '12001@g.us';
+  getChats(t.ctx).upsertFromWa({ jid: groupJid, type: 'group', name: 'Group' });
+  await ai.scheduledTurn(
+    { agentId, chatJid: groupJid, task, preview: false },
+    new AbortController().signal,
+  );
+  expect(inputs[2]).toMatchObject({
+    chatJid: groupJid,
+    turn: 'scheduled',
+    chatKind: 'group',
+    sender: null,
+    lookupsOnly: true,
+  });
 });
 
 it('tells extensions lookupsOnly: false only for a direct chat whose caller said false (fail closed)', async () => {
@@ -390,13 +439,22 @@ it('tells extensions lookupsOnly: false only for a direct chat whose caller said
     agentTurnTools(
       t.ctx,
       t.ctx.log,
-      { agent: 'sales', agentId, chatJid: jid, signal, ...input },
+      {
+        agent: 'sales',
+        agentId,
+        chatJid: jid,
+        turn: 'live',
+        chatKind: 'direct',
+        sender: null,
+        signal,
+        ...input,
+      },
       { onFailure: () => {}, ...(lookupsOnly === undefined ? {} : { lookupsOnly }) },
     ).then((tools) => tools.dispose());
   await turn({ lookupsOnly: false });
   await turn({}); // an older caller that does not say
   await turn({ lookupsOnly: false }, true); // the core turn is look-ups only
-  await turn({ lookupsOnly: false, chatJid: null }); // no chat
+  await turn({ lookupsOnly: false, chatJid: null, turn: 'try', chatKind: null }); // no chat
   await turn({ lookupsOnly: true });
   expect(inputs.map((input) => input.lookupsOnly)).toEqual([false, true, true, true, true]);
 });

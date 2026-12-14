@@ -57,7 +57,15 @@ const turn = (chatJid: string | null = jid, lookupsOnly = false) => {
   return agentTurnTools(
     t.ctx,
     t.ctx.log,
-    { agent: 'sales', agentId, chatJid, signal: new AbortController().signal },
+    {
+      agent: 'sales',
+      agentId,
+      chatJid,
+      turn: chatJid === null ? 'try' : 'live',
+      chatKind: chatJid === null ? null : 'direct',
+      sender: null,
+      signal: new AbortController().signal,
+    },
     { onFailure, lookupsOnly },
   ).then((tools) => ({ ...tools, onFailure }));
 };

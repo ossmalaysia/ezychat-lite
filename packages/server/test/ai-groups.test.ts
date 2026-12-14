@@ -281,7 +281,15 @@ describe('answers in a group', { timeout: 30_000 }, () => {
     await settle();
     expect(provider.generate).toHaveBeenCalledTimes(1);
     expect(inputs).toHaveLength(1);
-    expect(inputs[0]).toMatchObject({ agent: 'sales', agentId, chatJid: G, lookupsOnly: true });
+    expect(inputs[0]).toMatchObject({
+      agent: 'sales',
+      agentId,
+      chatJid: G,
+      turn: 'live',
+      chatKind: 'group',
+      sender: null,
+      lookupsOnly: true,
+    });
   });
 
   it('leaves a message deleted for everyone out of the group conversation', async () => {

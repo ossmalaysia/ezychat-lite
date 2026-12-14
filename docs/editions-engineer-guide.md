@@ -68,7 +68,7 @@ What the core guarantees:
 
 ### AI agent tools (`agentTools`)
 
-An extension can give the Sales Agent extra read tools for one turn (a live reply or Try it). The
+An extension can give the Sales Agent extra read tools for a live reply, a scheduled task or Try it. The
 tools come from the same `ai` package the core uses (`tool`, `dynamicTool`, `jsonSchema` are
 re-exported by `@ezychat/server`).
 
@@ -117,6 +117,11 @@ What the core guarantees:
   direct-chat reply, where the core also offers its own tools that change data (calendar booking,
   connector writes). Offer a tool that changes data only when it is exactly `false`; treat a missing
   value (an older core) as look-ups only. Look-up tools may be offered in every turn.
+- `AgentToolsInput.turn` is `live`, `scheduled` (including task previews), or `try`. `chatKind` is
+  `direct` or `group` when the turn has a chat, and `null` in Try it and task previews. A direct
+  chat can supply `sender.lid` and `sender.phone` from its WhatsApp address or a trusted WhatsApp
+  mapping. For customer-specific access, check `turn === 'live'` and `chatKind === 'direct'` and
+  use the required identity from `sender`. Keep sender identity out of tool arguments.
 - Every call emits `ai:tool_call` `{agent, chatJid, tool, source, title, ok, ms}` on the bus and logs
   tool, source, ok and ms only. Inputs and outputs are never logged or emitted.
 - Each successful live look-up stores one `ai_tool_used` chat event `{title, sourceLabel}`, shown as
