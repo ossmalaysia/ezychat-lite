@@ -160,11 +160,7 @@ export function MembersPage() {
           <span className="flex flex-col items-start gap-1">
             <RoleBadge role={u.role} />
             <ChosenChatsNote user={u} />
-            {u.canManageAi && (
-              <Badge variant="secondary" data-testid="manage-ai-badge">
-                {t('members.manageAi.badge')}
-              </Badge>
-            )}
+            <ManageAiBadge user={u} />
           </span>
         ),
     },
@@ -269,6 +265,7 @@ export function MembersPage() {
                     {u.kind === 'ai' ? <AiBadge /> : <RoleBadge role={u.role} />}
                     <StatusBadges user={u} />
                     {u.kind !== 'ai' && <ChosenChatsNote user={u} />}
+                    <ManageAiBadge user={u} />
                   </div>
                   {multiInbox && <div className="pl-11">{memberInboxCell(u)}</div>}
                   <p className="pl-11 text-xs text-muted-foreground">
@@ -461,6 +458,17 @@ function MemberIdentity({ user, isMe }: { user: User; isMe: boolean }) {
 }
 
 /** "Only 3 chosen chats" under an agent limited to chosen chats. */
+/** "Manages AI": a team member with "Can manage AI agents" (docs/manage-ai-agents.md). */
+function ManageAiBadge({ user }: { user: User }) {
+  const { t } = useTranslation('admin');
+  if (!user.canManageAi) return null;
+  return (
+    <Badge variant="secondary" data-testid="manage-ai-badge">
+      {t('members.manageAi.badge')}
+    </Badge>
+  );
+}
+
 function ChosenChatsNote({ user }: { user: User }) {
   const { t } = useTranslation('admin');
   if (user.role !== 'agent' || user.chatScope !== 'chosen') return null;

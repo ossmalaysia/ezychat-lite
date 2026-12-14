@@ -8,12 +8,15 @@ Branch: `feat/manage-ai-agents` · Every agent updates its stage with
 | Design | done | Owner waived the HTML mock (2026-12-15); rules in docs/manage-ai-agents.md | bfded17 | 2026-12-14 |
 | Dev | done | Server guard + routes, MCP scopeAiSetup, Members tick | bfded17 | 2026-12-14 |
 | Unit tests | done | manage-ai-agents.test.ts (13), MemberChats.test.tsx (+3); related server suites green | bfded17 | 2026-12-14 |
-| E2E | todo |  |  |  |
-| Dev Build | todo |  |  |  |
-| Screen review | todo |  |  |  |
+| E2E | done | npm run e2e: 209 passed, 1 failed (push-freshness: no notification shown on this PC; branch changes no push code; fails alone too), e2e:electron-links 19/19 | d42626d | 2026-12-14 |
+| Dev Build | todo | a real MCP client (Claude) as a ticked member on a Dev Build with 2 inboxes: list, read, change only its agent | d42626d | 2026-12-14 |
+| Screen review | done | 12 shots (Members badge, Edit member tick off/on; 1280/360, light/dark), no page errors or overflow; badge was missing on phones, fixed | d42626d | 2026-12-14 |
 
 ## Log
 
 - 2026-12-14 Design: done — Owner waived the HTML mock (2026-12-15); rules in docs/manage-ai-agents.md (bfded17)
 - 2026-12-14 Dev: done — Server guard + routes, MCP scopeAiSetup, Members tick (bfded17)
 - 2026-12-14 Unit tests: done — manage-ai-agents.test.ts (13), MemberChats.test.tsx (+3); related server suites green (bfded17)
+- 2026-12-14 E2E: done — npm run e2e: 209 passed, 1 failed (push-freshness: no notification shown on this PC; branch changes no push code; fails alone too), e2e:electron-links 19/19 (d42626d)
+- 2026-12-14 Screen review: done — 12 shots (Members badge, Edit member tick off/on; 1280/360, light/dark), no page errors or overflow; badge was missing on phones, fixed (d42626d)
+- 2026-12-14 Dev Build: todo — a real MCP client (Claude) as a ticked member on a Dev Build with 2 inboxes: list, read, change only its agent (d42626d)
