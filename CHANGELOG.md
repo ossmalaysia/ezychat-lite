@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- See when a customer is typing. While you have a direct chat open, the chat shows "<name> is typing…" as the customer types or records a voice note. To see it, EzyChat shows your WhatsApp number as online while a chat is open (like WhatsApp Web), so your phone gets no notifications during that time; about 30 seconds after you close the chat or hide the window, the number goes offline again. Groups are not followed.
+
 ## [0.1.102] - 2026-12-13
 
 ### Added

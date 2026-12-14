@@ -22,6 +22,12 @@ export interface MessageStatusPayload {
   newId?: string;
 }
 
+/** A followed customer started or stopped typing (only for a direct chat a teammate has open; owner 2026-12-14). */
+export interface ContactTypingPayload {
+  chatJid: string;
+  typing: boolean;
+}
+
 export interface TypingPayload {
   chatJid: string;
   userId: number;
@@ -71,6 +77,8 @@ export interface ServerToClientEvents {
   'chats:hidden': (p: ChatsHiddenPayload) => void;
   'note:new': (n: Note) => void;
   typing: (p: TypingPayload) => void;
+  /** The customer of an open direct chat is typing (true) or stopped (false). */
+  'contact:typing': (p: ContactTypingPayload) => void;
   /** Connection status of inbox 1 (the number linked before multi-inbox). */
   'wa:status': (s: WaStatus) => void;
   /** Connection status of one inbox, sent only to users who may open it. */
@@ -91,4 +99,6 @@ export interface ServerToClientEvents {
 
 export interface ClientToServerEvents {
   typing: (p: { chatJid: string }) => void;
+  /** The chat this window shows while visible (null: none or hidden); its customer's typing is followed. */
+  viewing: (p: { chatJid: string | null }) => void;
 }
