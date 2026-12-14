@@ -1424,7 +1424,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   version, an item, a phrase): wrap the whole port per caller and check every method's input, and look for a
   "none given = the default one" fallback, which can point outside the caller's scope (`scopeAiSetup`). Ids
   stored earlier (Dream sources, history) were collected under the old scope: filter them by the viewer's live
-  access when they are read (`canOpenChat`), because an agent can move to another inbox since.
+  access when they are read (`canOpenChat`), because an agent can move to another inbox since. Opening an admin
+  route to members: run the new check only for non-admins, or an admin's old answer changes (400 became 404).
 - A server page whose form posts back behind an Origin check never sets `referrer: no-referrer` (meta or header): the
   browser then sends `Origin: null` and the check refuses every post. A test that sets `origin` itself cannot see
   this; assert the page's referrer policy instead.
