@@ -287,6 +287,18 @@ export class FakeWaAdapter extends EventEmitter implements WaAdapter {
   async sendPresence(chatJid: string, presence: 'composing' | 'paused'): Promise<void> {
     this.presences.push({ chatJid, presence });
   }
+  /** The chats the inbox follows (watchPresence); tests read it and call `fakePresence`. */
+  watched: string[] = [];
+  async watchPresence(chatJids: string[]): Promise<void> {
+    this.watched = [...chatJids];
+  }
+  /** Test helper: a followed contact starts or stops typing. */
+  fakePresence(
+    chatJid: string,
+    state: 'composing' | 'recording' | 'paused' | 'available' | 'unavailable',
+  ): void {
+    if (this.watched.includes(chatJid)) this.emitTyped('presence', { chatJid, state });
+  }
 
   async downloadMedia(messageId: string): Promise<Buffer | null> {
     return this.media.get(messageId) ?? null;

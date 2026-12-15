@@ -1612,6 +1612,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## WhatsApp / Baileys
 
+- WhatsApp sends a contact's typing (`presence.update`) only after `presenceSubscribe(jid)` AND while our own number is
+  `available`; and `available` stops push notifications on the owner's phone. So follow presence only while a person
+  needs it (a chat open in a visible window), drop back to `unavailable` soon after, re-follow after every new socket,
+  and test the follower with a fake that emits presence only for watched JIDs (Cloud found its proxy dropped the route:
+  check the whole path, not just the adapter).
 - `mapWAMessage` returns null for every message kind it has no branch for, and nothing logs it: contact cards
   (`contactMessage`, `contactsArrayMessage`) were dropped that way, so the card never showed and a reply quoting it
   pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
