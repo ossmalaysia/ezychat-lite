@@ -177,6 +177,22 @@ export const McpGetMessagesInput = z.strictObject({
 });
 export type McpGetMessagesInput = z.infer<typeof McpGetMessagesInput>;
 
+/** `get_new_messages`: cheap polling of one chat for messages after a time (scheduled checks). */
+export const McpGetNewMessagesInput = z.strictObject({
+  jid: McpGetMessagesInput.shape.jid,
+  since: z
+    .number()
+    .int()
+    .min(0)
+    .describe('Only messages with a timestamp after this epoch ms: latestAt of the previous call'),
+  limit: z.number().int().min(1).max(100).default(20),
+  includeTeam: z
+    .boolean()
+    .default(true)
+    .describe("false = only the customer's messages (in a group: the members')"),
+});
+export type McpGetNewMessagesInput = z.infer<typeof McpGetNewMessagesInput>;
+
 export const McpGetStatsInput = z.strictObject({
   days: z.number().int().min(1).max(90).default(14).describe('Days of daily activity to include'),
   inboxId: McpInboxFilter,
