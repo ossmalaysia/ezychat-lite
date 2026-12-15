@@ -1539,6 +1539,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
   needs a branch, a type in the shared `MessageType` and in the `messages.type` CHECK (a table rebuild: migration 048
   shows the column-for-column copy), a chat-list preview label and a bubble.
+- A customer's edit from a current WhatsApp phone arrives as `secretEncryptedMessage` with `secretEncType`
+  `message_edit` (confirmed on real WhatsApp, 2026-12-15), not as the `protocolMessage` MESSAGE_EDIT that
+  `baileys/protocol.ts` handles; Baileys does not decrypt it (it needs the original message's secret), so the team
+  keeps the old text. The drop log names it `secretEncryptedMessage:message_edit`; showing edits needs that decryption.
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
