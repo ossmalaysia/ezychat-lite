@@ -16,10 +16,12 @@ import {
   setAgentGroups,
   setGroupChat,
 } from '../src/ai/groups.js';
-import { LISTEN_SITUATION } from '../src/ai/prompt.js';
+import { listenRows } from '../src/ai/group-listen.js';
+import { GROUP_HANDOVER_REPLY, LISTEN_LATE_SITUATION, LISTEN_SITUATION } from '../src/ai/prompt.js';
 import type * as TurnTools from '../src/ai/agent/turn-tools.js';
 import type { AiPrompt, AiProvider } from '../src/ai/provider-types.js';
 import { AI_GROUP_LISTEN_WINDOW_MS, createAiService } from '../src/ai/service.js';
+import { AI_PROVIDER_KEY } from '../src/ai/settings-keys.js';
 import type { AppContext } from '../src/context.js';
 import { createMessageService } from '../src/messages/service.js';
 import { getChats, getMessages } from '../src/wa-bridge/index.js';
@@ -54,6 +56,7 @@ let prompts: AiPrompt[];
 let actor: { userId: number; ip: string | null };
 let aina: AgentRow;
 let seq = 0;
+let provider: AiProvider;
 
 afterEach(async () => {
   await t?.close();
@@ -73,7 +76,7 @@ async function setUp(opts: { maxAgents?: number } = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   prompts = [];
   decide = () => ({ reply: 'Recorded ✅', action: 'answer' });
-  const provider: AiProvider = {
+  provider = {
     generate: vi.fn(async (_s, _k, prompt: AiPrompt) => {
       prompts.push(prompt);
       return decide(prompt);
@@ -160,6 +163,15 @@ async function inGroup(
   return id;
 }
 const sentTo = (jid: string) => t.wa.sent.filter((s) => s.chatJid === jid);
+/** The member message each AI message in the group quotes, oldest first. */
+const aiQuotes = (jid = G) =>
+  (
+    t.ctx.db
+      .prepare(
+        'SELECT quoted_id AS q FROM messages WHERE chat_jid = ? AND from_me = 1 ORDER BY timestamp, id',
+      )
+      .all(jid) as Array<{ q: string | null }>
+  ).map((r) => r.q);
 const situation = (prompt: AiPrompt) =>
   (JSON.parse(prompt.input) as { currentSituation: Record<string, unknown> }).currentSituation;
 const call = (method: 'GET' | 'PUT', url: string, cookie: string, payload?: object) =>
@@ -388,33 +400,223 @@ describe('Reads every message', { timeout: 30_000 }, () => {
     return claims;
   }
 
-  it('answers a batch of member messages once, 8 s after the last one', async () => {
+  /** ChatGPT mode, whose sign-in state the test can change. */
+  function chatgpt() {
+    t.ctx.settings.set(AI_PROVIDER_KEY, { mode: 'chatgpt', model: '' });
+    const signIn: { state: 'connected' | 'signed_out' } = { state: 'connected' };
+    provider.connection = () => ({ state: signIn.state, loginUrl: null, error: null });
+    return signIn;
+  }
+
+  it('answers each sender in their own turn, once they are quiet for 8 s', async () => {
     const claims = await listening();
-    await inGroup('Claim INV-1042');
+    const first = await inGroup('Claim INV-1042');
     await vi.advanceTimersByTimeAsync(3000);
-    await inGroup('RM 1,250.00', { from: ARJUN, name: 'Arjun' });
-    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS - 100);
+    const arjun = await inGroup('RM 1,250.00', { from: ARJUN, name: 'Arjun' });
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS - 3100);
     expect(prompts).toHaveLength(0);
     const last = await inGroup('Branch KL');
-    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    // Arjun is quiet first: his turn comes before Farah's, who is still posting
+    await vi.advanceTimersByTimeAsync(3200);
     expect(prompts).toHaveLength(1);
-    const group = situation(prompts[0]!).group as Record<string, unknown>;
-    expect(group).toMatchObject({
+    expect(situation(prompts[0]!).group).toMatchObject({
       addressedBy: LISTEN_SITUATION,
+      askingMember: 'Arjun',
+      messageToAnswer: 'RM 1,250.00',
+      newMessages: [{ member: 'Arjun', text: 'RM 1,250.00' }],
+    });
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS);
+    expect(prompts).toHaveLength(2);
+    expect(situation(prompts[1]!).group).toMatchObject({
+      askingMember: 'Farah Aziz',
       messageToAnswer: 'Branch KL',
       newMessages: [
         { member: 'Farah Aziz', text: 'Claim INV-1042' },
-        { member: 'Arjun', text: 'RM 1,250.00' },
         { member: 'Farah Aziz', text: 'Branch KL' },
       ],
     });
+    // one sender per turn: a group write acts for that member
     expect(turnOptions.at(-1)).toMatchObject({
-      record: { personJids: [FARAH, ARJUN], filesGiven: false },
+      record: { personJids: [FARAH], filesGiven: false, messageIds: [first, last] },
     });
-    expect((turnOptions.at(-1)!.record as { messageIds: string[] }).messageIds.at(-1)).toBe(last);
-    expect(sentTo(G)).toHaveLength(1);
-    expect(sentTo(G)[0]!.text).toBe('Recorded ✅');
+    // one reply per member, each quoting that member's newest message
+    expect(sentTo(G).map((s) => s.text)).toEqual(['Recorded ✅', 'Recorded ✅']);
+    expect(aiQuotes()).toEqual([arjun, last]);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
     expect(agentForChat(t.ctx, G)?.id).toBe(claims.id);
+  });
+
+  it('keeps waiting messages across a restart and answers them once', async () => {
+    await listening();
+    await inGroup('Claim INV-7');
+    await t.ctx.services.ai!.shutdown();
+    expect(listenRows(t.ctx.db, G)).toHaveLength(1);
+    t.ctx.services.ai = createAiService(t.ctx, { provider, isOnline: () => true });
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    expect(prompts).toHaveLength(1);
+    expect(sentTo(G)).toHaveLength(1);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('tries a failed turn again after 1 and 5 minutes, then hands over once', async () => {
+    await listening();
+    let fails = 2;
+    decide = () => {
+      if (fails-- > 0) throw new Error('model busy');
+      return { reply: 'Recorded ✅', action: 'answer' };
+    };
+    await inGroup('Claim INV-8');
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    expect(prompts).toHaveLength(1);
+    expect(sentTo(G)).toHaveLength(0);
+    expect(listenRows(t.ctx.db, G)[0]).toMatchObject({ attempts: 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(prompts).toHaveLength(2);
+    expect(sentTo(G)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(prompts).toHaveLength(3);
+    expect(sentTo(G).map((s) => s.text)).toEqual(['Recorded ✅']);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+
+    // always failing: the third try hands over with one line, nothing is left waiting
+    decide = () => {
+      throw new Error('model down');
+    };
+    await inGroup('Claim INV-9');
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100 + 60_000 + 5 * 60_000);
+    expect(prompts).toHaveLength(6);
+    expect(sentTo(G).map((s) => s.text)).toEqual(['Recorded ✅', GROUP_HANDOVER_REPLY]);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('answers a burst of 12 members one by one: no queue limit, no loop-guard pause', async () => {
+    await listening();
+    const members = Array.from(
+      { length: 12 },
+      (_, i) => `6019000000${String(i).padStart(2, '0')}@s.whatsapp.net`,
+    );
+    for (const [i, jid] of members.entries())
+      await inGroup(`Claim ${i}`, { from: jid, name: `Host ${i}` });
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    expect(prompts).toHaveLength(12);
+    expect(sentTo(G)).toHaveLength(12);
+    expect(loopGuard(t.ctx.db, G, true).paused).toBe(false);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('gives every photo of one host to a turn: 4 photos with a limit of 3 are 2 turns', async () => {
+    await listening();
+    const PNG = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('pixels'),
+    ]);
+    for (let i = 0; i < 4; i++)
+      await getMessages(t.ctx).ingest(
+        {
+          id: `shot-${i}`,
+          chatJid: G,
+          body: '',
+          type: 'image',
+          fromMe: false,
+          senderJid: FARAH,
+          senderName: 'Farah Aziz',
+          timestamp: Date.now(),
+          quotedId: null,
+          media: { mime: 'image/png', fileName: null, download: async () => PNG },
+        },
+        'live',
+      );
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    expect(prompts).toHaveLength(2);
+    expect(turnOptions.map((o) => (o.images as unknown[]).length)).toEqual([3, 1]);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('says a reply is late after an hour and hands over messages older than a day', async () => {
+    await listening();
+    const ingestAt = async (id: string, body: string, ageMs: number) =>
+      getMessages(t.ctx).ingest(
+        {
+          id,
+          chatJid: G,
+          body,
+          type: 'text',
+          fromMe: false,
+          senderJid: FARAH,
+          senderName: 'Farah Aziz',
+          timestamp: Date.now() - ageMs,
+          quotedId: null,
+          media: null,
+        },
+        'live',
+      );
+    await ingestAt('late-1', 'Claim from this morning', 2 * 60 * 60_000);
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    expect(prompts).toHaveLength(1);
+    expect(situation(prompts[0]!).group).toMatchObject({ late: LISTEN_LATE_SITUATION });
+
+    await ingestAt('old-1', 'Claim from yesterday', 25 * 60 * 60_000);
+    await ingestAt('old-2', 'Another one', 25 * 60 * 60_000 - 1);
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    // no model call: one hand-over line for both, quoting the newest
+    expect(prompts).toHaveLength(1);
+    expect(sentTo(G).map((s) => s.text)).toEqual(['Recorded ✅', GROUP_HANDOVER_REPLY]);
+    expect(aiQuotes().at(-1)).toBe('old-2');
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('keeps waiting messages when the AI connection is not ready yet after a restart', async () => {
+    await listening();
+    await inGroup('Claim INV-20');
+    await t.ctx.services.ai!.shutdown();
+    const signIn = chatgpt();
+    signIn.state = 'signed_out'; // the saved sign-in is checked after the service starts
+    t.ctx.services.ai = createAiService(t.ctx, { provider, isOnline: () => true });
+    expect(listenRows(t.ctx.db, G)).toHaveLength(1);
+    signIn.state = 'connected';
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(prompts).toHaveLength(1);
+    expect(sentTo(G)).toHaveLength(1);
+  });
+
+  it('keeps waiting and new messages while the access gate is closed, and answers after it opens', async () => {
+    await listening();
+    await inGroup('Claim INV-21');
+    t.ctx.access.close({ code: 'licence_expired' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await inGroup('Claim INV-22', { from: ARJUN, name: 'Arjun' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(prompts).toHaveLength(0);
+    expect(listenRows(t.ctx.db, G)).toHaveLength(2);
+    t.ctx.access.open();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(prompts).toHaveLength(2);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('keeps the messages of a turn that fails because the AI connection was lost', async () => {
+    await listening();
+    const signIn = chatgpt();
+    decide = () => {
+      signIn.state = 'signed_out';
+      throw new Error('signed out');
+    };
+    await inGroup('Claim INV-23');
+    await vi.advanceTimersByTimeAsync(AI_GROUP_LISTEN_WINDOW_MS + 100);
+    expect(prompts).toHaveLength(1);
+    expect(listenRows(t.ctx.db, G)).toHaveLength(1);
+    signIn.state = 'connected';
+    decide = () => ({ reply: 'Recorded ✅', action: 'answer' });
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(sentTo(G).map((s) => s.text)).toEqual(['Recorded ✅']);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
+  });
+
+  it('drops the waiting messages when listening is switched off', async () => {
+    await listening();
+    await inGroup('Claim 1');
+    setGroupChat(t.ctx, G, { enabled: true, listen: false }, actor);
+    expect(listenRows(t.ctx.db, G)).toEqual([]);
   });
 
   it('tells the turn who sent each photo, so a group write can use the own images only', async () => {

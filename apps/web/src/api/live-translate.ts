@@ -172,10 +172,19 @@ export function useBubbleTranslation(m: Message) {
   return { ctx, tr: ctx.translations[m.id] ?? null };
 }
 
+/**
+ * The words a message carries, as the server translates them (`live-translate/service.ts#textOf`): a voice note's
+ * finished transcript, else the text. Live translate, the bubble and Copy read it.
+ */
+export function readableText(m: Pick<Message, 'type' | 'body' | 'transcript' | 'transcriptStatus'>): string {
+  if (m.type === 'audio') return m.transcriptStatus === 'ok' ? (m.transcript ?? '') : '';
+  return m.body ?? '';
+}
+
 /** Texts that need a translation: with a typed record the writer's own text is already known, so no call. */
 export function needsTranslation(m: Message): boolean {
   return (
-    !!m.body &&
+    !!readableText(m) &&
     !m.id.startsWith('local-') &&
     !m.deletedAt &&
     m.type !== 'system' &&
@@ -212,7 +221,7 @@ export function useChatTranslations(
       .filter(needsTranslation)
       .filter((m) => {
         const e = entries?.[m.id];
-        if (!e || e.body !== m.body) return true;
+        if (!e || e.body !== readableText(m)) return true;
         return retryIds.current.has(m.id);
       })
       .slice(-BATCH);
@@ -224,7 +233,7 @@ export function useChatTranslations(
     if (todo.length === 0 || inFlight.current) return;
     inFlight.current = true;
     setPending(true);
-    const asked = todo.map((m) => ({ id: m.id, body: m.body ?? '' }));
+    const asked = todo.map((m) => ({ id: m.id, body: readableText(m) }));
     const merge = (fn: (old: EntryMap) => EntryMap) =>
       qc.setQueryData<EntryMap>(key, (old) => fn(old ?? {}));
     api<TranslationsResponse>(`/chats/${enc(jid)}/translations`, {
@@ -264,7 +273,7 @@ export function useChatTranslations(
     const out: Record<string, BubbleTranslation | null> = {};
     for (const m of messages) {
       const e = entries?.[m.id];
-      if (e && e.body === m.body) out[m.id] = toBubble(e.tr);
+      if (e && e.body === readableText(m)) out[m.id] = toBubble(e.tr);
     }
     return out;
   }, [messages, entries]);

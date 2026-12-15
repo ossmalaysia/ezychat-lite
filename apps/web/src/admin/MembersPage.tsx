@@ -48,6 +48,7 @@ import {
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -159,6 +160,7 @@ export function MembersPage() {
           <span className="flex flex-col items-start gap-1">
             <RoleBadge role={u.role} />
             <ChosenChatsNote user={u} />
+            <ManageAiBadge user={u} />
           </span>
         ),
     },
@@ -263,6 +265,7 @@ export function MembersPage() {
                     {u.kind === 'ai' ? <AiBadge /> : <RoleBadge role={u.role} />}
                     <StatusBadges user={u} />
                     {u.kind !== 'ai' && <ChosenChatsNote user={u} />}
+                    <ManageAiBadge user={u} />
                   </div>
                   {multiInbox && <div className="pl-11">{memberInboxCell(u)}</div>}
                   <p className="pl-11 text-xs text-muted-foreground">
@@ -455,6 +458,17 @@ function MemberIdentity({ user, isMe }: { user: User; isMe: boolean }) {
 }
 
 /** "Only 3 chosen chats" under an agent limited to chosen chats. */
+/** "Manages AI": a team member with "Can manage AI agents" (docs/manage-ai-agents.md). */
+function ManageAiBadge({ user }: { user: User }) {
+  const { t } = useTranslation('admin');
+  if (!user.canManageAi) return null;
+  return (
+    <Badge variant="secondary" data-testid="manage-ai-badge">
+      {t('members.manageAi.badge')}
+    </Badge>
+  );
+}
+
 function ChosenChatsNote({ user }: { user: User }) {
   const { t } = useTranslation('admin');
   if (user.role !== 'agent' || user.chatScope !== 'chosen') return null;
@@ -794,6 +808,12 @@ function EditMemberDialog({
   const setChats = useSetMemberChats();
   const [draft, setDraft] = useState<{ scope: 'all' | 'chosen'; chats: MemberChat[] } | null>(null);
   const chatChoice = draft ?? saved.data ?? { scope: 'all' as const, chats: [] };
+  // "Can manage AI agents": a team member who opens whole inboxes (docs/manage-ai-agents.md).
+  const [manageAi, setManageAi] = useState(user.canManageAi === true);
+  // only once the saved chat choice is known: a chosen-chats member is never offered the tick
+  const choiceKnown = draft !== null || saved.data !== undefined;
+  const canTickAi = human && role === 'agent' && choiceKnown && chatChoice.scope === 'all';
+  const manageAiAfter = canTickAi && manageAi;
   const pending = patch.isPending || setChats.isPending;
 
   const submit = async (e: React.FormEvent) => {
@@ -804,7 +824,9 @@ function EditMemberDialog({
     if (role !== user.role) body.role = role;
     // an admin sees every chat: the server clears the choice when the role becomes admin
     const chats = human && role === 'agent' ? draft : null;
-    if (Object.keys(body).length === 0 && !chats) return onClose();
+    // the server clears the tick for an admin or chosen chats: send it only for a team member
+    const aiChanged = human && role === 'agent' && manageAiAfter !== (user.canManageAi === true);
+    if (Object.keys(body).length === 0 && !chats && !aiChanged) return onClose();
     try {
       if (Object.keys(body).length > 0) await patch.mutateAsync({ id: user.id, patch: body });
       if (chats)
@@ -812,6 +834,9 @@ function EditMemberDialog({
           userId: user.id,
           body: { scope: chats.scope, chats: chats.chats.map((c) => c.jid) },
         });
+      // after the chat choice: "all chats" must be saved before the tick can go on
+      if (aiChanged)
+        await patch.mutateAsync({ id: user.id, patch: { canManageAi: manageAiAfter } });
       toast.success(t('members.edit.done'));
       onClose();
     } catch {
@@ -860,6 +885,23 @@ function EditMemberDialog({
             chats={chatChoice.chats}
             onChange={(scope, chats) => setDraft({ scope, chats })}
           />
+        )}
+        {canTickAi && (
+          <label
+            htmlFor="member-manage-ai"
+            className="flex min-h-11 items-start gap-3 rounded-md border px-3 py-2.5"
+          >
+            <Checkbox
+              id="member-manage-ai"
+              className="mt-0.5"
+              checked={manageAi}
+              onCheckedChange={(on) => setManageAi(on === true)}
+            />
+            <span className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">{t('members.manageAi.label')}</span>
+              <span className="text-sm text-muted-foreground">{t('members.manageAi.hint')}</span>
+            </span>
+          </label>
         )}
         {(patch.error || setChats.error) && (
           <Banner tone="danger">{errorMessage(patch.error ?? setChats.error)}</Banner>

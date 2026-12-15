@@ -144,6 +144,8 @@ export function createCustomerService(ctx: AppContext): CustomerService {
         const chat = chats().get(target);
         if (chat) ctx.bus.emit('chat:updated', chat);
       }
+      // Google Contacts sync (when connected): save the changed customers to Google in the background.
+      if (written.length) ctx.services.googleContacts?.profileSaved(written);
       return service.profile(jid, { isAdmin: !!actor.isAdmin });
     },
 

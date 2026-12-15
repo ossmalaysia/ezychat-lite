@@ -3,12 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { CustomerProfileResponse } from '@ezychat/shared';
+import type { CustomerProfileResponse, GoogleContactLink } from '@ezychat/shared';
 import { CustomerDetails, CustomerPanel } from './CustomerPanel';
 import { buildDirectory } from './useDirectory';
 
 const JID = '601@s.whatsapp.net';
 const PROFILE_URL = '/api/chats/601%40s.whatsapp.net/profile';
+const GOOGLE_URL = '/api/chats/601%40s.whatsapp.net/google-contact';
 
 const directory = buildDirectory(null, false, [
   { id: 1, displayName: 'Mei Ling', role: 'agent', disabled: false },
@@ -37,7 +38,7 @@ function json(data: unknown, status = 200) {
   });
 }
 
-function mockApi(initial: CustomerProfileResponse) {
+function mockApi(initial: CustomerProfileResponse, google?: GoogleContactLink) {
   let current = initial;
   const put = vi.fn((body: Record<string, unknown>) => {
     current = {
@@ -64,6 +65,7 @@ function mockApi(initial: CustomerProfileResponse) {
       if (url === PROFILE_URL && method === 'PUT')
         return json(put(JSON.parse(String(init!.body)) as Record<string, unknown>));
       if (url.startsWith('/api/customer-tags')) return json({ tags: ['VIP', 'Wholesale'] });
+      if (url === GOOGLE_URL && google) return json(google);
       return json({ error: { code: 'not_found', message: 'Not found' } }, 404);
     }),
   );
@@ -524,6 +526,45 @@ describe('CustomerPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(put).toHaveBeenCalledOnce());
     expect(put.mock.calls[0]![0]).toMatchObject({ tags: [...nine, 'x'] });
+  });
+});
+
+describe('Google Contacts line', () => {
+  const FILLED: CustomerProfileResponse = {
+    ...EMPTY,
+    profile: { ...EMPTY.profile, id: 'p1', name: 'Farah', email: 'farah@example.com' },
+  };
+
+  it('names the values that came from Google Contacts', async () => {
+    mockApi(FILLED, { linked: true, fromGoogle: ['name', 'email'], createdByEzyChat: false });
+    renderPanel();
+    expect((await screen.findByTestId('customer-google-contact')).textContent).toBe(
+      'From Google Contacts: name, email',
+    );
+  });
+
+  it('says when EzyChat saved the customer to Google, also in the empty state', async () => {
+    mockApi(EMPTY, { linked: true, fromGoogle: [], createdByEzyChat: true });
+    renderPanel();
+    expect((await screen.findByTestId('customer-google-contact')).textContent).toBe(
+      'Saved in Google Contacts by EzyChat Lite',
+    );
+  });
+
+  it('says only "linked" when nothing came from Google, and nothing when not linked', async () => {
+    mockApi(FILLED, { linked: true, fromGoogle: [], createdByEzyChat: false });
+    renderPanel();
+    expect((await screen.findByTestId('customer-google-contact')).textContent).toBe(
+      'Linked to Google Contacts',
+    );
+    cleanup();
+    mockApi(FILLED, { linked: false, fromGoogle: [], createdByEzyChat: false });
+    renderPanel();
+    expect(await screen.findByText('farah@example.com')).toBeTruthy();
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.some(([u]) => u === GOOGLE_URL)).toBe(true),
+    );
+    expect(screen.queryByTestId('customer-google-contact')).toBeNull();
   });
 });
 

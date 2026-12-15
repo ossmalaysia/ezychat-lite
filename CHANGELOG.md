@@ -9,6 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Members → Edit member has a new tick, "Can manage AI agents". A team member with it gets "AI agents" in the menu and sets up the AI agents of the inboxes you gave them: Business context, instructions, Try it, groups, scheduled tasks and Dream. They can also do it through an AI assistant such as Claude or ChatGPT (the switch "Members can connect AI assistants" must be on). They still never see your other inboxes. Only admins create, delete or move AI agents, and connectors stay with admins.
+
+## [0.1.102] - 2026-12-13
+
+### Added
+
+- AI assistants signed in through the app sign-in (for example Claude in the browser) can now send large files. The new tool create_upload_link gives a one-time link: you open it, pick the file and press Upload, and your assistant sends it in WhatsApp. The link works once and for 15 minutes.
+
+### Changed
+
+- Dream mode history is shorter: it shows the 5 newest nights, and Show older nights adds 10 more each time, back to the first night.
+
+## [0.1.101] - 2026-12-12
+
+### Added
+
+- Emoji reactions for AI assistants and AI agents. An AI assistant connected over MCP now sees who reacted with what on each message, and a token that can send can react to a message with an emoji (new tool react_to_message), as you. Your AI agents also see reactions in the chat, so a customer's 👍 on a price reads as agreement, never as a confirmed order.
+- Live translate now translates voice notes too: with it on, a voice note's transcript shows in your language, with the original one tap away. Copy on a message copies what you see, so a translated message is copied in your language and a voice note as its text.
+- Google Contacts sync, on its own page: Settings → Contact sync. Connect a Google account and EzyChat fills empty customer details from the Google contact with the same phone number, and saves customers your team names to Google Contacts, in an "EzyChat" group. Nothing is ever overwritten or deleted on either side, and Disconnect removes everything EzyChat read from Google. Customer details shows which values came from Google, or that EzyChat saved the customer there. It is a sync only: AI agents never use it.
+
+### Fixed
+
+- AI agents that read every message of a WhatsApp group no longer miss messages in a busy group. Every member message is saved until the agent has handled it, each member gets their own turn and their own reply, all of their photos are read (several turns when they send many), a failed AI or tool step is tried again after 1 and 5 minutes before the team is asked, and nothing is lost on a restart. Messages waiting over an hour get a reply that says it comes late; after a day the team is asked instead.
+- Signing in on a new computer, or turning on a computer that was off, no longer shows every old notification one by one. A notification now waits at most 2 minutes for a device that is off, and a device never shows one older than 10 minutes, so you only hear about new messages.
+- You stay signed in while you use EzyChat. Before, every browser and phone was signed out 30 days after the last sign-in, even with daily use; now only 30 days without using it signs you out.
+- Disconnecting one Google feature (Calendar, Sheets, Drive or Contact sync) no longer stops the others that use the same Google account.
+
+## [0.1.100] - 2026-12-10
+
+### Added
+
 - Share to EzyChat from your Android phone. Share a photo, file, text or link from another app to the installed EzyChat app, pick the chat, and it waits in that chat's reply box until you press Send. iPhones do not let installed web apps receive shares, so this is Android only.
 
 ### Fixed

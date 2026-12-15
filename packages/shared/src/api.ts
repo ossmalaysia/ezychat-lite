@@ -252,6 +252,8 @@ export const PatchUserBody = z.object({
   displayName: z.string().min(1).max(64).optional(),
   role: Role.optional(),
   disabled: z.boolean().optional(),
+  /** "Can manage AI agents" for a team member (refused for admins, AI members, chosen-chat members). */
+  canManageAi: z.boolean().optional(),
 });
 export type PatchUserBody = z.infer<typeof PatchUserBody>;
 

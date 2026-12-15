@@ -58,6 +58,8 @@ export interface McpUpload {
 }
 
 const UPLOAD_ID = /^upl_[a-f0-9]{32}$/;
+/** A new random upload id (`upl_` + 32 hex). */
+export const newUploadId = () => `upl_${randomBytes(16).toString('hex')}`;
 const MB = 1024 * 1024;
 /** Control characters and the bidirectional overrides and isolates (a name that reads backwards). */
 // eslint-disable-next-line no-control-regex
@@ -148,7 +150,8 @@ export interface UploadStore {
   receive(
     tokenId: number,
     body: Readable,
-    opts: TransferOptions & { name: string | undefined },
+    /** `id`: the uploadId a one-time upload link promised (else a new one). */
+    opts: TransferOptions & { name: string | undefined; id?: string },
   ): Promise<McpUploadResponse>;
   /** The token's own upload that has not expired, or null ("not found" for every other case). */
   get(tokenId: number, id: string): McpUpload | null;
@@ -318,6 +321,8 @@ export function createUploadStore(
   return {
     async receive(tokenId, body, opts) {
       sweep();
+      if (opts.id !== undefined && (!UPLOAD_ID.test(opts.id) || uploads.has(opts.id)))
+        throw errors.validation('This upload was already received.');
       const hit = perHour.hit(String(tokenId));
       if (!hit.allowed) throw errors.rateLimited(hit.retryAfterSec);
       if (
@@ -344,7 +349,7 @@ export function createUploadStore(
       }
       const type = await typeOf(file.path);
       const upload: McpUpload = {
-        id: `upl_${randomBytes(16).toString('hex')}`,
+        id: opts.id ?? newUploadId(),
         tokenId,
         path: file.path,
         name: cleanUploadName(opts.name),

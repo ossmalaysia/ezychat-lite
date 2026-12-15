@@ -164,8 +164,13 @@ Web: `WebExtension.inboxTypes` fills the type choice and slots of Admin → Inbo
 rebuilds `ai_agents` without the inbox UNIQUE), but only one answers its direct chats (409 `inbox_has_direct_agent`; a
 new agent there starts group-only); each group names its agent in `ai_group_chats.agent_id` (`PUT
 /api/ai/agents/:agentId/group-chats`, 409 `group_has_agent`; `PUT /api/chats/:jid/ai-group` {enabled, agentId?, listen?},
-400 `agent_required`). `listen` ("Reads every message") starts a turn 8 s after the last live member message of a batch
-(no tag needed, `no_reply` allowed; loop guard = 10 AI messages with no person's message between them); table `ai_agents` (`ai/agents.ts` is its only SQL: name and on/off stay on the `kind='ai'`
+400 `agent_required`). `listen` ("Reads every message", rules and decision log `docs/ai-group-listen.md`) saves every live member message in
+`ai_group_listen_queue` (migration 050, `ai/group-listen.ts` is its only SQL) and answers **one sender per turn** once
+that sender is quiet 8 s (at most 30 s after their oldest), oldest sender first, at most 30 messages and the turn's photo
+limit per chunk; a message leaves the queue only when a turn handled it (answer, `no_reply`, hand-over); a failed turn
+(model or tool) is tried again after 1 and 5 min, the third failure hands over; a restart, a paused AI or a closed gate
+keeps the backlog; older than 1 h = `late`, older than 24 h = one hand-over line (no tag needed; loop guard = 10 AI
+messages with no person's message between them, in listen mode an answer quoting a member's message does not count); table `ai_agents` (`ai/agents.ts` is its only SQL: name and on/off stay on the `kind='ai'`
 `users` row, preset `sales|faq|custom`, `instructions`/`handoff_rules` NULL = preset defaults, a saved blank
 stays blank). Each agent owns its Business context items and setup versions (`agent_id`; every item SQL has
 `AND agent_id = ?`) and answers only chats of its inbox (`agentForChat`; an AI assignee outside its inbox is
@@ -244,7 +249,7 @@ assistant → Ready, `setup/SetupWizard.tsx` + `AiAssistantStep.tsx`). **Tests a
 ChatGPT**: use mock providers; `e2e/ai-member.spec.ts` saves a placeholder key and only exercises states
 that need no model call (Try it with empty context hands off locally).
 
-**AI models per task** (design `docs/features/ai-models-per-task/design.md`, lasting rules and decision log
+**AI models per task** (archived design `git show d3fb45fe:docs/features/ai-models-per-task/design.md`, lasting rules and decision log
 `docs/ai-models.md`: read it before changing which model an AI call uses, and add a decision line when you change a rule).
 Settings → AI → AI models (`admin/AiModelsSection.tsx`, `GET/PUT /api/ai/task-models`, admins, 30 saves a minute; shared
 `ai-models.ts`): five rows `agentReplies` (live replies, Try it, scheduled tasks, every preview), `askEzy` (normal
@@ -542,6 +547,19 @@ one-level sub-folder EzyChat creates (`drive_folders`), also in group turns, nev
 `read_drive_file` read only the picked files (Docs/Sheets exported, PDF/Word via `extractKnowledgeIsolated`, ≤ 10 MB,
 ≤ 20,000 characters), never files saved from chats. Chat line `ai_tool_used` with `drive: {action:'saved'}`; Activity and
 logs keep who/when/kind/size only. `--fake-wa` without a Google app uses `FakeGoogleDrive` (`/api/dev/fake-google-drive*`).
+**Google Contacts** (rules and decision log `docs/google-contacts.md`: read it before changing the sync). Core
+sync on its own page, Settings → Contact sync (not in Connectors, which lists only what AI agents use), a **system sync, never an AI tool** (Google Workspace AI Tools Addendum): its own Google sign-in
+(`google_contacts_tokens`, scope `contacts`, own OAuth client `config.googleContactsOAuth` else `googleOAuth`), no AI
+tool, everything read from Google deleted on Disconnect. `connectors/google-contacts/` (`repo.ts` is its only SQL,
+migration 049, routes `/api/connectors/google-contacts/*`, admins): runs at sign-in, a minute after start, every 6 h and
+on Sync now; Google → EzyChat fills only empty Customer details of the direct chat with the same phone number (never a
+name match; a number two contacts share is skipped); EzyChat → Google saves a named customer (or every new chat) when a
+teammate saves Customer details (`customers/service.ts#save` → `profileSaved`): fills only empty Google fields
+(etag-guarded) or creates the contact in the "EzyChat" group. Never overwrites or deletes on either side; a contact
+deleted in Google is never re-created. Logs and audit carry counts only. `--fake-wa` without a Google app uses
+`FakeGooglePeople` (`/api/dev/fake-google-contacts*`). Web: `admin/ContactSyncPage.tsx` (`/admin/contact-sync`,
+`api/contact-sync.ts`) and the Customer details line `GoogleContactLine` (`GET /api/chats/:jid/google-contact`, any
+teammate who may open the chat: which fields came from Google). Dev Build check `e2e/devbuild-contact-sync-check.mjs`.
 **SQL Account** (design `docs/features/sql-accounting/design.md`, beta, untested against a real SQL Account API).
 Core built-in connector for SQL Account (eStream) through its API service (API Link, a paid module): HTTPS only to
 `api.sql.my` (eStream's Postman collection; a saved `<32 hex>.sql.my` stays accepted) via the `connectors/mcp/net.ts` guard (no private address, no redirect, 10 s, 1 MB,
@@ -843,12 +861,14 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `'unsafe-eval'` or inline scripts). The desktop window grants `media` only for audio from the inbox
   main frame (`inboxPermissionAllowed`), never the camera.
 - AI assistant access (MCP: `/mcp`, `mcp/route.ts`) is off by default, answers only direct loopback or the
-  tunnel, and accepts only a personal access token (`ezc_pat_…`, SHA-256 hashed). Its owner is rechecked on
+  tunnel, and accepts only a personal access token (`ezc_pat_…`, SHA-256 hashed; the one exception is a one-time
+  upload link `/mcp/upload-links/ezc_upl_…` of such a token, below). Its owner is rechecked on
   every call and again before every tool (`mcp/settings.ts#mcpHolderRefusal`, the only holder rule): an
   active human admin, or an active human team member (`agent`) while the admin switch "Members can connect AI
   assistants" (`mcp_members_enabled`, default off, audit `settings.mcp_members` before/after + revoked count)
-  is on (rules and decision log `docs/mcp-for-members.md`). A member's token never holds `ai:setup` (refused at
-  creation, dropped at resolve via `ROLE_SCOPES`), reaches only what the member opens in the app (every chat
+  is on (rules and decision log `docs/mcp-for-members.md`). A member's token never stores `ai:setup` (refused at
+  creation, dropped at resolve via `ROLE_SCOPES`); the one exception is a member with "Can manage AI agents"
+  (below), who gets it live for the agents of their own inboxes only (`principalOf` + `scopeAiSetup`). It reaches only what the member opens in the app (every chat
   through `canOpenChat`, `list_chats` by `chatJids` for chosen-chat agents; `get_stats`/`get_activity` are
   `adminOnly` over MCP), sends only into existing chats they can open, and `send_to_new_number` only while the New chat
   service allows them (`openChecked` rechecks `inboxFor`). Turning the switch off revokes every member
@@ -886,11 +906,18 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   (one `file` part), never parsed or buffered, streamed to `<data>/uploads/` (0700/0600, random names, emptied on
   start), typed from the bytes (JPEG/PNG/WebP/PDF/.docx/MP4, else 415); an upload belongs to its token, is sent once
   and expires after 1 hour; per token 30 an hour, 10 waiting, 2 at once (4 in total); 1 GB free disk kept, counting
-  declared sizes in progress (507); 60 s idle / 60 min total (408); logs ids, type and size only. `/mcp`
+  declared sizes in progress (507); 60 s idle / 60 min total (408); logs ids, type and size only. An assistant that never sees its token (OAuth) uses `create_upload_link` (`mcp/upload-links.ts`, same scope): a one-time link `/mcp/upload-links/ezc_upl_<secret>` on the address the call came in on, 15 min, one file, for an `uploadId` promised in advance (a send before the file arrives says so); the secret is the whole authorization, only its SHA-256 is kept (in memory), `ezc_upl_` is redacted in logs; the `/mcp` hook checks reach, Origin and the IP limit, then the link and its token as it is now (`principalFor`: revoked, demoted or no `inbox:send` = 404 `upload_link_gone`, counted by the failure limiter); 5 open and 20 an hour per token, 5 refused tries per link; through the tunnel at most 100 MB; its page (`upload-link-page.ts`) has no script, its own CSP and `no-store`. `/mcp`
   accepts bodies up to 8 MB (`MCP_BODY_LIMIT`), only after the token check in `onRequest`. `send_to_new_number` (scope
   `inbox:send_new`, ticked at creation under "Can send", default off) may start a chat with a number not
   in the inbox only after `WaAdapter.checkNumber` confirms it, through the New chat service (20 checks a day per
   token, then the inbox's shared daily limit, counted before the check; audit `chat.new_number` via `mcp`); its description and every result carry the WhatsApp ban warning.
+  `react_to_message` {messageId, emoji} (scope `inbox:send`, owner 2026-12-11) reacts to one message of a chat the owner
+  may open (else "No message found"), as the owner, only through `MessageService.sendReaction` (same window, moved-number and
+  offline refusals; never queued; '' removes); its own 30 a minute and 300 a day per token; audit `mcp.react` {tokenId,
+  chatJid, messageId, emoji}. `get_messages` returns `reactions` (emoji, from, sender, at) on reacted messages, and the AI
+  agent's conversation turns carry `reactions` {by: customer | a group member's name (never a number) | team | AI, emoji}
+  explained in `CORE_RULES` (a customer's reaction is a short reply, never a confirmed order; a bare 'ok' after a worried
+  reaction on the AI's answer gets one kind line, not `no_reply`).
   `resolve_chat` {chatId, requestId, note?} and `reopen_chat` {chatId, requestId} (scope `inbox:manage`, "Can resolve
   chats", archived design `git show 38a02735:docs/features/mcp-resolve-chat/design.md`) exist only for a token whose owner ticked it at creation or
   later in Settings (`canResolveChats`, independent of sending; PATCH without the field keeps it; audit `api_token.update`
@@ -915,6 +942,13 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   MCP tools are filtered; chat events go to `inbox:<id>` socket rooms (rebuilt live on access changes);
   push, assignment and AI hand-off only reach people who may open the chat's inbox. An edition limit
   never widens access: the "one inbox" shortcut also checks the stored rows.
+- "Can manage AI agents" (rules and decision log `docs/manage-ai-agents.md`, migration 051): a human team member
+  with the tick (admins set it; never for chosen-chat members) manages an AI agent only while its inbox is one
+  they may open (`ai/agent-access.ts`, the only rule); every other agent and an agent with no inbox is 404
+  `agent_not_found`. Route files list the member routes (`requireAgentManager` + `MEMBER_ROUTES`); a member never
+  creates, deletes or moves an agent (403 `agent_inbox_locked`) or uses the agent-less `/api/ai*` routes (they mean
+  inbox 1's agent). Over MCP every AI setup tool needs `agentId` for them and never shows another agent's version.
+  Their web pages are `/ai-agents` (outside the admin shell); the agent page in member mode never reads `/api/ai`.
 - Limited chat access (design `docs/features/partner-role/design.md`, migration 037): an agent with
   `users.chat_scope = 'chosen'` opens only the chats in `member_chats` (any active inbox; they replace inbox access).
   `scopeFor` returns an empty inbox scope for them **before** the single-inbox shortcut, so `canOpen(inboxId)` is

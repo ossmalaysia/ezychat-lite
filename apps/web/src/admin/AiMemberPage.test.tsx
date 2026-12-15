@@ -225,6 +225,9 @@ function setup(
             <Route path="/admin/members/ai/:agentId" element={<AiMemberPage />} />
             <Route path="/admin/settings/ai" element={<h1>Settings AI</h1>} />
             <Route path="/admin/members" element={<h1>Members list</h1>} />
+            <Route path="/ai-agents/:agentId" element={<AiMemberPage manager />} />
+            <Route path="/ai-agents/new" element={<AiMemberPage manager />} />
+            <Route path="/ai-agents" element={<h1>My AI agents</h1>} />
           </Routes>
           <Location />
         </MemoryRouter>
@@ -1141,6 +1144,72 @@ describe('AI agent page', () => {
     expect(screen.queryByTestId('inbox-chip')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete agent' })).toBeNull();
     expect(fetchMock.mock.calls.some((c) => c[0] === '/api/inboxes')).toBe(false);
+  });
+
+  describe('a team member with "Can manage AI agents"', () => {
+    const managedStatus: Respond = (url, _init, w) =>
+      url === '/api/ai/agents/5/ai-status' ? json(memberStatus(w)) : undefined;
+
+    it('edits the agent with its own status, without the admin-only parts', async () => {
+      const { fetchMock } = setup(enterprise(), '/ai-agents/5', managedStatus);
+      await screen.findByLabelText('Agent name');
+      const asked = fetchMock.mock.calls.map((c) => String(c[0]));
+      expect(asked).toContain('/api/ai/agents/5/ai-status');
+      // the install-wide status (inbox 1's agent, sign-in details) and the template list stay admin-only
+      expect(asked).not.toContain('/api/ai');
+      expect(asked).not.toContain('/api/ai/templates');
+      expect(screen.queryByTestId('agent-inbox')).toBeNull();
+      expect(screen.queryByTestId('agent-connectors')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete agent' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Settings → AI' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'AI agents' }).getAttribute('href')).toBe(
+        '/ai-agents',
+      );
+    });
+
+    it('saves the agent on its own inbox', async () => {
+      const { fetchMock } = setup(enterprise(), '/ai-agents/5', managedStatus);
+      const user = userEvent.setup();
+      const name = await screen.findByLabelText('Agent name');
+      await user.clear(name);
+      await user.type(name, 'Key accounts helper');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(writeLines(fetchMock)).toEqual(['PUT /api/ai/agents/5']));
+      const body = lastBody(fetchMock) as Record<string, unknown>;
+      expect(body).toMatchObject({ displayName: 'Key accounts helper' });
+      // a member never moves an agent: the inbox is left out, the server keeps its own
+      expect('inboxId' in body).toBe(false);
+    });
+
+    it('says the AI is not connected without the connect card', async () => {
+      setup(enterprise({ connected: false }), '/ai-agents/5', managedStatus);
+      expect(await screen.findByText(/Ask an admin to connect it/)).toBeTruthy();
+      expect(screen.queryByText('Connect your AI')).toBeNull();
+    });
+
+    it('shows another agent as not found, also when its status answers first', async () => {
+      setup(enterprise(), '/ai-agents/6', (url) =>
+        url === '/api/ai/agents/6/ai-status' || url === '/api/ai/agents/6'
+          ? json({ error: { code: 'agent_not_found', message: 'AI agent not found' } }, 404)
+          : undefined,
+      );
+      expect(await screen.findByText('This AI agent does not exist')).toBeTruthy();
+    });
+
+    it('reads who is signed in again when the tick was removed (403)', async () => {
+      const { qc } = setup(enterprise(), '/ai-agents/5', (url) =>
+        url.startsWith('/api/ai/agents')
+          ? json({ error: { code: 'forbidden', message: 'Admin only' } }, 403)
+          : undefined,
+      );
+      const refresh = vi.spyOn(qc, 'invalidateQueries');
+      await waitFor(() => expect(refresh).toHaveBeenCalledWith({ queryKey: ['me'] }));
+    });
+
+    it('never opens the create page', async () => {
+      setup(enterprise(), '/ai-agents/new', managedStatus);
+      expect((await screen.findByTestId('location')).textContent).toBe('/ai-agents');
+    });
   });
 
   describe('Enterprise', () => {

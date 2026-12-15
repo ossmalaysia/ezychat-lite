@@ -60,3 +60,7 @@ shows exactly as sent or received.
   chat's languages and fills a chosen language only the other chat had.
 - 2026-11-22: Translations run on their own AI models row, **Translate**, default Fast + Faster (owner, AI models per
   task; was the "Model for suggestions"). The privacy line names the Translate model in AI models.
+- 2026-12-11: A voice note's finished transcript follows Live translate on screen (owner, "read and copy it in my
+  language"): the web reads a message through `readableText` (the transcript for audio, as the server's `textOf`), the
+  transcript line shows the translation with the usual footer, and Copy copies what the bubble shows (`useShownText`:
+  the translation, what I typed in my language, else the text or transcript). One voice note = one translation.

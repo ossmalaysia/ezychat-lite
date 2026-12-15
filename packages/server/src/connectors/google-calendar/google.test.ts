@@ -52,6 +52,8 @@ describe('GoogleClient', () => {
       scope: GOOGLE_SCOPES.join(' '),
     });
     expect(url.searchParams.has('client_secret')).toBe(false);
+    // Only this connector's permissions: a combined token would cancel the other Google connectors on revoke.
+    expect(url.searchParams.has('include_granted_scopes')).toBe(false);
   });
 
   it('exchanges a code with the verifier and reads the account from the id token', async () => {

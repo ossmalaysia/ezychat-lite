@@ -57,6 +57,64 @@ export function sendPage(reply: FastifyReply, status: number, title: string, bod
     );
 }
 
+/** This server on this computer (127.0.0.1), on the port it really listens on. */
+export function loopbackOrigin(req: FastifyRequest, ctx: AppContext): string {
+  const address = req.server.server.address();
+  const port = address && typeof address === 'object' ? address.port : ctx.config.port;
+  return `http://127.0.0.1:${port}`;
+}
+
+/** What `googleSignInRoutes` needs of a connector's Google account (`createGoogleAccount`). */
+interface GoogleSignIn {
+  startConnect(redirectUri: string, actor: { userId: number; ip: string | null }): unknown;
+  progress(requestId: string): unknown;
+  callback(query: {
+    state?: string;
+    code?: string;
+    error?: string;
+  }): Promise<{ status: number; title: string; message: string }>;
+}
+
+/**
+ * A core Google connector's sign-in routes under `/connectors/<key>`: start (admins, this computer
+ * only), progress (admins) and Google's redirect back (this computer only, no session; the one-time
+ * state and the PKCE verifier guard the rest).
+ */
+export function googleSignInRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  key: string,
+  account: GoogleSignIn,
+) {
+  const admin = { preHandler: requireAdmin(ctx) };
+  const callbackPath = `/api/connectors/${key}/callback`;
+  app.post(`/connectors/${key}/connect`, admin, async (req) => {
+    requireHost(req);
+    return account.startConnect(`${loopbackOrigin(req, ctx)}${callbackPath}`, {
+      userId: req.user!.id,
+      ip: clientIp(req),
+    });
+  });
+  app.get(`/connectors/${key}/connect/:requestId`, admin, async (req) => {
+    const { requestId } = parse(RequestParams, req.params);
+    const progress = account.progress(requestId);
+    if (!progress) throw errors.notFound('Sign-in request');
+    return progress;
+  });
+  app.get(`/connectors/${key}/callback`, async (req, reply) => {
+    if (!isHostRequest(req))
+      return sendPage(
+        reply,
+        403,
+        'Not allowed',
+        '<p>Finish the Google sign-in on the computer that runs EzyChat.</p>',
+      );
+    const query = CallbackQuery.safeParse(req.query ?? {});
+    const page = await account.callback(query.success ? query.data : {});
+    return sendPage(reply, page.status, page.title, `<p>${escapeHtml(page.message)}</p>`);
+  });
+}
+
 /** This server's own callback address, on the port it really listens on. */
 function redirectUri(req: FastifyRequest, ctx: AppContext): string {
   const address = req.server.server.address();

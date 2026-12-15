@@ -150,6 +150,72 @@ describe('draftReply', () => {
     expect(sentPrompt().input.currentSituation.group).toBeUndefined();
   });
 
+  it('shows reactions on their message: customer, team, and group members by name only', async () => {
+    const asked = (t.ctx.db.prepare('SELECT id FROM messages').get() as { id: string }).id;
+    t.wa.simulateReaction({ chatJid: JID, targetId: asked, emoji: '👍' });
+    t.wa.simulateReaction({ chatJid: JID, targetId: asked, emoji: '🙏', fromMe: true });
+    await vi.waitFor(() =>
+      expect(t.ctx.db.prepare('SELECT COUNT(*) AS n FROM message_reactions').get()).toEqual({
+        n: 2,
+      }),
+    );
+    await t.ctx.services.ai!.draftReply(JID, { kind: 'suggest' }, new AbortController().signal);
+    expect(sentPrompt().input.conversation).toEqual([
+      {
+        speaker: 'customer',
+        text: 'Can I order two Nasi Lemak for pickup at 1pm?',
+        reactions: [
+          { by: 'customer', emoji: '👍' },
+          { by: 'team', emoji: '🙏' },
+        ],
+      },
+    ]);
+
+    const GROUP = '120363025550009@g.us';
+    const asking = t.wa.simulateIncoming({
+      chatJid: GROUP,
+      senderJid: '60123456789@s.whatsapp.net',
+      senderName: 'Farah',
+      body: 'Nasi Lemak at 1pm for 5?',
+    });
+    await vi.waitFor(() =>
+      expect(t.ctx.db.prepare('SELECT COUNT(*) AS n FROM messages').get()).toEqual({ n: 2 }),
+    );
+    t.wa.simulateReaction({
+      chatJid: GROUP,
+      targetId: asking.id,
+      emoji: '❤️',
+      senderJid: '60111111111@s.whatsapp.net',
+      senderName: 'Kopi Ali',
+    });
+    t.wa.simulateReaction({
+      chatJid: GROUP,
+      targetId: asking.id,
+      emoji: '😮',
+      senderJid: '60122222222@s.whatsapp.net',
+      senderName: '+60 12-222 2222',
+    });
+    await vi.waitFor(() =>
+      expect(t.ctx.db.prepare('SELECT COUNT(*) AS n FROM message_reactions').get()).toEqual({
+        n: 4,
+      }),
+    );
+    await t.ctx.services.ai!.draftReply(GROUP, { kind: 'suggest' }, new AbortController().signal);
+    const { prompt, input } = sentPrompt();
+    expect(input.conversation).toEqual([
+      {
+        speaker: 'customer',
+        name: 'Farah',
+        text: 'Nasi Lemak at 1pm for 5?',
+        reactions: [
+          { by: 'Kopi Ali', emoji: '❤️' },
+          { by: 'Member', emoji: '😮' },
+        ],
+      },
+    ]);
+    expect(prompt.input).not.toMatch(/60122222222|12-222/);
+  });
+
   it('skips a group message deleted for everyone and keeps a draft naming a member', async () => {
     const GROUP = '120363025550002@g.us';
     const ALI = '60123450000@s.whatsapp.net';

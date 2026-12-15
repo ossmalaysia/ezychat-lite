@@ -25,6 +25,19 @@ export default async function customerRoutes(app: FastifyInstance, ctx: AppConte
     }),
   );
 
+  // Customer details: whether this customer is linked to a Google contact (Contact sync). A Disconnect
+  // removes every link, so nothing shows then; never the contact itself.
+  app.get('/chats/:jid/google-contact', async (req) => {
+    const jid = chatJidParam(ctx, req);
+    return (
+      ctx.services.googleContacts?.linkOf(jid) ?? {
+        linked: false,
+        fromGoogle: [],
+        createdByEzyChat: false,
+      }
+    );
+  });
+
   app.get('/customer-tags', async (req) => {
     const { q } = parse(CustomerTagsQuery, req.query);
     // an agent limited to chosen chats learns only the tags of those chats

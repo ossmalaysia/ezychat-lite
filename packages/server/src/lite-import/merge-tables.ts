@@ -22,6 +22,9 @@ export const TABLE_PLAN: Readonly<Record<string, { merged: true } | { skip: stri
   reply_phrases: { merged: true },
   ai_chat_state: { merged: true },
   ai_group_chats: { merged: true },
+  ai_group_listen_queue: {
+    skip: 'messages waiting for the AI in the old install: listening starts fresh',
+  },
   chats: { merged: true },
   messages: { merged: true },
   message_reactions: { merged: true },
@@ -74,6 +77,10 @@ export const TABLE_PLAN: Readonly<Record<string, { merged: true } | { skip: stri
   safety_numbers: { merged: true },
   sql_account_agent_settings: { merged: true },
   sql_account_links: { merged: true },
+  google_contacts: { skip: 'read from Google: connect Google Contacts again and it is read again' },
+  google_contact_links: {
+    skip: 'links by phone number: made again by the first sync after connecting',
+  },
   sql_account_activity: { merged: true },
   sql_account_quotes: {
     skip: 'quotation drafts expire within a day; created quotations stay in SQL Account and Activity',

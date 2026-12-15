@@ -244,6 +244,29 @@ describe('session', () => {
     expect((t.ctx.db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n).toBe(0);
   });
 
+  it('opening the app renews the cookie, so daily use never signs anyone out after 30 days', async () => {
+    const { cookie } = await createUserAndLogin(t);
+    const me = await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
+    expect(sessionCookieFrom(me)).toBe(cookie);
+    expect(String(me.headers['set-cookie'])).toMatch(/Max-Age=2592000;.*HttpOnly; SameSite=Lax/);
+    expect(String(me.headers['set-cookie'])).not.toMatch(/Secure/);
+    // Through the tunnel (https) the renewed cookie stays Secure.
+    const remote = await t.app.inject({
+      method: 'GET',
+      url: '/api/me',
+      headers: { cookie, 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-proto': 'https' },
+    });
+    expect(String(remote.headers['set-cookie'])).toMatch(/Secure/);
+  });
+
+  it('never renews a session that is gone', async () => {
+    const { cookie } = await createUserAndLogin(t);
+    await t.app.inject({ method: 'POST', url: '/api/auth/logout', headers: authHeaders(cookie) });
+    const me = await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
+    expect(me.statusCode).toBe(401);
+    expect(me.headers['set-cookie']).toBeUndefined();
+  });
+
   it('mutating request with cookie but foreign origin → 403', async () => {
     const { cookie } = await createUserAndLogin(t);
     const r = await t.app.inject({

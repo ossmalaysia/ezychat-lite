@@ -19,6 +19,7 @@ import {
   noStorePlugin,
 } from './sw-routes';
 import { SHARE_PATH, SHARE_QUERY, storeShare } from './pwa/share-target';
+import { isStalePush } from './pwa/push-age';
 
 declare let self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;
@@ -30,6 +31,8 @@ interface PushPayload {
   body?: string;
   url?: string;
   tag?: string;
+  /** When the server sent it (ms); older servers leave it out. */
+  sentAt?: number;
 }
 
 cleanupOutdatedCaches();
@@ -92,6 +95,9 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { body: event.data?.text() };
   }
+  // A push that waited at the push service (a computer that was off, or a browser just signed in on
+  // a new computer) is old news the person has likely read elsewhere: never show it.
+  if (isStalePush(data.sentAt, Date.now())) return;
   const title = data.title || 'EzyChat Lite';
   const options: NotificationOptions = {
     body: data.body ?? '',
