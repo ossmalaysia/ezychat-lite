@@ -608,6 +608,8 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       mediaCache: this.mediaCache,
     });
     this.sock = sock;
+    this.watched = new Set();
+    this.online = false;
     this.signalKeys = keys;
     this.aliasGeneration++;
     this.startConnectTimer(sock);
@@ -648,6 +650,21 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       this.handleReceipts(updates);
     });
 
+    // Followed contacts only (watchPresence); direct chats only. WhatsApp keys presences by participant.
+    sock.ev.on('presence.update', ({ id, presences }) => {
+      if (!alive() || !this.watched.has(id)) return;
+      for (const value of Object.values(presences ?? {})) {
+        const state = value?.lastKnownPresence;
+        if (
+          state === 'composing' ||
+          state === 'recording' ||
+          state === 'paused' ||
+          state === 'available' ||
+          state === 'unavailable'
+        )
+          this.emitTyped('presence', { chatJid: id, state });
+      }
+    });
     sock.ev.on('contacts.upsert', (cs) => alive() && this.emitContacts(cs));
     sock.ev.on('contacts.update', (cs) => alive() && this.emitContacts(cs));
     sock.ev.on('lid-mapping.update', ({ lid, pn }) => {
@@ -1246,6 +1263,27 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   async sendPresence(chatJid: string, presence: 'composing' | 'paused'): Promise<void> {
     const sock = this.requireOpen();
     await sock.sendPresenceUpdate(presence, chatJid);
+  }
+
+  // Presence following (owner decision 2026-12-14, ported from EzyChat Cloud): online only while a teammate has a
+  // chat open; reset on each socket.
+  private watched = new Set<string>();
+  private online = false;
+  async watchPresence(chatJids: string[]): Promise<void> {
+    const sock = this.requireOpen();
+    const next = new Set(
+      chatJids.filter((jid) => /^\d{5,20}@(s\.whatsapp\.net|lid)$/.test(jid)).slice(0, 20),
+    );
+    if (next.size && !this.online) {
+      await sock.sendPresenceUpdate('available');
+      this.online = true;
+    }
+    for (const jid of next) if (!this.watched.has(jid)) await sock.presenceSubscribe(jid);
+    this.watched = next;
+    if (!next.size && this.online) {
+      await sock.sendPresenceUpdate('unavailable');
+      this.online = false;
+    }
   }
 
   async downloadMedia(messageId: string, ref?: string | null): Promise<Buffer | null> {

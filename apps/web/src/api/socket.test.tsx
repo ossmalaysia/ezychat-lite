@@ -707,3 +707,94 @@ it('reads the Chats count again on Log out, also when no chat of the inbox is ca
   expect(qc.getQueryState(qk.unreadChatCount)?.isInvalidated).toBe(true);
   qc.clear();
 });
+
+it('keeps the customer typing state per chat and sends the viewed chat again after a reconnect', async () => {
+  const { useRealtime } = await import('./socket');
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  let realtime: ReturnType<typeof useRealtime> | undefined;
+  function Probe() {
+    realtime = useRealtime();
+    return <span>{Object.keys(realtime.contactTyping).join(',') || 'nobody'}</span>;
+  }
+  render(
+    <QueryClientProvider client={qc}>
+      <RealtimeProvider>
+        <Probe />
+      </RealtimeProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(socket.listeners.has('contact:typing')).toBe(true));
+  socket.emit.mockClear();
+  act(() => realtime!.emitViewing('a@s.whatsapp.net'));
+  act(() => realtime!.emitViewing('a@s.whatsapp.net'));
+  expect(socket.emit.mock.calls.filter(([e]) => e === 'viewing')).toEqual([
+    ['viewing', { chatJid: 'a@s.whatsapp.net' }],
+  ]);
+  socket.emit.mockClear();
+  await act(async () => socket.listeners.get('connect')!());
+  expect(socket.emit).toHaveBeenCalledWith('viewing', { chatJid: 'a@s.whatsapp.net' });
+
+  act(() => socket.listeners.get('contact:typing')!({ chatJid: 'a@s.whatsapp.net', typing: true }));
+  expect(await screen.findByText('a@s.whatsapp.net')).toBeTruthy();
+  act(() =>
+    socket.listeners.get('contact:typing')!({ chatJid: 'a@s.whatsapp.net', typing: false }),
+  );
+  expect(await screen.findByText('nobody')).toBeTruthy();
+  // The customer's own message ends the typing line; the team's own message does not.
+  act(() => socket.listeners.get('contact:typing')!({ chatJid: 'a@s.whatsapp.net', typing: true }));
+  act(() =>
+    socket.listeners.get('message:new')!({
+      id: 'm1',
+      chatJid: 'a@s.whatsapp.net',
+      fromMe: true,
+      clientId: null,
+    }),
+  );
+  expect(screen.getByText('a@s.whatsapp.net')).toBeTruthy();
+  act(() =>
+    socket.listeners.get('message:new')!({
+      id: 'm2',
+      chatJid: 'a@s.whatsapp.net',
+      fromMe: false,
+      clientId: null,
+    }),
+  );
+  expect(await screen.findByText('nobody')).toBeTruthy();
+
+  socket.emit.mockClear();
+  act(() => realtime!.emitViewing(null));
+  expect(socket.emit).toHaveBeenCalledWith('viewing', { chatJid: null });
+  socket.emit.mockClear();
+  await act(async () => socket.listeners.get('connect')!());
+  expect(socket.emit.mock.calls.some(([e]) => e === 'viewing')).toBe(false);
+  qc.clear();
+});
+
+it('drops a customer typing line that WhatsApp never ended', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { useRealtime, CONTACT_TYPING_TTL_MS } = await import('./socket');
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Probe() {
+      const { contactTyping } = useRealtime();
+      return <span>{Object.keys(contactTyping).join(',') || 'nobody'}</span>;
+    }
+    render(
+      <QueryClientProvider client={qc}>
+        <RealtimeProvider>
+          <Probe />
+        </RealtimeProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(socket.listeners.has('contact:typing')).toBe(true));
+    act(() =>
+      socket.listeners.get('contact:typing')!({ chatJid: 'b@s.whatsapp.net', typing: true }),
+    );
+    expect(screen.getByText('b@s.whatsapp.net')).toBeTruthy();
+    await act(async () => vi.advanceTimersByTime(CONTACT_TYPING_TTL_MS + 1_500));
+    expect(screen.getByText('nobody')).toBeTruthy();
+    qc.clear();
+  } finally {
+    vi.useRealTimers();
+  }
+});

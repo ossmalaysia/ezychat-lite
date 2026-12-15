@@ -1128,3 +1128,91 @@ describe('closes that must keep the login', () => {
     await a.disconnect();
   });
 });
+
+describe('customer typing (presence following)', () => {
+  const CUSTOMER = '60123450001@s.whatsapp.net';
+  const OTHER = '60123450002@s.whatsapp.net';
+  async function connected() {
+    const a = new BaileysAdapter({ authDir: 'unused-auth-dir', historyDays: 3 });
+    const ev = new EventEmitter();
+    const sock = {
+      ev,
+      end: vi.fn(),
+      sendPresenceUpdate: vi.fn(async () => {}),
+      presenceSubscribe: vi.fn(async () => {}),
+    };
+    socketFactory.mockReturnValueOnce(sock);
+    Object.assign(a, {
+      auth: {
+        load: async () => ({
+          state: { creds: {}, keys: { get: async () => ({}), set: async () => {} } },
+          saveCreds: async () => {},
+        }),
+      },
+    });
+    await a.connect();
+    Object.assign(a as unknown as Record<string, unknown>, {
+      _status: { state: 'open', me: null, qr: null, lastError: null },
+    });
+    return { a, ev, sock };
+  }
+
+  it('goes online once, follows only new direct chats, and goes offline on an empty list', async () => {
+    const { a, sock } = await connected();
+    await a.watchPresence([CUSTOMER, 'group@g.us', 'not-a-jid']);
+    expect(sock.sendPresenceUpdate.mock.calls).toEqual([['available']]);
+    expect(sock.presenceSubscribe.mock.calls).toEqual([[CUSTOMER]]);
+    await a.watchPresence([CUSTOMER, OTHER]);
+    expect(sock.sendPresenceUpdate).toHaveBeenCalledTimes(1);
+    expect(sock.presenceSubscribe.mock.calls).toEqual([[CUSTOMER], [OTHER]]);
+    await a.watchPresence([]);
+    expect(sock.sendPresenceUpdate.mock.calls).toEqual([['available'], ['unavailable']]);
+    await a.watchPresence([]);
+    expect(sock.sendPresenceUpdate).toHaveBeenCalledTimes(2);
+    // At most 20 chats are followed.
+    const many = Array.from(
+      { length: 25 },
+      (_, i) => `601234${String(i).padStart(5, '0')}@s.whatsapp.net`,
+    );
+    sock.presenceSubscribe.mockClear();
+    await a.watchPresence(many);
+    expect(sock.presenceSubscribe).toHaveBeenCalledTimes(20);
+  });
+
+  it('passes on typing only for followed chats and known states', async () => {
+    const { a, ev } = await connected();
+    const seen: unknown[] = [];
+    a.on('presence', (p) => seen.push(p));
+    ev.emit('presence.update', {
+      id: CUSTOMER,
+      presences: { [CUSTOMER]: { lastKnownPresence: 'composing' } },
+    });
+    expect(seen).toEqual([]);
+    await a.watchPresence([CUSTOMER]);
+    ev.emit('presence.update', {
+      id: CUSTOMER,
+      presences: { [CUSTOMER]: { lastKnownPresence: 'composing' } },
+    });
+    ev.emit('presence.update', {
+      id: CUSTOMER,
+      presences: { [CUSTOMER]: { lastKnownPresence: 'odd' } },
+    });
+    ev.emit('presence.update', {
+      id: CUSTOMER,
+      presences: { [CUSTOMER]: { lastKnownPresence: 'paused' } },
+    });
+    ev.emit('presence.update', {
+      id: OTHER,
+      presences: { [OTHER]: { lastKnownPresence: 'composing' } },
+    });
+    expect(seen).toEqual([
+      { chatJid: CUSTOMER, state: 'composing' },
+      { chatJid: CUSTOMER, state: 'paused' },
+    ]);
+  });
+
+  it('refuses while not connected', async () => {
+    const a = new BaileysAdapter({ authDir: 'unused-auth-dir', historyDays: 3 });
+    await expect(a.watchPresence([CUSTOMER])).rejects.toBeInstanceOf(WaUnavailableError);
+  });
+});

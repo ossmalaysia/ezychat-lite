@@ -131,7 +131,18 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
   const { mutate: doReact } = useSendReaction();
   const markRead = useMarkRead(jid);
   const patch = usePatchChat(jid);
-  const { typing, emitTyping } = useRealtime();
+  const { typing, emitTyping, contactTyping, emitViewing } = useRealtime();
+  // Customer typing (owner 2026-12-14, "open chat only"): the server follows the customer's typing only while
+  // this chat is open in a visible window, because following keeps the number online (no phone notifications).
+  useEffect(() => {
+    const report = () => emitViewing(document.visibilityState === 'visible' ? jid : null);
+    report();
+    document.addEventListener('visibilitychange', report);
+    return () => {
+      document.removeEventListener('visibilitychange', report);
+      emitViewing(null);
+    };
+  }, [jid, emitViewing]);
   const [searchParams] = useSearchParams();
   const [notesOpen, setNotesOpen] = useState(false);
   // `?customer=1` (from a group sender's "Open chat") opens the Customer panel.
@@ -548,7 +559,14 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
           />
         </ChatTranslateContext.Provider>
         <div className="safe-bottom border-t bg-surface">
-          <TypingIndicator entries={typing[jid] ?? []} meId={me?.id ?? null} />
+          <TypingIndicator
+            entries={
+              contactName && (contactTyping[jid] ?? 0) > Date.now()
+                ? [{ userId: -1, displayName: contactName, at: Date.now() }, ...(typing[jid] ?? [])]
+                : (typing[jid] ?? [])
+            }
+            meId={me?.id ?? null}
+          />
           {(blocked || queued) && (
             <p
               className={
