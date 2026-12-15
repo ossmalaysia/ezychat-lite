@@ -7,6 +7,7 @@ import {
   FakeIncomingBody,
   FakeLinkBody,
   FakeMessageChangeBody,
+  FakePresenceBody,
   FakeReactionBody,
   type Message,
 } from '@ezychat/shared';
@@ -163,6 +164,15 @@ export default async function devRoutes(app: FastifyInstance, ctx: AppContext) {
       ...(body.senderName ? { senderName: body.senderName } : {}),
     });
     return { messageId: body.messageId, chatJid: message.chat_jid, timestamp: reaction.timestamp };
+  });
+
+  /** POST /api/dev/fake-presence: a followed contact of the inbox starts or stops typing. */
+  app.post('/dev/fake-presence', { preHandler: requireUser(ctx) }, async (req) => {
+    const body = parse(FakePresenceBody, req.body ?? {});
+    const wa = fakeOf(body.inboxId ?? PRIMARY_INBOX_ID);
+    const delivered = wa.watched.includes(body.chatJid);
+    wa.fakePresence(body.chatJid, body.state);
+    return { delivered, watched: wa.watched.length };
   });
 
   /**

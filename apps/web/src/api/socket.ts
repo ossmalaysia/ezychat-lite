@@ -40,6 +40,12 @@ import { registerResumeReconnect } from './resume-reconnect';
 import { clearUserCaches } from '../auth/user-caches';
 import { clearDesktopNotifications, showDesktopNotification } from '../pwa/desktop-notifications';
 
+function omitKey(record: Record<string, number>, key: string): Record<string, number> {
+  const next = { ...record };
+  delete next[key];
+  return next;
+}
+
 export interface TypingEntry {
   userId: number;
   displayName: string;
@@ -56,12 +62,18 @@ export interface RealtimeValue {
   refreshReady: boolean;
   typing: Record<string, TypingEntry[]>;
   emitTyping(jid: string): void;
+  /** Chats whose customer is typing now (chat key → until, epoch ms). */
+  contactTyping: Record<string, number>;
+  /** The chat this window shows while visible (null: none, or the window is hidden). */
+  emitViewing(jid: string | null): void;
 }
 
 /** How long a kept chat list waits for the live connection before it loads anyway. */
 export const SOCKET_WAIT_MS = 4_000;
 const TYPING_TTL_MS = 5_000;
 const TYPING_EMIT_THROTTLE_MS = 2_000;
+/** How long one WhatsApp "typing" shows unless WhatsApp says stopped (it repeats while they type). */
+export const CONTACT_TYPING_TTL_MS = 15_000;
 
 /**
  * When a load of `queryKey` is running, load it again after it ends: that load was answered before
@@ -83,6 +95,8 @@ const RealtimeContext = createContext<RealtimeValue>({
   refreshReady: true,
   typing: {},
   emitTyping: () => {},
+  contactTyping: {},
+  emitViewing: () => {},
 });
 
 export function useRealtime(): RealtimeValue {
@@ -103,7 +117,10 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [connected, setConnected] = useState(false);
   const [socketLate, setSocketLate] = useState(false);
   const [typing, setTyping] = useState<Record<string, TypingEntry[]>>({});
+  const [contactTyping, setContactTyping] = useState<Record<string, number>>({});
   const socketRef = useRef<AppSocket | null>(null);
+  // The chat this window shows; sent again on every connect (the server forgets a closed socket's chat).
+  const viewingRef = useRef<string | null>(null);
   const lastTypingEmit = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
@@ -129,6 +146,7 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     socket.on('connect', () => {
       setConnected(true);
       setSocketLate(false);
+      if (viewingRef.current) socket.emit('viewing', { chatJid: viewingRef.current });
       // Events can arrive between the initial API load and joining socket rooms, too.
       void qc.invalidateQueries();
     });
@@ -146,6 +164,9 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     socket.on('message:new', (m) => {
       upsertMessageInCache(qc, m);
+      // The customer's message ends their "typing…" at once (WhatsApp's own "stopped" can come later).
+      if (!m.fromMe)
+        setContactTyping((prev) => (m.chatJid in prev ? omitKey(prev, m.chatJid) : prev));
       // A load of this chat that is still running was answered before this message existed: its
       // result would replace the cache without it (or the cache was empty and the event dropped).
       // Load again after it.
@@ -234,6 +255,13 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // Settings → Integrations shows the tunnel URL in its setup commands.
       void qc.invalidateQueries({ queryKey: qk.mcpSettings });
     });
+    socket.on('contact:typing', (p) => {
+      setContactTyping((prev) =>
+        p.typing
+          ? { ...prev, [p.chatJid]: Date.now() + CONTACT_TYPING_TTL_MS }
+          : omitKey(prev, p.chatJid),
+      );
+    });
     socket.on('typing', (p) => {
       setTyping((prev) => {
         const list = (prev[p.chatJid] ?? []).filter((t) => t.userId !== p.userId);
@@ -293,6 +321,11 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
         return changed ? next : prev;
       });
+      setContactTyping((prev) => {
+        const now = Date.now();
+        const kept = Object.entries(prev).filter(([, until]) => until > now);
+        return kept.length === Object.keys(prev).length ? prev : Object.fromEntries(kept);
+      });
     }, 1_000);
     return () => clearInterval(t);
   }, []);
@@ -305,9 +338,15 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     socketRef.current?.emit('typing', { chatJid: jid });
   }, []);
 
+  const emitViewing = useCallback((jid: string | null) => {
+    if (viewingRef.current === jid) return;
+    viewingRef.current = jid;
+    socketRef.current?.emit('viewing', { chatJid: jid });
+  }, []);
+
   const value = useMemo<RealtimeValue>(
-    () => ({ connected, refreshReady, typing, emitTyping }),
-    [connected, refreshReady, typing, emitTyping],
+    () => ({ connected, refreshReady, typing, emitTyping, contactTyping, emitViewing }),
+    [connected, refreshReady, typing, emitTyping, contactTyping, emitViewing],
   );
   const imageState = useMemo(
     () => ({ ready: userId != null && wa.data?.state === 'open' }),

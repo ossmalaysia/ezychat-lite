@@ -1617,6 +1617,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   better-sqlite3 holds the whole server, and 4,900 pairs held it 6.8 s on a live install. Check it without a
   person: restart a Dev Build that has a linked test number (the login stays) and ask `/api/health` every 200 ms for
   90 s; the slowest answer shows a freeze (2026-12-15: 432 answers, slowest 10 ms).
+- WhatsApp sends a contact's typing (`presence.update`) only after `presenceSubscribe(jid)` AND while our own number is
+  `available`; and `available` stops push notifications on the owner's phone. So follow presence only while a person
+  needs it (a chat open in a visible window), drop back to `unavailable` soon after, re-follow after every new socket,
+  and test the follower with a fake that emits presence only for watched JIDs (Cloud found its proxy dropped the route:
+  check the whole path, not just the adapter).
 - `mapWAMessage` returns null for every message kind it has no branch for, and nothing logs it: contact cards
   (`contactMessage`, `contactsArrayMessage`) were dropped that way, so the card never showed and a reply quoting it
   pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind

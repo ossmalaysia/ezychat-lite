@@ -23,6 +23,7 @@ import { isTrustedTunnelPeer } from '../http/client-ip.js';
 import { canOpen, chosenChats, scopeFor, visibleInboxIds } from '../inboxes/access.js';
 import { PRIMARY_INBOX_ID } from '../inboxes/keys.js';
 import { inboxOfKeyOrNull as inboxOf } from '../inboxes/service.js';
+import { createContactTyping } from './contact-typing.js';
 
 export interface SocketData {
   userId: number;
@@ -120,6 +121,15 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
   });
   const online = new Map<number, number>();
   const lastTyping = new Map<string, number>();
+  // The customer's typing goes where teammates' typing goes: the chat's inbox room, its chosen-chat room and admins.
+  const contactTyping = createContactTyping(ctx, (chatJid, typing) => {
+    const inboxId = inboxOf(chatJid);
+    if (inboxId === null || isChatHidden(ctx.db, chatJid)) return;
+    io.to([inboxRoom(inboxId), chatRoom(chatJid), 'admins']).emit('contact:typing', {
+      chatJid,
+      typing,
+    });
+  });
 
   io.use((socket, next) => {
     // Access gate closed by an edition: refuse with its code before looking at the session.
@@ -216,7 +226,25 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
         .emit('typing', { chatJid, userId, displayName: socket.data.displayName });
     });
 
+    // Customer typing (owner 2026-12-14, "open chat only"): only a chat this user may open counts.
+    socket.on('viewing', (p) => {
+      const raw = p && typeof p === 'object' ? (p as { chatJid?: unknown }).chatJid : undefined;
+      if (raw !== null && (typeof raw !== 'string' || !raw || raw.length > 256)) return;
+      let chatJid: string | null = raw;
+      if (chatJid !== null) {
+        const inboxId = inboxOf(chatJid);
+        if (
+          inboxId === null ||
+          !opensChat(socket, chatJid, inboxId) ||
+          isChatHidden(ctx.db, chatJid)
+        )
+          chatJid = null;
+      }
+      contactTyping.view(socket.id, chatJid);
+    });
+
     socket.on('disconnect', () => {
+      contactTyping.view(socket.id, null);
       const n = (online.get(userId) ?? 1) - 1;
       if (n <= 0) online.delete(userId);
       else online.set(userId, n);
@@ -369,6 +397,7 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
       io.engine?.close();
       online.clear();
       lastTyping.clear();
+      contactTyping.close();
       if (ctx.services.realtime === service) delete ctx.services.realtime;
     },
   };
