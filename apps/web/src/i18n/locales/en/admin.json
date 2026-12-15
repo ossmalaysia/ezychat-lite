@@ -25,6 +25,11 @@
     "unsaved": "Unsaved"
   },
   "members": {
+    "manageAi": {
+      "label": "Can manage AI agents",
+      "hint": "Sets up the AI agents of this member's inboxes, also through an AI assistant. Never sees other inboxes.",
+      "badge": "Manages AI"
+    },
     "title": "Members",
     "description": "People who can sign in to the team inbox.",
     "add": "Add member",
@@ -3487,5 +3492,16 @@
       "save": "Save",
       "saved": "Saved."
     }
+  },
+  "manageAi": {
+    "title": "AI agents",
+    "description": "The AI agents of your inboxes. Change what they know and how they answer.",
+    "back": "Back to AI agents",
+    "emptyTitle": "No AI agents yet",
+    "emptyBody": "An admin adds an AI agent to one of your inboxes. Then it shows here.",
+    "on": "On",
+    "off": "Off",
+    "notConnected": "The AI is not connected. Ask an admin to connect it in Settings → AI.",
+    "reasonConnection": "Ask an admin to connect the AI first."
   }
 }

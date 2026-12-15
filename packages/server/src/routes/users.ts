@@ -41,12 +41,21 @@ export default async function usersRoutes(app: FastifyInstance, ctx: AppContext)
   app.patch('/users/:id', async (req) => {
     const { id } = parse(IdParams, req.params);
     const patch = parse(PatchUserBody, req.body);
+    const managedBefore = auth.getUser(id)?.canManageAi === true;
     const user = auth.updateUser(id, patch, req.user!.id);
+    const managedAfter = user.canManageAi === true;
     audit(ctx.db, {
       userId: req.user!.id,
       action: 'user.update',
       ip: clientIp(req),
-      meta: { targetId: id, ...patch },
+      // "Can manage AI agents" as it really changed (a promotion clears it without the field).
+      meta: {
+        targetId: id,
+        ...patch,
+        ...(managedBefore !== managedAfter || patch.canManageAi !== undefined
+          ? { canManageAi: managedAfter }
+          : {}),
+      },
     });
     return user;
   });

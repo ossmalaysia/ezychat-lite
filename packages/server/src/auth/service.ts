@@ -72,7 +72,13 @@ interface UserRow {
   ai_deleted_at?: number | null;
   /** 'chosen': an agent limited to chosen chats (migration 037). */
   chat_scope?: string;
+  /** "Can manage AI agents" (migration 051); counts only for a human team member with chat_scope 'all'. */
+  can_manage_ai?: number;
 }
+
+/** The tick counts only for a human team member who opens whole inboxes. */
+const managesAi = (r: Pick<UserRow, 'role' | 'kind' | 'chat_scope' | 'can_manage_ai'>) =>
+  r.can_manage_ai === 1 && r.role === 'agent' && r.kind === 'human' && r.chat_scope !== 'chosen';
 
 /** Users with their AI agent id. A deleted agent's user has no `ai_agents` row. */
 const USER_SELECT =
@@ -99,6 +105,7 @@ export function rowToUser(r: UserRow): User {
     ...(r.chat_scope === 'chosen' && r.role === 'agent' && r.kind === 'human'
       ? { chatScope: 'chosen' as const }
       : {}),
+    ...(managesAi(r) ? { canManageAi: true } : {}),
   };
 }
 
@@ -320,6 +327,21 @@ export function createAuthService(
       if (patch.disabled !== undefined) {
         sets.push('disabled_at = ?');
         vals.push(patch.disabled ? (row.disabled_at ?? now()) : null);
+      }
+      // "Can manage AI agents": only for a human team member who opens whole inboxes; a promotion to
+      // admin clears it (an admin manages every agent anyway, and a later demotion starts without it).
+      const roleAfter = patch.role ?? row.role;
+      // A promotion in the same request wins (the tick goes off below), so a whole-form save still works;
+      // the tick for someone who is and stays an admin, or for an AI member, is refused.
+      if (patch.canManageAi === true && (roleAfter === 'agent' || patch.role === undefined)) {
+        if (row.kind !== 'human' || roleAfter !== 'agent')
+          throw errors.validation('Only team members can be given "Can manage AI agents"');
+        if (row.chat_scope === 'chosen')
+          throw errors.validation('A member limited to chosen chats cannot manage AI agents');
+      }
+      if (patch.canManageAi !== undefined || roleAfter === 'admin') {
+        sets.push('can_manage_ai = ?');
+        vals.push(patch.canManageAi === true && roleAfter === 'agent' ? 1 : 0);
       }
       if (sets.length)
         db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...vals, id);

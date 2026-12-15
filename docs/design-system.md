@@ -333,7 +333,9 @@ rule. Code: `apps/web/src/nav/AppNav.tsx`.
 - **Do** show one app navigation on every signed-in page: from 768 px a 64 px icon rail on the left (Chats with the
   count of chats with unread messages, Reports, Ask Ezy, Members; Settings and the account photo at the bottom),
   below 768 px bottom tabs (admins: Chats · Reports · Ask Ezy · Settings; team members: Chats · Ask Ezy · Account;
-  an agent limited to chosen chats has no Ask Ezy). Icon 20 px in a 48 × 32 pill (56 × 32 in the tabs;
+  an agent limited to chosen chats has no Ask Ezy; a team member with "Can manage AI agents" also gets AI agents
+  (`Bot` icon, `/ai-agents`) after Ask Ezy, in the rail and the tabs; admins never: their agents are under
+  Members). Icon 20 px in a 48 × 32 pill (56 × 32 in the tabs;
   `bg-primary/10 text-primary` when current, `aria-current="page"`) with a 12 px label; the whole cell is the hit
   area (≥ 56 px). Count: `bg-unread` pill, "99+" cap, with an accessible name. Attention: a 10 px `bg-danger` dot on
   Settings, admins only, for a WhatsApp number that needs an admin (or an extension's attention badge); with a number,

@@ -265,7 +265,8 @@
     "accountDescription": "你的名字、外观和此设备上的语言。",
     "attentionRow": "需要处理",
     "backTo": "返回{{place}}",
-    "more": "更多"
+    "more": "更多",
+    "aiAgents": "AI 客服"
   },
   "liveTranslate": {
     "label": "我的语言",
