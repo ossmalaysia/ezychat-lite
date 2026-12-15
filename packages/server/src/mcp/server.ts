@@ -31,7 +31,8 @@ const instructions = (title: string) =>
   `Access to an ${title} WhatsApp team inbox.` +
   ' Read the inbox with get_stats for an ' +
   'overview, list_chats to find chats, then get_chat and get_messages; get_message_file opens a ' +
-  'photo, PDF or Word file of a message. AI agent tools ' +
+  'photo, PDF or Word file of a message; get_new_messages is a cheap check of one chat for ' +
+  'messages after a time (for scheduled checks). AI agent tools ' +
   '(list_ai_agents, get_ai_agent_setup, try_ai_reply, update_ai_setup, get_ai_setup_history) let ' +
   'the admin review and refine the instructions, hand-off rules and business context of each AI ' +
   'agent; ' +
@@ -55,7 +56,8 @@ const instructions = (title: string) =>
 const memberInstructions = (title: string) =>
   `Access to an ${title} WhatsApp team inbox for one team member: you see only the chats this ` +
   'person can open in the app. Use list_chats to find chats, then get_chat and get_messages; ' +
-  'get_message_file opens a photo, PDF or Word file of a message. With send access, send_message, ' +
+  'get_message_file opens a photo, PDF or Word file of a message; get_new_messages is a cheap ' +
+  'check of one chat for messages after a time. With send access, send_message, ' +
   'send_image, send_file and send_video send into an existing chat as this team member (a large ' +
   'file goes through create_upload_link): send only ' +
   'what they asked for and approved. A chat outside their access reads as not found. With more ' +

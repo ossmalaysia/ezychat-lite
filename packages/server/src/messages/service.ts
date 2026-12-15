@@ -127,8 +127,24 @@ export const MEDIA_DOWNLOAD_TIMEOUT_MS = 60_000;
 /** A group message WhatsApp took but reported an error for (some members' phones, not the send). */
 export const GROUP_DELIVERY_ERROR = 'Some members may not have received this';
 
+/**
+ * Most messages `listSince` returns for one timestamp that fills a whole page (a safety cap only:
+ * messages of that timestamp beyond it are not returned, and the service logs a warning).
+ */
+const SINCE_GROUP_MAX = 500;
+
 export interface MessageService {
   list(jid: string, q: MessageListQuery): { messages: Message[]; nextBefore: string | null };
+  /**
+   * The oldest `limit` visible messages after `since` (epoch ms), oldest first, presented like `list`
+   * (no system rows). A page never splits one timestamp, so the newest one returned is a safe next
+   * `since`: when the cut would fall inside a timestamp, the page stops before it, or, when the whole
+   * page shares one timestamp, holds every message of it. `hasMore`: more messages come after.
+   */
+  listSince(
+    jid: string,
+    q: { since: number; limit: number; includeTeam: boolean },
+  ): { messages: Message[]; hasMore: boolean };
   /**
    * Finds a stored message in this chat for "jump to the quoted message": never another chat's
    * message and never one hidden for the team (`found: false`).
@@ -1308,6 +1324,23 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
         messages: presentAll([...page].reverse()),
         nextBefore: more && oldest ? encodeBefore(oldest.timestamp, oldest.id) : null,
       };
+    },
+
+    listSince(jid, { since, limit, includeTeam }) {
+      const rows = repo.pageAscAfter(jid, { since }, includeTeam, limit + 1);
+      if (rows.length <= limit) return { messages: presentAll(rows), hasMore: false };
+      const cut = rows[limit]!.timestamp;
+      let page = rows.slice(0, limit).filter((r) => r.timestamp < cut);
+      // Every message of the page shares the cut's timestamp: return all of them in one page.
+      if (!page.length) {
+        page = repo.pageAscAfter(jid, { at: cut }, includeTeam, SINCE_GROUP_MAX);
+        // Never seen in a real chat; the next `since` would skip the rest of this timestamp.
+        if (page.length === SINCE_GROUP_MAX)
+          log.warn({ count: page.length }, 'listSince: one timestamp holds more than the cap');
+      }
+      const last = page[page.length - 1]!.timestamp;
+      const hasMore = repo.pageAscAfter(jid, { since: last }, includeTeam, 1).length > 0;
+      return { messages: presentAll(page), hasMore };
     },
 
     locate(jid, id) {

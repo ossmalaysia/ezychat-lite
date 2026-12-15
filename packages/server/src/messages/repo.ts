@@ -353,6 +353,26 @@ export class MessageRepo {
       .all(chatJid, limit) as MessageRow[];
   }
 
+  /**
+   * Oldest first: the visible messages of a chat with a timestamp after `since` (or exactly at `at`),
+   * never system rows; `includeTeam: false` keeps only the other side's messages. For MCP polling.
+   */
+  pageAscAfter(
+    chatJid: string,
+    when: { since: number } | { at: number },
+    includeTeam: boolean,
+    limit: number,
+  ): MessageRow[] {
+    const time = 'since' in when ? 'timestamp > ?' : 'timestamp = ?';
+    return this.db
+      .prepare(
+        `SELECT * FROM messages WHERE chat_jid = ? AND hidden_at IS NULL AND type != 'system'
+         AND ${time}${includeTeam ? '' : ' AND from_me = 0'}
+         ORDER BY timestamp ASC, id ASC LIMIT ?`,
+      )
+      .all(chatJid, 'since' in when ? when.since : when.at, limit) as MessageRow[];
+  }
+
   /** How many visible messages of a chat come after (ts,id), in `pageDesc` order. */
   countNewer(chatJid: string, ts: number, id: string): number {
     const r = this.db
