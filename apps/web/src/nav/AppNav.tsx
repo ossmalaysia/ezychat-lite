@@ -308,7 +308,10 @@ function AppRail({ nav }: { nav: Nav }) {
   );
 }
 
-/** Phone (below 768 px): bottom tabs. Admins: Chats, Reports, Ask Ezy, Settings; others: Chats, Ask Ezy, Account. */
+/**
+ * Phone (below 768 px): bottom tabs. Admins: Chats, Reports, Ask Ezy, Settings; others: Chats, Ask Ezy, (AI agents
+ * with "Can manage AI agents"), Account.
+ */
 function AppTabs({ nav }: { nav: Nav }) {
   const { t, isAdmin, managesAi, unread, attention, ask, canAsk, place, toggleAsk } = nav;
   return (

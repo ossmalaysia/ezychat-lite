@@ -7,7 +7,7 @@ import { ChevronRight } from 'lucide-react';
 import { useAiAgents } from '../api/ai';
 import { useInboxes } from '../api/queries';
 import { useAuth } from '../auth/AuthProvider';
-import { useManagesAiAgents } from '../auth/manage-ai';
+import { useManagesAiAgents, useRefreshMeOnForbidden } from '../auth/manage-ai';
 import { EmptyState, PageHeader, StatusDot } from '@/components/app';
 import { ErrorBoundary } from '@/components/app/ErrorBoundary';
 import { Card } from '@/components/ui/card';
@@ -20,11 +20,15 @@ function AgentList() {
   const { t } = useTranslation('admin');
   const agents = useAiAgents();
   const inboxes = useInboxes();
+  useRefreshMeOnForbidden(agents.error);
   if (agents.isError && !agents.data)
     return <ErrorState error={agents.error} onRetry={() => void agents.refetch()} />;
   if (!agents.data) return <ListSkeleton />;
   const list = agents.data.agents;
-  const inboxOf = (id: number | null) => inboxes.data?.inboxes.find((i) => i.id === id);
+  // The inbox chip shows only with 2+ visible inboxes (never in Lite), as everywhere in the app.
+  const visible = (inboxes.data?.inboxes ?? []).filter((i) => !i.removed);
+  const inboxOf = (id: number | null) =>
+    visible.length > 1 ? visible.find((i) => i.id === id) : undefined;
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('manageAi.title')} description={t('manageAi.description')} />

@@ -1175,13 +1175,35 @@ describe('AI agent page', () => {
       await user.type(name, 'Key accounts helper');
       await user.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(writeLines(fetchMock)).toEqual(['PUT /api/ai/agents/5']));
-      expect(lastBody(fetchMock)).toMatchObject({ displayName: 'Key accounts helper', inboxId: 1 });
+      const body = lastBody(fetchMock) as Record<string, unknown>;
+      expect(body).toMatchObject({ displayName: 'Key accounts helper' });
+      // a member never moves an agent: the inbox is left out, the server keeps its own
+      expect('inboxId' in body).toBe(false);
     });
 
     it('says the AI is not connected without the connect card', async () => {
       setup(enterprise({ connected: false }), '/ai-agents/5', managedStatus);
       expect(await screen.findByText(/Ask an admin to connect it/)).toBeTruthy();
       expect(screen.queryByText('Connect your AI')).toBeNull();
+    });
+
+    it('shows another agent as not found, also when its status answers first', async () => {
+      setup(enterprise(), '/ai-agents/6', (url) =>
+        url === '/api/ai/agents/6/ai-status' || url === '/api/ai/agents/6'
+          ? json({ error: { code: 'agent_not_found', message: 'AI agent not found' } }, 404)
+          : undefined,
+      );
+      expect(await screen.findByText('This AI agent does not exist')).toBeTruthy();
+    });
+
+    it('reads who is signed in again when the tick was removed (403)', async () => {
+      const { qc } = setup(enterprise(), '/ai-agents/5', (url) =>
+        url.startsWith('/api/ai/agents')
+          ? json({ error: { code: 'forbidden', message: 'Admin only' } }, 403)
+          : undefined,
+      );
+      const refresh = vi.spyOn(qc, 'invalidateQueries');
+      await waitFor(() => expect(refresh).toHaveBeenCalledWith({ queryKey: ['me'] }));
     });
 
     it('never opens the create page', async () => {

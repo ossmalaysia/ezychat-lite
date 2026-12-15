@@ -33,6 +33,7 @@ import {
   useManagedAgentStatus,
   type AiAgentList,
 } from '../api/ai';
+import { useRefreshMeOnForbidden } from '../auth/manage-ai';
 import { useRefreshTemplates, useTemplateCatalog } from '../api/ai-templates';
 import { useMakeGroupAgent } from '../api/ai-groups';
 import { ApiError, errorMessage } from '../api/client';
@@ -156,6 +157,7 @@ export function AiMemberPage({ manager = false }: { manager?: boolean } = {}) {
   const status = manager ? managedStatus : adminStatus;
   const agents = useAiAgents();
   const agent = useAiAgent(agentId);
+  useRefreshMeOnForbidden(...(manager ? [status.error, agent.error, agents.error] : []));
 
   const back = (
     <Button asChild variant="outline" size="touch">
@@ -166,7 +168,9 @@ export function AiMemberPage({ manager = false }: { manager?: boolean } = {}) {
   );
   // A member never creates an agent: the create page is the admin's.
   if (manager && agentId === null) return <Navigate to="/ai-agents" replace />;
-  if (agentId !== null && agent.error instanceof ApiError && agent.error.status === 404)
+  const missing = (error: unknown) => error instanceof ApiError && error.status === 404;
+  // A member's own status answers 404 for another agent too, maybe first: same "not found".
+  if (agentId !== null && (missing(agent.error) || (manager && missing(status.error))))
     return (
       <EmptyState
         title={t('ai.agents.notFoundTitle')}
@@ -510,7 +514,8 @@ function AgentEditor({
       instructions: sent.instructions,
       handoffRules: sent.handoffRules,
       // Lite: the server keeps its one agent on the only inbox.
-      ...(lite ? {} : { inboxId: sent.inboxId }),
+      // A member never moves an agent: leave the inbox out so the server keeps the one it has now.
+      ...(lite || manager ? {} : { inboxId: sent.inboxId }),
     });
     if (!parsed.success) {
       setLocalError(t('ai.checkSettings'));
@@ -684,7 +689,14 @@ function AgentEditor({
         />
       )}
 
-      {!ready && !isNew && manager && <Banner tone="warning">{t('manageAi.notConnected')}</Banner>}
+      {/* An expired or failed ChatGPT sign-in already has the red banner above: one message only. */}
+      {!ready &&
+        !isNew &&
+        manager &&
+        !(
+          status.settings.mode === 'chatgpt' &&
+          (status.connection.state === 'expired' || status.connection.state === 'error')
+        ) && <Banner tone="warning">{t('manageAi.notConnected')}</Banner>}
       {!ready && !isNew && !manager && (
         <Card className="gap-4 border-primary/40">
           <CardHeader>
