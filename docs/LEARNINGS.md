@@ -2271,8 +2271,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 - Reusing an admin page for a member: the member route passes the mode as a prop (`<AiMemberPage manager />`),
   never `!useAuth().isAdmin` inside the page (it is true while `/me` loads, so the page fetches the wrong data
-  first, and every existing test without a signed-in user turns into member mode). A permission that opens admin
-  features must also ship the screen path the owner will click; an API-only first step reads as "not working".
+  first, and every existing test without a signed-in user turns into member mode). That mode's save sends only the
+  fields the role may change: a hidden field (the agent's inbox) still carried a stale draft value, and the server
+  refused the whole save with no field to fix it. A permission that opens admin features must also ship the screen
+  path the owner will click; an API-only first step reads as "not working".
 - A "Show older" list on `useInfiniteQuery`: a failed `fetchNextPage` sets the whole query's `isError`, so show the
   error panel only while no page is loaded (`isError && !data`) and toast a failed older read. A list that hides older
   rows still shows any row that waits for a decision (Dream's waiting changes). Give each page a literal `api()`
