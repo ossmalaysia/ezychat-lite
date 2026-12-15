@@ -64,6 +64,7 @@ import { decodeMediaRef } from './media-ref.js';
 import { jidType, mapStoredReactions, mapWAMessage, mapWAReaction, toMs } from './mapping.js';
 import { quotedForChat, quotedFromRef } from './quoted.js';
 import { mapWAProtocol } from './protocol.js';
+import { mapWASecretEdit } from './secret-edit.js';
 import { contactAliasPair, normalizeContactJid } from './contact-aliases.js';
 import { checkedNumberJid } from './number-check.js';
 import { profilePhoto } from './photos.js';
@@ -874,9 +875,16 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       this.emitTyped('reaction', reaction, { source });
       return;
     }
+    // A current phone sends a customer's edit encrypted with the original message's secret; the
+    // original is in the raw cache (an edit is allowed for 15 minutes). Decrypted, it takes the same
+    // path as a protocol edit below; a failure is logged by kind only (never text or ids).
+    const user = this.sock?.user;
+    const secretEdit = mapWASecretEdit(m, (target) => this.raw.get(target), [user?.id, user?.lid]);
+    if (secretEdit && 'failure' in secretEdit)
+      this.logger.info({ reason: secretEdit.failure, source }, 'wa secret edit not applied');
     // Edits and deletes arrive as protocol messages naming the changed message. Baileys also
     // reports them as messages.update; only this path is read, so each change counts once.
-    const change = mapWAProtocol(m);
+    const change = secretEdit && 'change' in secretEdit ? secretEdit.change : mapWAProtocol(m);
     if (change) {
       const { targetId, fromMe, timestamp } = change.kind === 'edit' ? change.edit : change.revoke;
       if (source === 'history' && timestamp < this.historyCutoff()) return;
