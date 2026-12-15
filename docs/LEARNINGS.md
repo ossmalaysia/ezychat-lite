@@ -2608,7 +2608,9 @@ htmlFor>`, `min-h-11 min-w-11`). Desktop-only text (`window.watiNotifications`) 
 - Cached lookup lists (tag suggestions) must be invalidated by the live event that can add entries
   (`chat:updated` with tags), or another tab or teammate sees stale options until the cache expires.
 - E2E data that other tests or projects could share (tags, names) gets a per-project suffix
-  (`projectTag(info)`); `npm run e2e` rebuilds `apps/web/dist`, so stop any Dev Build serving it first.
+  (`projectTag(info)`); `npm run e2e` rebuilds `apps/web/dist`, so stop any Dev Build serving it first. A build
+  the owner is testing in keeps running: copy `apps/web/dist` to its own folder and restart it with
+  `--web-dist <copy>` (sessions live in its data folder, so the owner stays signed in).
 - E2E that closes one Radix popover and then opens another waits for the first to be gone
   (`toHaveCount(0)`) and its trigger to be focused (`toBeFocused()`) before the next step: Radix hands focus
   back one timer tick after the exit animation, and under load that late focus lands after the next step,
