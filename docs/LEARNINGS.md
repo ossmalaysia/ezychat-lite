@@ -10,6 +10,9 @@ into AGENTS.md.
 
 ## Working method
 
+- Hand the owner a test build ready to use: create its test admin yourself (`POST /api/setup/admin`, loopback), write
+  the test sign-in in a README in that test folder, open the page (`Start-Process <url>`) and, when the owner asks
+  for the sign-in, open that README (`Start-Process notepad <README>`); never type test passwords into the chat.
 - Write a check's result in the log only after the tool call that verifies it has returned. Never send the
   verification and the log line in the same batch: the line then holds a figure nobody read.
 
