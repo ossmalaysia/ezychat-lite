@@ -1502,8 +1502,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   (#402 rewrapped `http/errors.ts` and drew its old S3358/S3776): fix them in the same PR or expect them.
   A status-to-code choice is a lookup table with a default, never a ternary chain; pin every branch with a
   test that passes on the old code before changing it (L-31).
-- Every `/api/ai` route is admin-only (`ai-routes-access.test.ts` lists them all): an AI route that every
-  signed-in user may call lives outside that prefix (`GET /api/reply-suggestions`, `/api/chats/:jid/ai/*`).
+- Every `/api/ai` route is admin-only (`ai-routes-access.test.ts` lists them all), except the agent routes a member
+  with "Can manage AI agents" may use for their own agents (the route file's `MEMBER_ROUTES`, guarded by
+  `requireAgentManager`); a new one goes into both lists. An AI route that every signed-in user may call lives
+  outside that prefix (`GET /api/reply-suggestions`, `/api/chats/:jid/ai/*`).
 - An edition limit (e.g. `maxInboxes`) never widens access by itself: a data dir can hold more rows than
   the current limit (an older run, a dev flag). Shortcuts like "one inbox → everyone sees all" check the
   stored rows too, and rows over the limit are never connected.
