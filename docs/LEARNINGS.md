@@ -468,7 +468,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   put the version bump into one of the named PRs: a release PR opened later needs its own word. A gate deny message
   can name the wrong cause: read the hook's order of checks before you report why it refused. Hooks run from the
   primary checkout, so a merged gate fix applies only after `git merge --ff-only origin/main` there: an old gate looked up
-  Enterprise PR #178 as Lite's release PR #178 and refused it.
+  Enterprise PR #178 as Lite's release PR #178 and refused it. The word holds only while it is the owner's newest
+  message: a merge round that waits for CI across turns (`strict` re-runs after each merge) loses it at the owner's
+  next "how?". Say so when you ask, and give the exact list of the PRs still open to repeat.
 - A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
   one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
   `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.
