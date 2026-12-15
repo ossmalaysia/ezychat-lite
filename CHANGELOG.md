@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A customer's edit from a current WhatsApp phone now shows in the chat. WhatsApp encrypts such edits a second time, and the app kept the old text; it now decrypts them (within the 15 minutes WhatsApp allows for an edit).
 - Contact cards shared on WhatsApp now show in the inbox: the person's name and number, with a Message button that starts a chat with them. A reply that quotes a contact card shows "Contact: <name>". Before, these messages were left out.
+- EzyChat no longer stops answering for several seconds after WhatsApp reconnects. After each reconnect, the check of every contact's phone number and WhatsApp ID now runs in small parts, so screens, sends and the other WhatsApp numbers keep working while it runs.
 
 ## [0.1.99] - 2026-12-04
 

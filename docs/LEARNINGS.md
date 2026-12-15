@@ -1612,6 +1612,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## WhatsApp / Baileys
 
+- Work that grows with the contact or chat count and runs on every reconnect (alias recovery, name sync) goes in
+  parts with a turn of the event loop between them (`upsertContactAliasesInParts`), never as one transaction:
+  better-sqlite3 holds the whole server, and 4,900 pairs held it 6.8 s on a live install. Check it without a
+  person: restart a Dev Build that has a linked test number (the login stays) and ask `/api/health` every 200 ms for
+  90 s; the slowest answer shows a freeze (2026-12-15: 432 answers, slowest 10 ms).
 - WhatsApp sends a contact's typing (`presence.update`) only after `presenceSubscribe(jid)` AND while our own number is
   `available`; and `available` stops push notifications on the owner's phone. So follow presence only while a person
   needs it (a chat open in a visible window), drop back to `unavailable` soon after, re-follow after every new socket,
