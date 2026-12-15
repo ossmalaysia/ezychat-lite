@@ -3464,6 +3464,7 @@
     "emptyBody": "Admin menambah ejen AI pada salah satu peti masuk anda. Kemudian ia dipaparkan di sini.",
     "on": "Hidup",
     "off": "Mati",
-    "notConnected": "AI tidak disambungkan. Minta admin menyambungkannya dalam Tetapan → AI."
+    "notConnected": "AI tidak disambungkan. Minta admin menyambungkannya dalam Tetapan → AI.",
+    "reasonConnection": "Minta admin menyambungkan AI dahulu."
   }
 }

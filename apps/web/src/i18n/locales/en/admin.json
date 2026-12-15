@@ -3501,6 +3501,7 @@
     "emptyBody": "An admin adds an AI agent to one of your inboxes. Then it shows here.",
     "on": "On",
     "off": "Off",
-    "notConnected": "The AI is not connected. Ask an admin to connect it in Settings → AI."
+    "notConnected": "The AI is not connected. Ask an admin to connect it in Settings → AI.",
+    "reasonConnection": "Ask an admin to connect the AI first."
   }
 }

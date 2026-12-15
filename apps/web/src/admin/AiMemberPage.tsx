@@ -394,7 +394,10 @@ function AgentEditor({
     needsConnection: t('ai.page.pill.needsConnection'),
     needsKnowledge: t('ai.page.pill.needsKnowledge'),
   };
-  const reason = !ready ? t('ai.page.reasonConnection') : t('ai.page.reasonKnowledge');
+  // A member has no connect card below: the reason points to an admin.
+  const reason = !ready
+    ? t(manager ? 'manageAi.reasonConnection' : 'ai.page.reasonConnection')
+    : t('ai.page.reasonKnowledge');
   const stateLabels: Record<AiMemberStatus['connection']['state'], string> = {
     unavailable: t('ai.state.unavailable'),
     signed_out: t('ai.state.signed_out'),

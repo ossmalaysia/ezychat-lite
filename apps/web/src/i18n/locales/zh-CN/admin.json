@@ -3459,6 +3459,7 @@
     "emptyBody": "管理员为您的某个收件箱添加 AI 客服后，它会显示在这里。",
     "on": "开启",
     "off": "关闭",
-    "notConnected": "AI 未连接。请管理员在 设置 → AI 中连接。"
+    "notConnected": "AI 未连接。请管理员在 设置 → AI 中连接。",
+    "reasonConnection": "请先让管理员连接 AI。"
   }
 }
