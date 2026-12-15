@@ -48,6 +48,7 @@ const MEMBER_ROUTES: ReadonlySet<string> = new Set([
   'DELETE /ai/agents/:agentId/documents/:id',
   'POST /ai/agents/:agentId/try',
   'POST /ai/agents/:agentId/edit',
+  'GET /ai/agents/:agentId/ai-status',
 ]);
 
 export default async function aiRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -145,6 +146,25 @@ export default async function aiRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/ai/agents', async (req) => agentList(req));
   app.post('/ai/agents', async (req) => ai.createAgent(parse(AiAgentBody, req.body), actor(req)));
   app.get('/ai/agents/:agentId', async (req) => ai.agentStatus(agentId(req)));
+  /**
+   * The agent page's AI status for one agent (`AiMemberStatus` shape): this agent's settings and items
+   * instead of inbox 1's, only the agents the caller manages, and the connection as a state only (no
+   * sign-in link, error text or account). A member with "Can manage AI agents" reads this, never `/ai`.
+   */
+  app.get('/ai/agents/:agentId/ai-status', async (req) => {
+    const own = ai.agentStatus(agentId(req));
+    const all = ai.status();
+    return {
+      member: getAuth(ctx).getUser(own.agent.userId) ?? null,
+      settings: own.settings,
+      hasApiKey: all.hasApiKey,
+      hasClaudeApiKey: all.hasClaudeApiKey,
+      connection: { state: all.connection.state, loginUrl: null, error: null },
+      documents: own.documents,
+      agents: agentList(req).agents,
+      maxAgents: all.maxAgents,
+    };
+  });
   app.put('/ai/agents/:agentId', async (req) => {
     const id = agentId(req);
     const body = parse(AiAgentBody, req.body);

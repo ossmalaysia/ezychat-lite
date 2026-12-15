@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   BarChart3,
+  Bot,
   BotMessageSquare,
   MessagesSquare,
   Settings,
@@ -27,8 +28,9 @@ import {
   type WebExtensionNavItem,
 } from '../extensions';
 import { useNumberAttention, useNumbersPath } from './attention';
+import { useManagesAiAgents } from '../auth/manage-ai';
 
-type Place = 'chats' | 'reports' | 'members' | 'settings' | 'account' | null;
+type Place = 'chats' | 'reports' | 'members' | 'agents' | 'settings' | 'account' | null;
 
 /** The rail place of a path; `section` is the core section an extension admin page sits under. */
 export function placeOf(
@@ -37,6 +39,7 @@ export function placeOf(
   section?: WebExtensionAdminSection,
 ): Place {
   if (pathname === '/' || pathname.startsWith('/chats/')) return 'chats';
+  if (pathname === '/ai-agents' || pathname.startsWith('/ai-agents/')) return 'agents';
   if (pathname.startsWith('/admin/reports') || section === 'reports') return 'reports';
   if (pathname.startsWith('/admin/members') || section === 'members') return 'members';
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'settings';
@@ -207,9 +210,12 @@ function useNav() {
   const canAsk = !useChosenChatsOnly();
   const place = placeOf(pathname, isAdmin, extensionSectionOf(useWebExtensions(), pathname));
   const toggleAsk = () => (ask.open ? ask.closePanel() : ask.openPanel());
+  // "Can manage AI agents" (docs/manage-ai-agents.md): a team member's own AI agent pages.
+  const managesAi = useManagesAiAgents();
   return {
     t,
     isAdmin,
+    managesAi,
     unread,
     attention: numbers || extension.attention,
     // The dot leads to the broken number first; an extension's attention keeps App settings.
@@ -227,7 +233,8 @@ type Nav = ReturnType<typeof useNav>;
 
 /** Desktop (768 px and up): the icon rail. Settings and the account photo sit at the bottom. */
 function AppRail({ nav }: { nav: Nav }) {
-  const { t, isAdmin, unread, attention, settingsPath, ask, canAsk, place, toggleAsk } = nav;
+  const { t, isAdmin, managesAi, unread, attention, settingsPath, ask, canAsk, place, toggleAsk } =
+    nav;
   return (
     <nav
       aria-label={t('appNav.main')}
@@ -273,6 +280,16 @@ function AppRail({ nav }: { nav: Nav }) {
           testId="nav-members"
         />
       )}
+      {managesAi && (
+        <NavItem
+          variant="rail"
+          icon={Bot}
+          label={t('appNav.aiAgents')}
+          to="/ai-agents"
+          current={place === 'agents'}
+          testId="nav-ai-agents"
+        />
+      )}
       <div className="mt-auto flex flex-col items-center gap-2">
         {isAdmin && (
           <NavItem
@@ -293,7 +310,7 @@ function AppRail({ nav }: { nav: Nav }) {
 
 /** Phone (below 768 px): bottom tabs. Admins: Chats, Reports, Ask Ezy, Settings; others: Chats, Ask Ezy, Account. */
 function AppTabs({ nav }: { nav: Nav }) {
-  const { t, isAdmin, unread, attention, ask, canAsk, place, toggleAsk } = nav;
+  const { t, isAdmin, managesAi, unread, attention, ask, canAsk, place, toggleAsk } = nav;
   return (
     <nav
       aria-label={t('appNav.main')}
@@ -327,6 +344,16 @@ function AppTabs({ nav }: { nav: Nav }) {
           onClick={toggleAsk}
           pressed={ask.open}
           testId="tab-ask-ezy"
+        />
+      )}
+      {managesAi && (
+        <NavItem
+          variant="tab"
+          icon={Bot}
+          label={t('appNav.aiAgents')}
+          to="/ai-agents"
+          current={place === 'agents' && !ask.open}
+          testId="tab-ai-agents"
         />
       )}
       {isAdmin ? (

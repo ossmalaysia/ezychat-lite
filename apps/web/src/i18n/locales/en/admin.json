@@ -3492,5 +3492,15 @@
       "save": "Save",
       "saved": "Saved."
     }
+  },
+  "manageAi": {
+    "title": "AI agents",
+    "description": "The AI agents of your inboxes. Change what they know and how they answer.",
+    "back": "Back to AI agents",
+    "emptyTitle": "No AI agents yet",
+    "emptyBody": "An admin adds an AI agent to one of your inboxes. Then it shows here.",
+    "on": "On",
+    "off": "Off",
+    "notConnected": "The AI is not connected. Ask an admin to connect it in Settings → AI."
   }
 }

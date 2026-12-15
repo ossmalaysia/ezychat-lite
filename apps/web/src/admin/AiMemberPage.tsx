@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Check,
   CheckCircle2,
@@ -30,6 +30,7 @@ import {
   useAiAgentAction,
   useAiAgents,
   useAiMember,
+  useManagedAgentStatus,
   type AiAgentList,
 } from '../api/ai';
 import { useRefreshTemplates, useTemplateCatalog } from '../api/ai-templates';
@@ -140,22 +141,31 @@ const same = (a: AgentDraft, b: AgentDraft) => JSON.stringify(a) === JSON.string
  * hand-over rules, the fixed safety rules, and in an edition with several inboxes the inbox and
  * Delete.
  */
-export function AiMemberPage() {
+export function AiMemberPage({ manager = false }: { manager?: boolean } = {}) {
   const { t } = useTranslation('admin');
   const { agentId: param } = useParams();
   const [params] = useSearchParams();
   const agentId = param === undefined ? null : Number(param);
   const presetParam = AiAgentPreset.safeParse(params.get('preset'));
   const preset = presetParam.success ? presetParam.data : 'sales';
-  const status = useAiMember();
+  // `manager`: the page of a team member with "Can manage AI agents" (docs/manage-ai-agents.md, route
+  // `/ai-agents/:agentId`). It reads this agent's status, never the install-wide one (that holds inbox 1's
+  // agent and the connection's sign-in details), and leaves out what stays admin-only.
+  const adminStatus = useAiMember(!manager);
+  const managedStatus = useManagedAgentStatus(agentId, manager);
+  const status = manager ? managedStatus : adminStatus;
   const agents = useAiAgents();
   const agent = useAiAgent(agentId);
 
   const back = (
     <Button asChild variant="outline" size="touch">
-      <Link to="/admin/members">{t('ai.agents.backToMembers')}</Link>
+      <Link to={manager ? '/ai-agents' : '/admin/members'}>
+        {manager ? t('manageAi.back') : t('ai.agents.backToMembers')}
+      </Link>
     </Button>
   );
+  // A member never creates an agent: the create page is the admin's.
+  if (manager && agentId === null) return <Navigate to="/ai-agents" replace />;
   if (agentId !== null && agent.error instanceof ApiError && agent.error.status === 404)
     return (
       <EmptyState
@@ -195,6 +205,7 @@ export function AiMemberPage() {
       status={status.data}
       list={list}
       refreshError={refreshError}
+      manager={manager}
     />
   );
 }
@@ -205,12 +216,18 @@ function AgentEditor({
   status,
   list,
   refreshError,
+  manager,
 }: {
   agent: AiAgentStatus | null;
   initialPreset: AiAgentPreset;
   status: AiMemberStatus;
   list: AiAgentList;
   refreshError: unknown;
+  /**
+   * A team member with "Can manage AI agents": no Delete, no inbox choice, no connection, connector or
+   * edition sections, no template refresh (admin-only; the server refuses them too).
+   */
+  manager: boolean;
 }) {
   const { t } = useTranslation('admin');
   const navigate = useNavigate();
@@ -273,7 +290,8 @@ function AgentEditor({
   const [groupSetup, setGroupSetup] = useState(false);
   const addText = useAddAgentText();
   // The signed template list; the gallery shows the app's own templates until (or unless) it loads.
-  const templateCatalog = useTemplateCatalog();
+  // The downloaded list and its refresh are admins'; a member gets the app's own templates.
+  const templateCatalog = useTemplateCatalog(!manager);
   const refreshTemplates = useRefreshTemplates();
   const makeGroupAgent = useMakeGroupAgent();
   const [deleting, setDeleting] = useState(false);
@@ -582,10 +600,10 @@ function AgentEditor({
     <div className="flex flex-col gap-4 pb-4">
       <nav aria-label={t('ai.page.breadcrumb')} className="flex items-center gap-1 text-sm">
         <Link
-          to="/admin/members"
+          to={manager ? '/ai-agents' : '/admin/members'}
           className="inline-flex items-center text-muted-foreground underline-offset-4 hover:text-foreground hover:underline pointer-coarse:min-h-11"
         >
-          {t('nav.members')}
+          {manager ? t('manageAi.title') : t('nav.members')}
         </Link>
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         <span className="min-w-0 truncate">{title}</span>
@@ -657,14 +675,17 @@ function AgentEditor({
         <AiConnectionBanner
           status={status}
           action={
-            <Button asChild size="touch" variant="outline">
-              <Link to="/admin/settings/ai">{t('ai.page.openSettings')}</Link>
-            </Button>
+            manager ? undefined : (
+              <Button asChild size="touch" variant="outline">
+                <Link to="/admin/settings/ai">{t('ai.page.openSettings')}</Link>
+              </Button>
+            )
           }
         />
       )}
 
-      {!ready && !isNew && (
+      {!ready && !isNew && manager && <Banner tone="warning">{t('manageAi.notConnected')}</Banner>}
+      {!ready && !isNew && !manager && (
         <Card className="gap-4 border-primary/40">
           <CardHeader>
             <CardTitle>{t('ai.connect.title')}</CardTitle>
@@ -680,7 +701,9 @@ function AgentEditor({
         pendingItem={pendingItem?.name ?? null}
         groupSetup={groupSetupMode}
         catalog={templateCatalog.data}
-        onBrowse={() => refreshTemplates.mutate()}
+        onBrowse={() => {
+          if (!manager) refreshTemplates.mutate();
+        }}
         onApply={chooseBusiness}
       />
 
@@ -769,7 +792,7 @@ function AgentEditor({
               />
             )}
           </Field>
-          {showInboxUi && (
+          {showInboxUi && !manager && (
             <div className="flex flex-col gap-2" data-testid="agent-inbox">
               <Label htmlFor={inboxFieldId}>{t('ai.agents.inboxLabel')}</Label>
               <Select
@@ -828,11 +851,13 @@ function AgentEditor({
             <AiContextPanel agentId={agent.agent.id} documents={documents} disabled={busy} />
           </div>
 
-          {/* Connectors this agent uses; their settings live on each connector's page. */}
-          <AgentConnectorsCard
-            agentId={agent.agent.id}
-            name={agent.settings.displayName || t('ai.page.defaultTitle')}
-          />
+          {/* Connectors this agent uses; their settings live on each connector's page (admins only). */}
+          {!manager && (
+            <AgentConnectorsCard
+              agentId={agent.agent.id}
+              name={agent.settings.displayName || t('ai.page.defaultTitle')}
+            />
+          )}
 
           {/* Dream mode: each night the agent learns from the team's take-over replies (off by default). */}
           <AgentDreamCard
@@ -868,13 +893,15 @@ function AgentEditor({
             name={agent.settings.displayName || t('ai.page.defaultTitle')}
           />
 
-          {/* Every agent is a customer-facing agent for extensions ('sales'). */}
-          <AgentExtensionSections
-            agent="sales"
-            agentId={agent.agent.id}
-            displayName={agent.settings.displayName}
-            preset={agent.agent.preset}
-          />
+          {/* Every agent is a customer-facing agent for extensions ('sales'); an edition's rows are admins'. */}
+          {!manager && (
+            <AgentExtensionSections
+              agent="sales"
+              agentId={agent.agent.id}
+              displayName={agent.settings.displayName}
+              preset={agent.agent.preset}
+            />
+          )}
 
           <Card
             id={trySectionId}
@@ -1010,17 +1037,19 @@ function AgentEditor({
 
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <span>{t('ai.page.connectionLine', { state: connectionText })}</span>
-            <Link
-              to="/admin/settings/ai"
-              className="inline-flex items-center font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
-            >
-              {t('ai.page.openSettings')}
-            </Link>
+            {!manager && (
+              <Link
+                to="/admin/settings/ai"
+                className="inline-flex items-center font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              >
+                {t('ai.page.openSettings')}
+              </Link>
+            )}
           </p>
         </>
       )}
 
-      {agent && !lite && (
+      {agent && !lite && !manager && (
         <Card className="gap-3 border-danger/40">
           <CardHeader>
             <CardTitle>{t('ai.agents.deleteTitle')}</CardTitle>

@@ -948,6 +948,7 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `agent_not_found`. Route files list the member routes (`requireAgentManager` + `MEMBER_ROUTES`); a member never
   creates, deletes or moves an agent (403 `agent_inbox_locked`) or uses the agent-less `/api/ai*` routes (they mean
   inbox 1's agent). Over MCP every AI setup tool needs `agentId` for them and never shows another agent's version.
+  Their web pages are `/ai-agents` (outside the admin shell); the agent page in member mode never reads `/api/ai`.
 - Limited chat access (design `docs/features/partner-role/design.md`, migration 037): an agent with
   `users.chat_scope = 'chosen'` opens only the chats in `member_chats` (any active inbox; they replace inbox access).
   `scopeFor` returns an empty inbox scope for them **before** the single-inbox shortcut, so `canOpen(inboxId)` is

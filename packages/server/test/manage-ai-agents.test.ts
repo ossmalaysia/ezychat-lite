@@ -202,6 +202,22 @@ describe('agent routes for a ticked member', () => {
     expect(doc.statusCode, doc.body).toBe(200);
   });
 
+  it('gives the agent page the status of their own agent only, without sign-in details', async () => {
+    const own = await inject('GET', `/api/ai/agents/${keyAccounts}/ai-status`, samCookie);
+    expect(own.statusCode, own.body).toBe(200);
+    const body = own.json();
+    expect(body.settings.instructions).toContain('studio app');
+    expect(body.agents.map((a: { id: number }) => a.id)).toEqual([keyAccounts]);
+    expect(body.connection).toMatchObject({ loginUrl: null, error: null });
+    expect(JSON.stringify(body)).not.toContain('Private family');
+    expect(
+      (await inject('GET', `/api/ai/agents/${personal}/ai-status`, samCookie)).statusCode,
+    ).toBe(404);
+    expect(
+      (await inject('GET', `/api/ai/agents/${keyAccounts}/ai-status`, leeCookie)).statusCode,
+    ).toBe(403);
+  });
+
   it('lists only their agents', async () => {
     const list = await inject('GET', '/api/ai/agents', samCookie);
     expect(list.statusCode).toBe(200);

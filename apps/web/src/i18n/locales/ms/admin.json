@@ -3455,5 +3455,15 @@
       "save": "Simpan",
       "saved": "Disimpan."
     }
+  },
+  "manageAi": {
+    "title": "Ejen AI",
+    "description": "Ejen AI bagi peti masuk anda. Ubah apa yang mereka tahu dan cara mereka menjawab.",
+    "back": "Kembali ke Ejen AI",
+    "emptyTitle": "Belum ada ejen AI",
+    "emptyBody": "Admin menambah ejen AI pada salah satu peti masuk anda. Kemudian ia dipaparkan di sini.",
+    "on": "Hidup",
+    "off": "Mati",
+    "notConnected": "AI tidak disambungkan. Minta admin menyambungkannya dalam Tetapan → AI."
   }
 }

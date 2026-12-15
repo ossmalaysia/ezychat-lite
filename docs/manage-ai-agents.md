@@ -29,6 +29,12 @@ with `canManageAi: false`).
   stored); `mcp/ai-setup.ts#scopeAiSetup` lets every AI setup tool reach only their agents, requires
   `agentId` (no fall back to the agent of inbox 1), hides saved versions of other agents and refuses the
   install-wide AI counts. The admin switch "Members can connect AI assistants" stays the gate for any token.
+- Web: an "AI agents" place in the rail and tabs (`auth/manage-ai.ts#useManagesAiAgents`), `/ai-agents` lists
+  their agents and `/ai-agents/:agentId` opens the admin's agent page in member mode (`AiMemberPage manager`,
+  `agents/ManagedAgents.tsx`), outside the admin-only shell. Member mode reads `GET /ai/agents/:agentId/ai-status`
+  (the `AiMemberStatus` shape with this agent's settings and items, only their agents and the connection as a
+  state: no sign-in link, error or account) instead of `/ai`, the app's own templates only, and leaves out
+  Delete, the inbox choice, the connect card and Settings links, the connector card and edition sections.
 
 ## Admin-only (unchanged)
 
@@ -53,9 +59,9 @@ audit and the rest of Settings.
   member's own approval page never offered AI setup to a member before.
 - Not a leak: Dream collects only the agent's inbox (`ai/dream/collect.ts`), scheduled tasks refuse chats of
   other inboxes (`scheduled/service.ts`), Try it sends no customer data, the audit log stays admin-only.
-- Still to check when the agent pages open for members (second PR): the web reads `GET /api/ai` (inbox 1's
-  agent and the connection), templates, AI models, the connector card and Enterprise `agentSections`, all
-  admin-only today.
+- The agent page's admin reads: `GET /api/ai` holds inbox 1's agent and the connection's sign-in details, so a
+  member page never calls it (its own `…/ai-status` instead); the template list, the connector card and the
+  Enterprise `agentSections` stay admin-only and are not rendered in member mode.
 
 ## Known shared data
 
@@ -72,5 +78,5 @@ team member and is not changed by the tick.
   their other inboxes.
 - 2026-12-15: owner waived the HTML mock ("implement it, this is less on design"); the screen change is one tick
   in Edit member and a badge in the Members list.
-- 2026-12-15: the agent pages in the app for a ticked member (today inside the admin-only shell) come in a
-  second PR; the server already answers them.
+- 2026-12-15: "manage AI agent means configure the AI settings like context and other things": the agent pages
+  in the app are part of the feature (same PR), at `/ai-agents` outside the admin shell.

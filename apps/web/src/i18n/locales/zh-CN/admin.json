@@ -3450,5 +3450,15 @@
       "save": "保存",
       "saved": "已保存。"
     }
+  },
+  "manageAi": {
+    "title": "AI 客服",
+    "description": "您所属收件箱的 AI 客服。修改它们知道的内容和回答方式。",
+    "back": "返回 AI 客服",
+    "emptyTitle": "还没有 AI 客服",
+    "emptyBody": "管理员为您的某个收件箱添加 AI 客服后，它会显示在这里。",
+    "on": "开启",
+    "off": "关闭",
+    "notConnected": "AI 未连接。请管理员在 设置 → AI 中连接。"
   }
 }
