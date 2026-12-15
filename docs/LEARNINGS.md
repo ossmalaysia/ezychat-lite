@@ -1541,8 +1541,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   shows the column-for-column copy), a chat-list preview label and a bubble.
 - A customer's edit from a current WhatsApp phone arrives as `secretEncryptedMessage` with `secretEncType`
   `message_edit` (confirmed on real WhatsApp, 2026-12-15), not as the `protocolMessage` MESSAGE_EDIT that
-  `baileys/protocol.ts` handles; Baileys does not decrypt it (it needs the original message's secret), so the team
-  keeps the old text. The drop log names it `secretEncryptedMessage:message_edit`; showing edits needs that decryption.
+  `baileys/protocol.ts` handles; Baileys does not decrypt it. `baileys/secret-edit.ts` does (confirmed on a real phone
+  the same day): HKDF-SHA256 of the original's `messageSecret` (salt 32 zero bytes, info = original id + original
+  sender + editor + "Message Edit"), then AES-256-GCM, the original taken from the raw message cache (WhatsApp allows
+  an edit for 15 minutes, so an edit right after a restart, whose original is not cached, stays unapplied and is
+  logged `wa secret edit not applied` with its reason).
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
