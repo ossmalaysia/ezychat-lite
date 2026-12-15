@@ -890,7 +890,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `.conclusion // "PENDING"` reads it as done. A merge refused with "N of N required status checks are expected" =
   the branch is behind `main` after another merge (`strict`): update it and wait for its new `Test (…)` jobs.
   A required job `cancelled` after about 15 min with no runner and no steps never started (macOS runners
-  busy): `gh run rerun <id> --failed`, not a code fault. Push every log-only commit (workbook, Dev Build row,
+  busy): `gh run rerun <id> --failed`, not a code fault. Its annotation (`gh api …/check-runs/<job>/annotations`)
+  says "not acquired by Runner of type hosted … capacity constraints" for macOS arm64: after 3 such reruns stop and
+  try later, and start no release then (`release.yml` builds the Mac installers on the same hosted runners, so
+  the draft would be incomplete). Push every log-only commit (workbook, Dev Build row,
   review approval) in one push before that wait: each push starts all of CI again.
 - Before you start a new run or a rerun, stop every old watcher or retry task: a leftover one can start an old
   run again, and that attempt can still publish. Report a release from the live files (feed, sizes,
