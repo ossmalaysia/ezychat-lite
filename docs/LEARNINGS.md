@@ -386,7 +386,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   the live log (`mod: mcp` tool lines, routes hit) and list each feature as tested or not; a stacked build tested for
   one PR is not a test of the PR on top. Name the tested PR's own commit in the row (with `real:` for a real client).
 - Never rebase, stash or switch branches in a checkout where subagents are still writing files: commit each finished
-  agent's files first, and rebase onto a newly merged base only after the last agent has handed back.
+  agent's files first, and rebase onto a newly merged base only after the last agent has handed back. The same holds
+  while a Dev Build runs from that checkout's source (`tsx`): parts load later from disk (Baileys loads lazily when a
+  number links), so a branch switch mixes two branches in one server. Do other branch work in a separate worktree.
 - AGENTS.md is the single source of truth (CLAUDE.md imports it); edit rules there.
 - Child cloud sessions refuse a merge or CI-gate change that another session relays to them, even when it quotes
   the owner. Brief children to stop at a green PR and report to `@parent`; the main session, which holds the
