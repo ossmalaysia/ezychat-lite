@@ -89,6 +89,12 @@ export interface InboxReadPort {
     q: MessageListQuery,
     reader: Reader,
   ): { messages: Message[]; nextBefore: string | null } | null;
+  /** Messages after `since`, oldest first (`MessageService.listSince`); null when no chat matches. */
+  listNewMessages(
+    jid: string,
+    q: { since: number; limit: number; includeTeam: boolean },
+    reader: Reader,
+  ): { messages: Message[]; hasMore: boolean } | null;
   /** `byInbox` when no inbox is chosen and the reader has more than one active inbox. */
   stats(
     days: number,
@@ -251,6 +257,10 @@ export function createInboxReadPort(ctx: AppContext): InboxReadPort {
     listMessages(jid, q, reader) {
       const chat = oneChat(ctx, jid, reader);
       return chat ? messages.list(chat.jid, q) : null;
+    },
+    listNewMessages(jid, q, reader) {
+      const chat = oneChat(ctx, jid, reader);
+      return chat ? messages.listSince(chat.jid, q) : null;
     },
     stats(days, reader, inboxId) {
       const { inboxIds, breakdown } = cover(reader, inboxId);

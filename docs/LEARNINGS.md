@@ -2156,8 +2156,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `cantInspect` ZIP or a High file answers "locked", never "not supported".
 - `extractKnowledge` refuses > 10 MB, > 100 pages and > 100,000 characters and throws `NO_READABLE_TEXT` for a
   scan: a reader that wants "no text" as a result matches that constant, never the message wording.
-- A new MCP tool must be added to every exact tool-name list in the tests (`mcp.test.ts` and
-  `mcp-ai-setup.test.ts`): grep `server/test` for an existing tool name before pushing.
+- A new MCP tool must be added to every exact tool-name list in the tests (`mcp.test.ts`,
+  `mcp-ai-setup.test.ts` and `mcp-members.test.ts`): grep `server/test` for an existing tool name before pushing.
+- A "since this time" cursor over messages must never cut a page inside one timestamp: WhatsApp times have
+  one-second steps, so several messages share one, and a next `since` = the last time returned skips the rest
+  (`MessageService.listSince` stops the page before that time, or returns the whole time when it fills the page).
 - The server applies a token's scope change on the next call, but MCP clients cache `tools/list` until
   they refresh or reconnect: tell the owner to refresh the connection (same token) after a change.
 - An OAuth-connected MCP client keeps the token; the model never sees it, and its sandbox may not reach the host. A

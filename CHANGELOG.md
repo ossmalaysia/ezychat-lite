@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- AI assistants can check a chat for new messages cheaply with the new tool get_new_messages: it gives only the messages after a time you pass, in a short form, so a scheduled check costs almost nothing when nothing is new.
+
 ## [0.1.102] - 2026-12-13
 
 ### Added

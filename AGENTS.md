@@ -876,7 +876,10 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `ApiTokenService.create`) is admins only ("master tokens"). The other `/api/integrations/tokens*` routes serve a
   member for their own connected apps only (another's id → 404); admins see and revoke all.
   `/api` never accepts a token, so a token cannot manage tokens.
-  Inbox tools get only `InboxReadPort` (reads) and return media metadata, never links;
+  Inbox tools get only `InboxReadPort` (reads) and return media metadata, never links; `get_new_messages` (scope
+  `inbox:read`, same chat lookup and "not found" as `get_messages`) polls one chat for messages after `since` (compact:
+  no media details, reactions or status; never reactions or chat events; a page never splits one timestamp) and is
+  not offered to Ask Ezy;
   the one exception is `get_message_file` (`mcp/file.ts` `MessageFilePort`, scope `inbox:read`): the content of
   one message's photo (JPEG/PNG/WebP from the bytes, ≤ 1.5 MB, MCP image content) or the text of its PDF/.docx
   (`extractKnowledgeIsolated`, ≤ 10 MB, ≤ 20,000 characters, `text: null` for a scan), only in the token owner's

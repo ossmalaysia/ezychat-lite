@@ -105,6 +105,7 @@ describe('a member token', () => {
       'get_chat',
       'get_message_file',
       'get_messages',
+      'get_new_messages',
       'list_chats',
     ]);
     // counts are admins only over MCP (owner decision 2026-11-20)
