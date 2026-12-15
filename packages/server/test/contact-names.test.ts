@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WaContactAlias } from '@ezychat/wa';
 import { getAliases } from '../src/chats/aliases.js';
 import { ChatRepo } from '../src/chats/repo.js';
-import { createChatService } from '../src/chats/service.js';
+import { ALIAS_PART_SIZE, createChatService } from '../src/chats/service.js';
 import { getChats } from '../src/wa-bridge/index.js';
 import { makeTestApp, type TestApp } from './helpers.js';
 
@@ -194,6 +194,45 @@ describe('contact names and explicit WhatsApp identities', () => {
     t.wa.setConnected(true);
     await settle();
     expect(chats.get(LID)?.name).toBe('Saved Alice');
+  });
+
+  describe('a long alias list (every contact after a reconnect)', () => {
+    const count = ALIAS_PART_SIZE * 2 + 1;
+    const lid = (i: number) => `${900000 + i}@lid`;
+    const setup = () => {
+      const chats = getChats(t.ctx);
+      const pairs: WaContactAlias[] = [];
+      for (let i = 0; i < count; i++) {
+        const pn = `6012${String(i).padStart(7, '0')}@s.whatsapp.net`;
+        chats.upsertFromWa({ jid: lid(i), type: 'dm', name: null });
+        chats.upsertContacts([{ jid: pn, savedName: `Customer ${i}`, pushName: null }]);
+        pairs.push({ jid: lid(i), alias: pn });
+      }
+      const named = () =>
+        Array.from({ length: count }, (_, i) => chats.get(lid(i))?.name).filter((n) =>
+          n?.startsWith('Customer '),
+        ).length;
+      return { chats, pairs, named };
+    };
+
+    it('applies one part at a time and lets other work run between parts', async () => {
+      const { chats, pairs, named } = setup();
+      const done = chats.upsertContactAliasesInParts(pairs, () => true);
+      // Only the first part ran before control came back: the rest waits for its turn.
+      expect(named()).toBe(ALIAS_PART_SIZE);
+      await expect(done).resolves.toBe(true);
+      expect(named()).toBe(count);
+      expect(chats.get(lid(count - 1))?.name).toBe(`Customer ${count - 1}`);
+    });
+
+    it('stops between parts once the connection it was for is gone', async () => {
+      const { chats, pairs, named } = setup();
+      let parts = 0;
+      await expect(chats.upsertContactAliasesInParts(pairs, () => parts++ < 1)).resolves.toBe(
+        false,
+      );
+      expect(named()).toBe(ALIAS_PART_SIZE);
+    });
   });
 
   it('does not lose connection readiness if local mapping recovery rejects', async () => {

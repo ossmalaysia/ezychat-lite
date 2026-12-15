@@ -94,8 +94,11 @@ export function attachWaBridge(
       try {
         const jids = chats.contactJids();
         const aliases = await wa.getContactAliases(jids);
-        if (detached || generation !== connectionGeneration || wa.status.state !== 'open') return;
-        chats.upsertContactAliases(aliases);
+        const current = () =>
+          !detached && generation === connectionGeneration && wa.status.state === 'open';
+        if (!current()) return;
+        // In parts: every contact at once held the whole server for seconds after each reconnect.
+        if (!(await chats.upsertContactAliasesInParts(aliases, current))) return;
         log.info(
           { contactCount: jids.length, aliasCount: aliases.length },
           'local contact alias recovery completed',
