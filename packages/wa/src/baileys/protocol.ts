@@ -3,10 +3,10 @@ import type { WaMessageEdit, WaMessageRevoke } from '../types.js';
 import { normalizeContactJid } from './contact-aliases.js';
 import { jidType, toMs } from './mapping.js';
 
-type LongLike = { toNumber(): number } | { low: number; high: number };
+export type LongLike = { toNumber(): number } | { low: number; high: number };
 
 /** The text or caption of an edited message (what `MESSAGE_EDIT` carries), or null. */
-function editedText(message: proto.IMessage | null | undefined): string | null {
+export function editedText(message: proto.IMessage | null | undefined): string | null {
   const m = normalizeMessageContent(message);
   if (!m) return null;
   if (m.conversation != null) return m.conversation;
@@ -19,7 +19,7 @@ function editedText(message: proto.IMessage | null | undefined): string | null {
   );
 }
 
-function millis(ts: number | LongLike | null | undefined): number | null {
+export function millis(ts: number | LongLike | null | undefined): number | null {
   if (ts == null) return null;
   if (typeof ts === 'number') return ts;
   if ('toNumber' in ts && typeof ts.toNumber === 'function') return ts.toNumber();
@@ -37,12 +37,32 @@ export type WaProtocolChange =
  * for changes without a target or author, and for status/broadcast/newsletter chats.
  */
 export function mapWAProtocol(msg: proto.IWebMessageInfo): WaProtocolChange | null {
-  const key = msg.key;
-  const chatJid = key?.remoteJid;
-  if (!key || !chatJid || jidType(chatJid) === 'other') return null;
   const protocol = normalizeMessageContent(msg.message)?.protocolMessage;
   const targetId = protocol?.key?.id;
   if (!protocol || !targetId) return null;
+  const base = changeBase(msg, targetId);
+  if (!base) return null;
+  const sent = toMs(msg.messageTimestamp as number | LongLike | null | undefined);
+  if (protocol.type === proto.Message.ProtocolMessage.Type.REVOKE)
+    return { kind: 'revoke', revoke: { ...base, timestamp: sent } };
+  if (protocol.type === proto.Message.ProtocolMessage.Type.MESSAGE_EDIT) {
+    const body = editedText(protocol.editedMessage);
+    if (body === null) return null;
+    const at = millis(protocol.timestampMs as number | LongLike | null | undefined) ?? sent;
+    return { kind: 'edit', edit: { ...base, body, timestamp: at } };
+  }
+  return null;
+}
+
+/**
+ * Who changed which message where, from the outer key of a change message (a protocol message or a
+ * secret encrypted edit): the DM partner, a group participant or the linked number. Null for a
+ * status/broadcast/newsletter chat and for a change without an author.
+ */
+export function changeBase(msg: proto.IWebMessageInfo, targetId: string) {
+  const key = msg.key;
+  const chatJid = key?.remoteJid;
+  if (!key || !chatJid || jidType(chatJid) === 'other') return null;
   const isGroup = jidType(chatJid) === 'group';
   const fromMe = !!key.fromMe;
   const senderJid = fromMe
@@ -55,15 +75,5 @@ export function mapWAProtocol(msg: proto.IWebMessageInfo): WaProtocolChange | nu
     !fromMe && isGroup ? normalizeContactJid((key as WAMessage['key']).participantAlt) : null;
   const alt = isGroup ? null : normalizeContactJid((key as WAMessage['key']).remoteJidAlt);
   const chatJidAlt = alt && alt.endsWith('@lid') !== chatJid.endsWith('@lid') ? alt : null;
-  const sent = toMs(msg.messageTimestamp as number | LongLike | null | undefined);
-  const base = { targetId, chatJid, chatJidAlt, senderJid, senderJidAlt, fromMe };
-  if (protocol.type === proto.Message.ProtocolMessage.Type.REVOKE)
-    return { kind: 'revoke', revoke: { ...base, timestamp: sent } };
-  if (protocol.type === proto.Message.ProtocolMessage.Type.MESSAGE_EDIT) {
-    const body = editedText(protocol.editedMessage);
-    if (body === null) return null;
-    const at = millis(protocol.timestampMs as number | LongLike | null | undefined) ?? sent;
-    return { kind: 'edit', edit: { ...base, body, timestamp: at } };
-  }
-  return null;
+  return { targetId, chatJid, chatJidAlt, senderJid, senderJidAlt, fromMe };
 }

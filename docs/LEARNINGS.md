@@ -1627,9 +1627,25 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
   needs a branch, a type in the shared `MessageType` and in the `messages.type` CHECK (a table rebuild: migration 048
   shows the column-for-column copy), a chat-list preview label and a bubble.
+- A customer's edit from a current WhatsApp phone arrives as `secretEncryptedMessage` with `secretEncType`
+  `message_edit` (confirmed on real WhatsApp, 2026-12-15), not as the `protocolMessage` MESSAGE_EDIT that
+  `baileys/protocol.ts` handles; Baileys does not decrypt it. `baileys/secret-edit.ts` does (confirmed on a real phone
+  the same day): HKDF-SHA256 of the original's `messageSecret` (salt 32 zero bytes, info = original id + original
+  sender + editor + "Message Edit"), then AES-256-GCM, the original taken from the raw message cache (WhatsApp allows
+  an edit for 15 minutes, so an edit right after a restart, whose original is not cached, stays unapplied and is
+  logged `wa secret edit not applied` with its reason).
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
+- Read a drop by its spread before blaming code: "error in sending keep alive" then 408 on every inbox in the same
+  second, all back together without a restart, is the host's network; a drop on one inbox (428, 500, a stream error)
+  is that connection. Read a rotated `server.N.log` by each line's `time`, never by its "last seen" clock time alone:
+  one file spans weeks. Group a warning by all its fields before proposing a new log field: `wa message dropped`
+  already carries `reason` and `detail` (the content kind). For an `event loop blocked` line, read every line between its
+  trigger (e.g. `wa connection open`) and the block: the step that logs its end just before the block is the cause.
+  A block has no trigger line when a job logs only at its end: its start is `time - maxMs`, and the job whose
+  `time - ms` matches it is the cause (phrase list, Dream mode). A 408 "Connection was lost" in the same second as a
+  block over ~10 s is our own freeze missing the keep-alive, not the network.
 - A chat is keyed by inbox and customer (`chatKey(inboxId, waJid)`, unique `(inbox_id, wa_jid)`), never by our own
   linked number: a different number linked into the same inbox writes into the old number's chat rows. Any feature
   that treats "this number's chats" as a set (hide, archive, reports per number) needs its own number stamp or new
