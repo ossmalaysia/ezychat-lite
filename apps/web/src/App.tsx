@@ -16,6 +16,7 @@ import { AskEzyProvider } from './askezy/AskEzyContext';
 import { AskEzyPanel } from './askezy/AskEzyPanel';
 import { AppShell } from './nav/AppNav';
 import { AccountPage } from './nav/AccountPage';
+import { ManagedAgents } from './agents/ManagedAgents';
 
 /** Ask Ezy: the panel exists only for a signed-in user, on every signed-in page. */
 function SignedInAskEzy() {
@@ -58,6 +59,8 @@ export function App() {
               <Route path="/" element={<InboxPage />} />
               <Route path="/chats/:jid" element={<InboxPage />} />
               <Route path="/account" element={<AccountPage />} />
+              {/* "Can manage AI agents": a team member's own AI agent pages (docs/manage-ai-agents.md). */}
+              <Route path="/ai-agents/*" element={<ManagedAgents />} />
               {extensionRoutes(extensions, false)}
               <Route
                 path="/admin/*"

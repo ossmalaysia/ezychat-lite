@@ -265,7 +265,8 @@
     "accountDescription": "Nama, rupa dan bahasa anda pada peranti ini.",
     "attentionRow": "Perlu perhatian",
     "backTo": "Kembali ke {{place}}",
-    "more": "Lain-lain"
+    "more": "Lain-lain",
+    "aiAgents": "Ejen AI"
   },
   "liveTranslate": {
     "label": "Bahasa saya",
