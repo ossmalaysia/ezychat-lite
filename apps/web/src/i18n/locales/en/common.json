@@ -265,7 +265,8 @@
     "accountDescription": "Your name, look and language on this device.",
     "attentionRow": "Needs attention",
     "backTo": "Back to {{place}}",
-    "more": "More"
+    "more": "More",
+    "aiAgents": "AI agents"
   },
   "liveTranslate": {
     "label": "My language",

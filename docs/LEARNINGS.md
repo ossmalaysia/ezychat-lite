@@ -10,6 +10,9 @@ into AGENTS.md.
 
 ## Working method
 
+- Hand the owner a test build ready to use: create its test admin yourself (`POST /api/setup/admin`, loopback), write
+  the test sign-in in a README in that test folder, open the page (`Start-Process <url>`) and, when the owner asks
+  for the sign-in, open that README (`Start-Process notepad <README>`); never type test passwords into the chat.
 - Write a check's result in the log only after the tool call that verifies it has returned. Never send the
   verification and the log line in the same batch: the line then holds a figure nobody read.
 
@@ -23,7 +26,9 @@ into AGENTS.md.
 
 - A change that touches many places (8+ files or 400+ lines, docs and lockfiles excluded; the `review-nudge` hook
   says so) gets `/code-review` before its PR, its findings fixed or reported in the PR; merging still waits for the
-  owner's explicit request.
+  owner's explicit request. Run it right after unit tests, before the full e2e, screenshots and the Dev Build: the
+  release review counts that proof only on a commit at or after the last code change, so fixes made after it mean
+  doing all three again (Dream history: the full e2e re-run was then stopped for low memory).
 - Do not edit, rename or check out files while a full `npm test` / `test:coverage` run is in progress: tests that
   migrate a data dir mid-run see two schema versions ("duplicate column") and the result proves nothing. Run it again
   on the final tree before reporting it.
@@ -35,6 +40,11 @@ into AGENTS.md.
   it in the same PR. Read the duplicated blocks with `api/duplications/show?key=<project>:<path>&pullRequest=<n>`.
   A same-shaped test added to each connector's test file (8 lines ×2) also fails it: write it once as a loop over
   the connectors. Find the files with `api/measures/component_tree?metricKeys=new_duplicated_lines&strategy=leaves`.
+- A new migration also needs its undo in `lite-import-merge.test.ts` ("migrates an older Lite copy"): `DROP TABLE` for a
+  new table, `ALTER TABLE … DROP COLUMN` for a new column. That test rebuilds an old schema by hand and re-runs every
+  later migration, so `CREATE TABLE` / `ADD COLUMN` fails there ("duplicate column name") on CI.
+- A background run that starts on an event (a sync after a Google sign-in) starts at once, not on `setTimeout(0)`: then
+  a "Sync now" request joins the same run instead of racing a second one, and tests wait for the first run's result.
 - A time-based cache of counted data (`cachedReport`) also keys on whether the database changed (SQLite
   `total_changes()` + `PRAGMA data_version`, both free): a TTL alone serves a count from before the newest write, which
   users see as missing data and the full e2e as an order-dependent flake (L-23).
@@ -134,7 +144,10 @@ into AGENTS.md.
   code path", and for a new core migration check before merge that the previous release still opens the
   migrated data dir (downgrade), or say it is untested.
 - Dev Build check scripts (`e2e/devbuild-*.mjs`) assume a fresh data dir: run each once per new temp
-  folder; a second run on the same data reports false FAILs (duplicate rows, existing chats).
+  folder; a second run on the same data reports false FAILs (duplicate rows, existing chats). Fresh data has no
+  AI agent: `GET /ai` lists none until a `PUT /ai` saves the AI member, so a script that needs agent 1 saves it
+  first. In these Node scripts, wait with `poll(() => locator.count() …)`, not `waitForFunction` with `document`
+  (ESLint `no-undef`).
 - When the owner confirms a mock but leaves its open questions unanswered, do not block: write the default
   for each in `design.md` as "my call", build to it, and keep each easy to change; list them in the report.
 - Console output meant for the owner (and pasted into chat) fits ~80 columns: wider tables wrap and
@@ -353,6 +366,8 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Multi-agent process
 
+- Create a feature workbook only with `node scripts/build-summary.mjs record …`: it names the file after the branch with `/` → `__` (`claude__x.md`); a hand-made `claude-x.md` leaves two workbooks and the summary reads the empty one.
+
 - Merge `origin/main` before you create a feature mock folder, and again before its PR: two branches that clone a
   mock at the same time take the same `creationOrder`, both apply the five-folder retention to the same oldest
   folder, and the merge gives hundreds of rename conflicts. Then keep both new folders, renumber yours, keep main's
@@ -370,8 +385,13 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   docs-only commit, or the stages show as `✗ missing`. The same holds for the commit cited in a
   `docs/dev-build-checks.md` row: cite the commit that already contains a new check script, not the one before it;
   a row with no commit in backticks never counts. Record screen and devbuild only on a commit after the last UI fix.
+- An owner's "test working" covers only what the server log shows they ran: before writing their Dev Build row, read
+  the live log (`mod: mcp` tool lines, routes hit) and list each feature as tested or not; a stacked build tested for
+  one PR is not a test of the PR on top. Name the tested PR's own commit in the row (with `real:` for a real client).
 - Never rebase, stash or switch branches in a checkout where subagents are still writing files: commit each finished
-  agent's files first, and rebase onto a newly merged base only after the last agent has handed back.
+  agent's files first, and rebase onto a newly merged base only after the last agent has handed back. The same holds
+  while a Dev Build runs from that checkout's source (`tsx`): parts load later from disk (Baileys loads lazily when a
+  number links), so a branch switch mixes two branches in one server. Do other branch work in a separate worktree.
 - AGENTS.md is the single source of truth (CLAUDE.md imports it); edit rules there.
 - Child cloud sessions refuse a merge or CI-gate change that another session relays to them, even when it quotes
   the owner. Brief children to stop at a green PR and report to `@parent`; the main session, which holds the
@@ -440,6 +460,15 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 
 ## Git, GitHub and CI
 
+- This repository is public: docs, tests, commit messages and PR text never name a customer (person or company);
+  write "an Enterprise customer". Before the first push, `git log -p origin/main..` for the name: a local commit
+  that has it is folded away (`git reset --soft origin/main`), because a squash merge still shows the PR commits.
+- Ask the owner for several merges in one message: `merge 472, 467, 176 and release` and "merge 472, merge 467" both
+  work (each "merge" word owns the numbers up to the next one; "and release" covers only its own list). With a release,
+  put the version bump into one of the named PRs: a release PR opened later needs its own word. A gate deny message
+  can name the wrong cause: read the hook's order of checks before you report why it refused. Hooks run from the
+  primary checkout, so a merged gate fix applies only after `git merge --ff-only origin/main` there: an old gate looked up
+  Enterprise PR #178 as Lite's release PR #178 and refused it.
 - A merge conflict in `docs/dev-build-checks.md` is one hunk of the whole table (Prettier re-aligns every row when
   one row is added), so "keep both sides" doubles 45 rows. Take main's file and append only your own rows; check with
   `git diff origin/main --stat` that the doc files show additions only. Same check for `CHANGELOG.md` and LEARNINGS.
@@ -728,6 +757,17 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   PR is opened ships in that release without its notes. A release PR opened before later merges is rebuilt on a
   fresh `origin/main` (bump, `version:sync`, lockfile, changelog heading), never rebased; copy a single new `dev-build-checks.md` row by hand: `git apply --3way`
   of a table row garbled the whole file. Before a release, check `main`'s own CI and run e2e + links on it.
+- Website `/releases` PRs pile up unmerged and all insert at the top of `release-calendar.json`: before opening one,
+  list the open website PRs, branch from the newest release PR (stacked, base = its branch) and add every released
+  day missing from that stack, not only today's (two days were in no PR). Its `npm test` needs `pnpm install` and
+  Node 24; compare failures with the base branch before blaming the change. Only the bottom PR of the stack reaches
+  `main`: keep it mergeable (merge `main` into it, never rebase a stacked branch), name it in the merge request and
+  merge from the top down (each PR into its base, the bottom one last). The owner's `merge <n>` works there too; the
+  final check scores only this repository. A PR left behind when its base was squash-merged conflicts with `main`:
+  merge `main` into it with the base's old head as merge base (`git merge-tree --merge-base=<old head>`), after
+  checking that the squash has the same tree as that head. Before fixing an old conflicting
+  release PR, compare its versions with `main`'s calendar: a later PR may already carry them (close it as superseded),
+  and check a whitelist mark against McAfee's answer in Outlook, since the antivirus record can still say Submitted.
 - `gh run view --log-failed` prints nothing while other jobs of the run still go: read the failed job at once with
   `gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs` (job id from `gh run view <id> --json jobs`).
 - A red check on a release (version-only) PR: read `gh run view --log-failed`, compare with `main`'s run
@@ -915,6 +955,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Build, tooling and Windows
 
+- `@ezychat/web` ships the service worker as source (`dist-lib/sw.ts`, compiled by each edition's vite-plugin-pwa), and
+  Lite's own build compiles it from `src/`, so a new relative import in `sw.ts` passes every Lite check and breaks only
+  the Enterprise build. `build-web-lib.mjs` now copies the import graph (`scripts/sw-sources.mjs`); a change to a file
+  shipped as source still gets one Enterprise build on `pack:core` (`scripts/dev-build.ps1`) before the release.
 - To check a Lite feature that needs more than one agent on the owner test data, start the server from the branch
   with `--mode dev --fake-wa --max-inboxes 3 --max-agents 3`; Lite's limit of 1 hides every "new agent" path.
 
@@ -1008,6 +1052,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `--dry-run` leaves the version "Not submitted" and its promote blocked for days. Check `results.json`, never the
   dry-run screenshots, before saying a file went out. `--edition all` sends only the newest release of each edition:
   compare the record with `gh release list` first and give each skipped Lite draft its own `--version` run.
+- Read McAfee's answers at every release, not only on request: search Outlook for the sender with the phrase
+  "has been Whitelisted" (the summary names the file), then mark the record and the website `security` in the same
+  run and move each pin to the newest **published** version with all three files whitelisted (`checkedPins` fails the
+  build when a newer whitelisted version exists). Unread answers left the pins 12 Lite versions behind.
 - A script that starts Windows `powershell` removes `PSModulePath` from the child's environment: PowerShell 7 passes on
   its own value, and then `Get-AuthenticodeSignature` and `Compress-Archive` do not load. Test such a script from the
   shell that its instructions name, not only from Bash.
@@ -1028,6 +1076,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   submit." (nothing was sent; the script then stops on its 480 s wait). Read `after.png` before any rerun, then rerun
   the same command: `results.json` skips what went out. From a Mac, `mcafee-submit.mjs --only mac-arm64,mac-x64`
   checks the app inside each `.dmg` and only then names the Developer ID and notarization in the report.
+  Claude Code may stop a background `mcafee-submit.mjs` while the session is idle and memory is low (nothing sent,
+  no `results.json`): run it in the foreground (`timeout` 600000) on the owner's PC, and record a stopped file as
+  Not submitted, never Submitted; restart a stopped run only on the owner's word.
 - A cloud container (Linux) can run `mcafee-submit.mjs` (headless Chromium from `/opt/pw-browsers/chromium` through
   `HTTPS_PROXY`, details from `MCAFEE_REPORTER_JSON`, signature by `osslsigncode`; without it the report claims none), but
   www.mcafee.com answered it with HTTP/2 INTERNAL_ERROR, 403 and timeouts (2026-11-20, edge block of the egress): that is
@@ -1060,7 +1111,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   Prove it on a real bundle by printing counts of the values, never the values. A new value also needs its
   secrets in Enterprise's `installers.yml` and repository (same core bundle), and Enterprise's own copy of
   `scripts/google-oauth-define.mjs` must read it, else Enterprise ships without it; list both repos in the PR's
-  owner to-do, and before the release tag check `gh secret list` in both repos (names only).
+  owner to-do, and before the release tag check `gh secret list` in both repos (names only). The fake
+  Google also hides a Google API that is off in project `ezychat-prod`: look at its console page before the release.
 - Playwright on this PC has no downloaded Chromium: launch `{ channel: 'chrome' }` (installed Chrome).
   A `tsx` run outside npm needs `NODE_OPTIONS=--conditions=ezychat-source`: a `--conditions` flag before
   `tsx/dist/cli.mjs` does not reach the child node, which then loads stale `dist/`. PowerShell
@@ -1373,6 +1425,26 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## Security
 
+- Scoping a port by its `agentId`/`inboxId` arguments misses the methods that take only an object id (a saved
+  version, an item, a phrase): wrap the whole port per caller and check every method's input, and look for a
+  "none given = the default one" fallback, which can point outside the caller's scope (`scopeAiSetup`). Ids
+  stored earlier (Dream sources, history) were collected under the old scope: filter them by the viewer's live
+  access when they are read (`canOpenChat`), because an agent can move to another inbox since. Opening an admin
+  route to members: run the new check only for non-admins, or an admin's old answer changes (400 became 404).
+- A server page whose form posts back behind an Origin check never sets `referrer: no-referrer` (meta or header): the
+  browser then sends `Origin: null` and the check refuses every post. A test that sets `origin` itself cannot see
+  this; assert the page's referrer policy instead.
+- A session that slides on the server needs a cookie that slides too: `Max-Age` counts from the last `Set-Cookie`, so a
+  cookie set only at sign-in ends 30 days later in the middle of daily use. `GET /api/me` renews it. Before blaming an
+  update for a sign-out, compare the 401 with the sign-in time of that address in the log.
+- A Dev Build for the owner's browser on a PC with the live app opens as `http://localhost:<port>`: browsers share cookies
+  between all ports of one host, so a sign-in on `127.0.0.1:<test port>` replaces the live app's `sid` on `127.0.0.1`.
+- Try a sync that also **writes** to a real account (Google Contacts) on an empty data folder, never on the demo or test
+  data: its invented customers would land in the owner's own account (`D:dev	est-envcontactsstart.ps1`).
+- A sync that saves in the background (timer, events, Sync now) keeps one save loop at a time (chain every start on
+  the running promise, never a second loop on the same queue), and its Disconnect first blocks new saves and awaits
+  the running sync and loop before it deletes what came from the outside service; else a reply that lands after the
+  delete writes the data back. Test it with a fake that holds the reply until Disconnect has started.
 - A flow that must finish on 127.0.0.1 (Google sign-in callback, Google's file picker) cannot be started from a
   remote or LAN browser: the page opened a tab on the visitor's own 127.0.0.1 ("refused to connect"). Decide "on this
   computer" on the server with the same `isHostRequest` rule as the host-only routes, send it as `onThisComputer`
@@ -1396,6 +1468,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A third-party browser widget that needs outside scripts (Google's file picker) never goes into the app window: its
   CSP stays `script-src 'self'`. Serve it on its own host-only page with a CSP limited to that vendor, guarded by a
   one-time token, and hand it an access token once (`connectors/google-sheets/picker-page.ts`).
+- `include_granted_scopes=true` makes every Google token carry all scopes that person ever gave the project: revoking one
+  (a connector's Disconnect) cancels the others' access too, also in another install, and an unverified scope brings
+  Google's warning to every later sign-in. Ask only for the connector's own scopes, and
+  revoke only through `google-account.ts#revokeIfLast`.
 - Google `drive.file` grants only what the app created and each item picked in the picker: a picked folder lets the
   app create inside it, but its existing files stay 404 until each is picked. Design "read files" as files the admin
   picks; reading a whole folder needs a restricted scope (security assessment), so never assume it.
@@ -1431,8 +1507,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   (#402 rewrapped `http/errors.ts` and drew its old S3358/S3776): fix them in the same PR or expect them.
   A status-to-code choice is a lookup table with a default, never a ternary chain; pin every branch with a
   test that passes on the old code before changing it (L-31).
-- Every `/api/ai` route is admin-only (`ai-routes-access.test.ts` lists them all): an AI route that every
-  signed-in user may call lives outside that prefix (`GET /api/reply-suggestions`, `/api/chats/:jid/ai/*`).
+- Every `/api/ai` route is admin-only (`ai-routes-access.test.ts` lists them all), except the agent routes a member
+  with "Can manage AI agents" may use for their own agents (the route file's `MEMBER_ROUTES`, guarded by
+  `requireAgentManager`); a new one goes into both lists. An AI route that every signed-in user may call lives
+  outside that prefix (`GET /api/reply-suggestions`, `/api/chats/:jid/ai/*`).
 - An edition limit (e.g. `maxInboxes`) never widens access by itself: a data dir can hold more rows than
   the current limit (an older run, a dev flag). Shortcuts like "one inbox → everyone sees all" check the
   stored rows too, and rows over the limit are never connected.
@@ -1604,7 +1682,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A `logged_out` adapter is stopped (no socket): a screen that shows "Waiting for QR code" for it must start a
   link (`takeover`/`connect`) itself, or the QR never comes (Admin → Inboxes did not, 2026-12-01).
 - Baileys reports every stream error it does not know (e.g. `<ack class="status" type="media"/>`) as 500
-  `badSession`. A login is never deleted at all (owner rule, AGENTS.md security invariants): a 401 keeps it in
+  `badSession`. A 500 "Connection Failure" 1 s after "logging in…" on every reconnect of one number: ask whether its
+  other linked clients (EzyChat Cloud, WhatsApp Web) fail too before blaming our build or the WA version; all failing =
+  the account itself (restriction, re-registration), so the owner checks the phone and does not Link again yet. A login is never deleted at all (owner rule, AGENTS.md security invariants): a 401 keeps it in
   place, the admin's own Log out / Link again moves it aside whole, and nothing prunes the copies.
 - `<stream:error><ack class="status" …/>` (500, the same id every 50 min) = a top-level `<status>` stanza Baileys
   never acked (rc14 has no `CB:status` handler; upstream #2858): WhatsApp also holds back new messages meanwhile, so
@@ -1733,6 +1813,19 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   for another file, and its test failed on Windows only now and then). Use `ctimeNs`, not `ctimeMs`.
 
 ## AI sales agent
+
+- A scripted model that runs tools itself (a simulation of a real turn) must end the call when the turn's `signal` aborts,
+  as the AI SDK does: a failed look-up aborts the signal, and a mock that ignores it sends an answer the real app never sends.
+- AI work that must not be lost (every message of a listening group) is saved in the database and removed only after
+  a turn handled it, and one turn acts for one sender: a mixed-sender batch makes `asker` null, so every member photo
+  is refused to a write tool and the model answers "cannot be sent" without calling it. A failed tool or model step
+  is retried before the hand-over; the partner must dedupe a repeated write (docs/ai-group-listen.md).
+- A clean-up of saved work asks "is this still wanted?", never "can it run now?": `groupAgent()` is also null while the
+  gate is closed, the AI is signed out or the app stops, so using it to clear the queue deleted the backlog on every
+  ChatGPT-mode restart. Test a saved queue with the service **not ready at start**, not only with a ready one.
+- Data the app already stores (reactions, edits, forwards) is not "seen" by an AI unless each reader maps it: the MCP
+  DTO (`mcp/tools.ts#messageDto`), the agent's `conversation()` turns and Cloud's `read_messages` each drop unknown
+  fields. When a message gains a field, grep every DTO that turns a `Message` into model input and decide per reader.
 
 - A request the client aborts on purpose (Writing help while the person types: `AI reply cancelled`, an AbortError)
   is not a server fault: answer it quietly, never as a level-50 `unhandled error`. In production it was 91 of the 92
@@ -2100,6 +2193,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `mcp-ai-setup.test.ts`): grep `server/test` for an existing tool name before pushing.
 - The server applies a token's scope change on the next call, but MCP clients cache `tools/list` until
   they refresh or reconnect: tell the owner to refresh the connection (same token) after a change.
+- An OAuth-connected MCP client keeps the token; the model never sees it, and its sandbox may not reach the host. A
+  side route that needs "the same Bearer token" (e.g. `POST /mcp/uploads`) works only for token holders (curl,
+  Claude Code): give OAuth clients a tool-made one-time link or page, or the feature is closed to them.
 - MCP analytics are aggregated on the server (`get_stats`, `get_activity`), never left to the model
   paging through `get_messages`; define every derived metric in the tool description (e.g. "new
   conversation = customer message after 12 h of silence") so the client cannot guess its meaning.
@@ -2193,6 +2289,32 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A provider mode whose request format is undocumented for a content type (ChatGPT backend and PDFs) gets a text fallback, never a guessed part type.
 
 ## Desktop and web UI
+
+- Reusing an admin page for a member: the member route passes the mode as a prop (`<AiMemberPage manager />`),
+  never `!useAuth().isAdmin` inside the page (it is true while `/me` loads, so the page fetches the wrong data
+  first, and every existing test without a signed-in user turns into member mode). That mode's save sends only the
+  fields the role may change: a hidden field (the agent's inbox) still carried a stale draft value, and the server
+  refused the whole save with no field to fix it. Texts that point at a hidden part change too ("Connect the AI
+  below" pointed at a card the member does not get): screenshot the member mode, not only the admin one. A permission that opens admin features must also ship the screen
+  path the owner will click; an API-only first step reads as "not working".
+- A "Show older" list on `useInfiniteQuery`: a failed `fetchNextPage` sets the whole query's `isError`, so show the
+  error panel only while no page is loaded (`isError && !data`) and toast a failed older read. A list that hides older
+  rows still shows any row that waits for a decision (Dream's waiting changes). Give each page a literal `api()`
+  path (`pageParam ? api(`…?before=${p}`) : api(`…`)`): the web-client contract test cannot read a `?` inside `${}`.
+- A sync result never shows a bare "0 read": the owner took it as "my contacts are gone". When a run reads only changes,
+  say so ("No changes in Google since the last sync") and keep the total of linked or known items on the screen.
+- Web push TTL is how long a push service queues an alert for a device that is off: a long TTL (Lite had 24 h)
+  replays every alert the person already read elsewhere, one by one, when that computer wakes or a browser signs in.
+  Keep it short (2 min, as Cloud) **with `urgency: 'high'`** (Android holds a normal push while the phone sleeps, so the
+  short TTL would drop it), send `sentAt` and let the service worker drop an old push. Test the worker with
+  CDP `ServiceWorker.deliverPushMessage` + `registration.getNotifications()` (`e2e/push-freshness.spec.ts`). On the Windows PC the headless
+  browser refuses every notification (`Notification.permission` is `denied`): run that spec with `--headed`.
+
+- When the server reads "the words of a message" in more than one way (text, a voice note's transcript), the web
+  needs the same helper for every reader (translation request, bubble, Copy): Live translate translated transcripts on
+  the server for weeks while the web asked only for `body`. Mirror the server's rule in one exported function.
+
+- A new admin page in `ADMIN_NAV` also goes into `WEB_EXTENSION_ADMIN_SECTIONS` (extensions API, pinned by `extensions.test.tsx`) and a group of `settingsHomeGroups`, or phones list it under More.
 
 - A component of the app shell that starts to use a context (`useQueryClient`, a provider hook) breaks every test
   that renders the shell without it, and an error boundary hides the crash from most of them. Before the push, search
@@ -2508,7 +2630,9 @@ htmlFor>`, `min-h-11 min-w-11`). Desktop-only text (`window.watiNotifications`) 
 - Cached lookup lists (tag suggestions) must be invalidated by the live event that can add entries
   (`chat:updated` with tags), or another tab or teammate sees stale options until the cache expires.
 - E2E data that other tests or projects could share (tags, names) gets a per-project suffix
-  (`projectTag(info)`); `npm run e2e` rebuilds `apps/web/dist`, so stop any Dev Build serving it first.
+  (`projectTag(info)`); `npm run e2e` rebuilds `apps/web/dist`, so stop any Dev Build serving it first. A build
+  the owner is testing in keeps running: copy `apps/web/dist` to its own folder and restart it with
+  `--web-dist <copy>` (sessions live in its data folder, so the owner stays signed in).
 - E2E that closes one Radix popover and then opens another waits for the first to be gone
   (`toHaveCount(0)`) and its trigger to be focused (`toBeFocused()`) before the next step: Radix hands focus
   back one timer tick after the exit animation, and under load that late focus lands after the next step,
@@ -2665,6 +2789,9 @@ helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot i
 - One concept, one English word on every screen (the AI's "hand-off", not "hand-over" on one page): when renaming a
   label, also change the sentences that refer to it, then grep tests and e2e for every old sentence, not only the label.
 - `<Trans>` component tags must be non-void elements (`<a>`, `<b>`).
+- Before adding a catalog key, grep the feature's own catalog block: its first PR may hold the text for a control
+  that was never built (Dream's `ai.dream.more` "Show older nights" sat unused beside a server cursor no screen read).
+  Use that key; a duplicate drifts in ms and zh-CN.
 - Never write the product name into a catalog string: use `{{product}}` (i18next default variable set by
   `createInboxApp({ productName })`). Only the share-the-app texts keep "EzyChat Lite"; a test enforces it.
 - Extension keys (`ext.<name>.*`) are not in the typed core catalogs: read them with

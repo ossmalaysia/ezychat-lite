@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { DreamSettingsBody } from '@ezychat/shared';
-import { requireAdmin } from '../auth/guards.js';
+import { requireAgentManager } from '../auth/guards.js';
 import type { AppContext } from '../context.js';
 import { clientIp } from '../http/client-ip.js';
 import { parse } from '../http/errors.js';
@@ -15,8 +15,18 @@ const HistoryQuery = z.object({ before: z.coerce.number().int().positive().optio
  * Dream mode of an AI agent (docs/superpowers/specs/2026-11-14-dream-mode-design.md), admins only: settings, the
  * nightly history, one change with its sources, Apply / Dismiss / Undo.
  */
+/** Every route here names its agent: a member with "Can manage AI agents" uses them for their agents. */
+const MEMBER_ROUTES: ReadonlySet<string> = new Set([
+  'GET /ai/agents/:agentId/dream',
+  'PUT /ai/agents/:agentId/dream',
+  'GET /ai/agents/:agentId/dream/changes/:id',
+  'POST /ai/agents/:agentId/dream/changes/:id/apply',
+  'POST /ai/agents/:agentId/dream/changes/:id/dismiss',
+  'POST /ai/agents/:agentId/dream/changes/:id/undo',
+]);
+
 export default async function dreamRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.addHook('preHandler', requireAdmin(ctx));
+  app.addHook('preHandler', requireAgentManager(ctx, MEMBER_ROUTES));
   const dream = dreamAdmin(ctx);
   const actor = (req: FastifyRequest) => ({ userId: req.user!.id, ip: clientIp(req) });
   const agent = (req: FastifyRequest) => parse(AgentParams, req.params).agentId;
@@ -30,7 +40,7 @@ export default async function dreamRoutes(app: FastifyInstance, ctx: AppContext)
   );
   app.get('/ai/agents/:agentId/dream/changes/:id', async (req) => {
     const { agentId, id } = change(req);
-    return dream.detail(agentId, id);
+    return dream.detail(agentId, id, req.user!);
   });
   app.post('/ai/agents/:agentId/dream/changes/:id/apply', async (req) => {
     const { agentId, id } = change(req);

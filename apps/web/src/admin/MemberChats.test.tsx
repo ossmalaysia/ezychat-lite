@@ -273,6 +273,53 @@ it('closes without a call when nothing changed', async () => {
   expect(calls(fetchMock, 'PATCH', '/api/users/2')).toHaveLength(0);
 });
 
+it('Can manage AI agents: ticks it for a team member and saves only that', async () => {
+  const fetchMock = setup({});
+  const { user, dialog } = await openEdit('Bob Agent');
+  const box = await within(dialog).findByRole('checkbox', { name: /Can manage AI agents/ });
+  expect(box.getAttribute('aria-checked')).toBe('false');
+  await user.click(box);
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(calls(fetchMock, 'PATCH', '/api/users/2')).toHaveLength(1));
+  expect(JSON.parse(String(calls(fetchMock, 'PATCH', '/api/users/2')[0]![1]!.body))).toEqual({
+    canManageAi: true,
+  });
+  expect(calls(fetchMock, 'PUT', '/api/users/2/chats')).toHaveLength(0);
+});
+
+it('Can manage AI agents: shows as a badge and goes off with only chosen chats', async () => {
+  const fetchMock = setup({ members: [admin, { ...bob, canManageAi: true }] });
+  expect((await screen.findAllByTestId('manage-ai-badge'))[0]!.textContent).toBe('Manages AI');
+  const { user, dialog } = await openEdit('Bob Agent');
+  expect(
+    within(dialog)
+      .getByRole('checkbox', { name: /Can manage AI agents/ })
+      .getAttribute('aria-checked'),
+  ).toBe('true');
+  // a member limited to chosen chats opens no whole inbox: no tick, and saving turns it off
+  await user.click(within(dialog).getByRole('radio', { name: /Only chosen chats/ }));
+  expect(within(dialog).queryByRole('checkbox', { name: /Can manage AI agents/ })).toBeNull();
+  await user.click(await within(dialog).findByRole('button', { name: 'Add Ann' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(calls(fetchMock, 'PATCH', '/api/users/2')).toHaveLength(1));
+  expect(JSON.parse(String(calls(fetchMock, 'PATCH', '/api/users/2')[0]![1]!.body))).toEqual({
+    canManageAi: false,
+  });
+  // the chat choice is saved first, so the server never sees the tick with chosen chats
+  const order = fetchMock.mock.calls
+    .filter(([, init]) => (init?.method ?? 'GET') !== 'GET')
+    .map(([url, init]) => `${init!.method} ${url}`);
+  expect(order).toEqual(['PUT /api/users/2/chats', 'PATCH /api/users/2']);
+});
+
+it('Can manage AI agents: never offered for an admin', async () => {
+  setup({});
+  const { user, dialog } = await openEdit('Bob Agent');
+  await user.click(within(dialog).getByRole('combobox', { name: 'Role' }));
+  await user.click(await screen.findByRole('option', { name: 'Admin' }));
+  expect(within(dialog).queryByRole('checkbox', { name: /Can manage AI agents/ })).toBeNull();
+});
+
 const many = [
   ...Array.from({ length: 12 }, (_, i) =>
     chat(`6019000${String(i).padStart(4, '0')}@s.whatsapp.net`, `Recent ${i}`),

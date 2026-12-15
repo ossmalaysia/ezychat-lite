@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import {
   BarChart3,
   ChevronRight,
+  ContactRound,
   Inbox,
   Loader2,
   MessageSquareText,
@@ -44,6 +45,7 @@ import { AiMemberPage } from './AiMemberPage';
 import { AuditPage } from './AuditPage';
 import { ConnectorDetailPage } from './connectors/ConnectorDetailPage';
 import { ConnectorsGalleryPage } from './connectors/ConnectorsGalleryPage';
+import { ContactSyncPage } from './ContactSyncPage';
 import { ReportsPage } from './ReportsPage';
 import { SafetyPage } from './SafetyPage';
 import { ListSkeleton } from './adminUi';
@@ -67,6 +69,8 @@ export const ADMIN_NAV = [
   { to: 'members', labelKey: 'nav.members', icon: Users },
   { to: 'quick-replies', labelKey: 'nav.quickReplies', icon: MessageSquareText },
   { to: 'connectors', labelKey: 'nav.connectors', icon: Plug },
+  // A sync, not an AI connector: its own page (owner 2026-12-11, docs/google-contacts.md).
+  { to: 'contact-sync', labelKey: 'nav.contactSync', icon: ContactRound },
   { to: 'whatsapp', labelKey: 'nav.whatsapp', icon: Smartphone },
   { to: 'inboxes', labelKey: 'inboxes.title', icon: Inbox },
   { to: 'tunnel', labelKey: 'nav.tunnel', icon: Globe },
@@ -287,7 +291,7 @@ export function settingsHomeGroups<T extends { to: string }>(nav: readonly T[]) 
     { titleKey: 'common:appNav.team', items: pick('members', 'quick-replies') },
     {
       titleKey: 'common:appNav.business',
-      items: pick('whatsapp', 'inboxes', 'safety', 'connectors', 'tunnel'),
+      items: pick('whatsapp', 'inboxes', 'safety', 'connectors', 'contact-sync', 'tunnel'),
     },
     { titleKey: 'common:appNav.app', items: pick('settings', 'audit') },
   ] as const;
@@ -485,6 +489,7 @@ export function AdminLayout() {
             <Route path="quick-replies" element={<QuickRepliesPage />} />
             <Route path="connectors" element={<ConnectorsGalleryPage />} />
             <Route path="connectors/:id" element={<ConnectorDetailPage />} />
+            <Route path="contact-sync" element={<ContactSyncPage />} />
             <Route path="whatsapp" element={<WhatsAppRoute />} />
             <Route path="inboxes" element={<InboxesRoute />} />
             <Route

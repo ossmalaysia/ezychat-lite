@@ -34,6 +34,13 @@ export interface ServerConfig {
    * `googleOAuth`. Never logged.
    */
   googlePicker?: { apiKey: string; appId: string } | null;
+  /**
+   * The Google sign-in app of the Google Contacts sync (env GOOGLE_CONTACTS_OAUTH_CLIENT_ID /
+   * GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET, or the release bundle's). A system sync, so it keeps its own
+   * OAuth client, never one marked "Use this client for an AI-powered agent" (Google Workspace AI
+   * Tools Addendum; docs/google-contacts.md). Absent: the sync uses `googleOAuth`. Never logged.
+   */
+  googleContactsOAuth?: { clientId: string; clientSecret: string } | null;
 }
 
 const MODES = ['standalone', 'service', 'dev'] as const;
@@ -61,7 +68,14 @@ export interface CliConfig extends ServerConfig {
  * scripts/google-oauth-define.mjs, Lite and Enterprise). Undeclared in source runs and forks.
  */
 declare const __EZYCHAT_GOOGLE_OAUTH__:
-  | { clientId?: unknown; clientSecret?: unknown; pickerApiKey?: unknown; pickerAppId?: unknown }
+  | {
+      clientId?: unknown;
+      clientSecret?: unknown;
+      pickerApiKey?: unknown;
+      pickerAppId?: unknown;
+      contactsClientId?: unknown;
+      contactsClientSecret?: unknown;
+    }
   | undefined;
 
 function bundledGoogleOAuth(): {
@@ -69,6 +83,8 @@ function bundledGoogleOAuth(): {
   clientSecret?: string;
   pickerApiKey?: string;
   pickerAppId?: string;
+  contactsClientId?: string;
+  contactsClientSecret?: string;
 } {
   const app =
     typeof __EZYCHAT_GOOGLE_OAUTH__ === 'undefined' ? undefined : __EZYCHAT_GOOGLE_OAUTH__;
@@ -78,6 +94,8 @@ function bundledGoogleOAuth(): {
     clientSecret: text(app?.clientSecret),
     pickerApiKey: text(app?.pickerApiKey),
     pickerAppId: text(app?.pickerAppId),
+    contactsClientId: text(app?.contactsClientId),
+    contactsClientSecret: text(app?.contactsClientSecret),
   };
 }
 
@@ -225,6 +243,14 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig {
   const envPicker = env.GOOGLE_PICKER_API_KEY?.trim() && env.GOOGLE_PICKER_APP_ID?.trim();
   const pickerApiKey = envPicker ? env.GOOGLE_PICKER_API_KEY?.trim() : bundled.pickerApiKey;
   const pickerAppId = envPicker ? env.GOOGLE_PICKER_APP_ID?.trim() : bundled.pickerAppId;
+  const envContacts =
+    env.GOOGLE_CONTACTS_OAUTH_CLIENT_ID?.trim() && env.GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET?.trim();
+  const contactsClientId = envContacts
+    ? env.GOOGLE_CONTACTS_OAUTH_CLIENT_ID?.trim()
+    : bundled.contactsClientId;
+  const contactsClientSecret = envContacts
+    ? env.GOOGLE_CONTACTS_OAUTH_CLIENT_SECRET?.trim()
+    : bundled.contactsClientSecret;
   const webDist = str('web-dist') ?? env.WATI_WEB_DIST;
 
   return {
@@ -250,5 +276,9 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv): CliConfig {
         ? { clientId: googleClientId, clientSecret: googleClientSecret }
         : null,
     googlePicker: pickerApiKey && pickerAppId ? { apiKey: pickerApiKey, appId: pickerAppId } : null,
+    googleContactsOAuth:
+      contactsClientId && contactsClientSecret
+        ? { clientId: contactsClientId, clientSecret: contactsClientSecret }
+        : null,
   };
 }

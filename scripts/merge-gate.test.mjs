@@ -82,6 +82,13 @@ describe('merge word', () => {
     expect(hasMergeWord('do not merge. 401 is fine', 401)).toBe(false);
     expect(hasMergeWord('nothing', 401)).toBe(false);
   });
+  it('reads every "merge" word of one line, each with its own numbers', () => {
+    const words = 'merge 193, merge 194, merge 163';
+    for (const n of [193, 194, 163]) expect(hasMergeWord(words, n)).toBe(true);
+    expect(hasMergeWord(words, 19)).toBe(false);
+    expect(hasMergeWord('merge 193, merge 194 and release', 194, { release: true })).toBe(true);
+    expect(hasMergeWord('merge 193, merge 194 and release', 193, { release: true })).toBe(false);
+  });
   it('needs "and release" for a release PR', () => {
     expect(hasMergeWord('merge 403', 403, { release: true })).toBe(false);
     expect(hasMergeWord('merge 403 and release', 403, { release: true })).toBe(true);
@@ -249,5 +256,17 @@ describe('main (hook entry)', () => {
       },
     });
     expect(main(ev(merge(5)), noGh).code).toBe(0);
+  });
+  it('reads a PR of another repository in that repository, and allows it on the owner’s word', () => {
+    calls.length = 0;
+    const other = merge(194, { owner: 'ossmalaysia', repo: 'ezychat-website' });
+    const said = deps({ readFile: () => transcript(user('merge 193, merge 194')) });
+    expect(main(ev(other), said)).toEqual({ code: 0 });
+    expect(calls).toContain(
+      'gh pr view 194 -R ossmalaysia/ezychat-website --json title --jq .title',
+    );
+    const r = main(ev(other), deps());
+    expect(r.code).toBe(2);
+    expect(r.message).toContain('no "merge 194" from the owner');
   });
 });

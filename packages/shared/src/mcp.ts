@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AI_HANDOFF_RULES_CHARACTERS, AI_INSTRUCTIONS_CHARACTERS } from './ai.js';
+import { SendReactionBody } from './api.js';
 import { ChatStatus } from './enums.js';
 
 // AI assistant (MCP) access: admin-created personal access tokens and the read-only tool inputs.
@@ -274,6 +275,22 @@ export const McpSendMessageInput = z.strictObject({
 });
 export type McpSendMessageInput = z.infer<typeof McpSendMessageInput>;
 
+/**
+ * react_to_message (scope `inbox:send`): one emoji reaction on one message, as the token owner, through
+ * the same path as the inbox's react button. An empty emoji removes the owner's number's reaction.
+ */
+export const McpReactToMessageInput = z.strictObject({
+  messageId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe('Message id from get_messages (a message in a chat you can open)'),
+  emoji: SendReactionBody.shape.emoji.describe(
+    'One emoji, for example 👍 ❤️ 😂 🙏; an empty string removes the reaction this WhatsApp number put on the message',
+  ),
+});
+export type McpReactToMessageInput = z.infer<typeof McpReactToMessageInput>;
+
 /** Largest /mcp request body: the JSON-RPC envelope with a base64 file inside. */
 export const MCP_BODY_LIMIT_BYTES = 8 * 1024 * 1024;
 /**
@@ -313,6 +330,26 @@ export const McpUploadResponse = z.object({
   expiresAt: z.number().int(),
 });
 export type McpUploadResponse = z.infer<typeof McpUploadResponse>;
+
+/** How long a one-time upload link (create_upload_link) can be used. */
+export const MCP_UPLOAD_LINK_TTL_MS = 15 * 60_000;
+
+/** create_upload_link takes no arguments. */
+export const McpCreateUploadLinkInput = z.strictObject({});
+export type McpCreateUploadLinkInput = z.infer<typeof McpCreateUploadLinkInput>;
+
+/** The answer of create_upload_link. */
+export const McpUploadLinkResponse = z.object({
+  /** The upload this link fills: pass it to send_image, send_file or send_video after the upload. */
+  uploadId: z.string(),
+  /** One-time link: open it in a browser to pick the file, or POST the file to it (no token). */
+  uploadUrl: z.string(),
+  /** When the link stops working (ms since epoch). */
+  expiresAt: z.number().int(),
+  /** Largest file the link takes (the WhatsApp number's limit, and the tunnel's); null = none known. */
+  maxBytes: z.number().int().nullable(),
+});
+export type McpUploadLinkResponse = z.infer<typeof McpUploadLinkResponse>;
 
 export const McpSendImageInput = z.strictObject({
   jid: McpSendMessageInput.shape.jid,

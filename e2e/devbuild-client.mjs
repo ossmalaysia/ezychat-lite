@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+
 // Shared helpers of the Dev Build check scripts: PASS/FAIL lines and a cookie-keeping API client.
 // Never calls a model or a real WhatsApp number; the scripts point it at a local Dev Build.
 
@@ -108,4 +110,54 @@ export async function devbuildClient(port) {
       check(login.status === 200, 'admin signs in');
     },
   };
+}
+
+/**
+ * The start of a real-model eval script: `<port> <login file> [--out f] [--baseline f]`, signed in as the login file's
+ * admin ("username:" and "password:" lines). Answers the signed-in `api`, `BASE` and `flag(name)`.
+ */
+export async function evalSession(script) {
+  const args = process.argv.slice(2);
+  const [port, loginFile] = args;
+  const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  if (!/^\d+$/.test(port ?? '') || !loginFile)
+    throw new Error(`Usage: node e2e/${script} <port> <login file> [--out f] [--baseline f]`);
+  const BASE = 'http://127.0.0.1:' + port;
+  const login = readFileSync(loginFile, 'utf8');
+  const field = (name) =>
+    login
+      .split(/\r?\n/)
+      .find((line) => line.toLowerCase().startsWith(name + ':'))
+      ?.slice(name.length + 1)
+      .trim();
+  const api = apiClient(BASE);
+  const signIn = await api('POST', '/auth/login', {
+    username: field('username'),
+    password: field('password'),
+  });
+  if (signIn.status !== 200) throw new Error('sign-in failed');
+  return { api, BASE, flag };
+}
+
+/** Prints an eval's PASS/FAIL rows with the change against `--baseline`, the score, and writes `--out`. */
+export function reportEval(rows, conversations, flag) {
+  const passed = rows.filter((r) => r.ok).length;
+  const total = Math.round((passed / rows.length) * 100);
+  const baseline = flag('--baseline') ? JSON.parse(readFileSync(flag('--baseline'), 'utf8')) : null;
+  const was = new Map((baseline?.rows ?? []).map((r) => [r.key, r.ok]));
+  for (const r of rows)
+    console.log(
+      `${r.ok ? 'PASS' : 'FAIL'}  ${r.key}  (${oneLine(r.detail)})${changeMark(was, r.key, r.ok)}`,
+    );
+  const delta = baseline ? total - baseline.score : 0;
+  const vsBaseline = baseline
+    ? `; baseline ${baseline.score}/100 → ${delta >= 0 ? '+' : ''}${delta}`
+    : '';
+  console.log(`AI eval score: ${total}/100 (${passed}/${rows.length} checks)${vsBaseline}`);
+  if (flag('--out'))
+    writeFileSync(
+      flag('--out'),
+      JSON.stringify({ score: total, at: new Date().toISOString(), rows, conversations }, null, 2),
+    );
+  return total;
 }

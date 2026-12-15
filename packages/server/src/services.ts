@@ -74,6 +74,8 @@ import { initSqlAccount } from './connectors/sql-account/service.js';
 initializers.push(initSqlAccount);
 import { initGoogleDrive } from './connectors/google-drive/service.js';
 initializers.push(initGoogleDrive);
+import { initGoogleContacts } from './connectors/google-contacts/service.js';
+initializers.push(initGoogleContacts);
 import { initGitHub } from './connectors/github/service.js';
 initializers.push(initGitHub);
 

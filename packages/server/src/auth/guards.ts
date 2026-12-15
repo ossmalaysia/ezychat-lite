@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest, preHandlerHookHandler } from 'fastif
 import type { User } from '@ezychat/shared';
 import type { AppContext } from '../context.js';
 import { errors } from '../http/errors.js';
+import { managesAiAgents, manageableAgent } from '../ai/agent-access.js';
 import type { AuthService } from './service.js';
 
 declare module 'fastify' {
@@ -78,4 +79,42 @@ export function requireAdmin(ctx: AppContext): preHandlerHookHandler {
     const user = enforceUser(ctx, req);
     if (user.role !== 'admin') throw errors.forbidden('Admin only');
   };
+}
+
+/** "METHOD /path" of the matched route, without the `/api` prefix (as the route files write it). */
+export function routeKey(req: FastifyRequest): string {
+  return `${req.method} ${(req.routeOptions.url ?? '').replace(/^\/api(?=\/)/, '')}`;
+}
+
+/**
+ * preHandler for a file of AI agent routes (docs/manage-ai-agents.md): an admin passes every route; a
+ * team member with "Can manage AI agents" passes only the routes in `memberRoutes` ("METHOD /path"),
+ * and only for an `:agentId` they may manage (else 404, as for an unknown agent). Everyone else: 403.
+ * A member route without `:agentId` scopes its own answer (the agent list).
+ */
+export function requireAgentManager(
+  ctx: AppContext,
+  memberRoutes: ReadonlySet<string>,
+): preHandlerHookHandler {
+  return async function requireAgentManagerHook(req) {
+    const user = enforceUser(ctx, req);
+    checkAgentManager(ctx, req, user, memberRoutes);
+  };
+}
+
+/** The rule of `requireAgentManager` for a user read again (after an await, before saving). */
+export function checkAgentManager(
+  ctx: AppContext,
+  req: FastifyRequest,
+  user: User,
+  memberRoutes: ReadonlySet<string>,
+): void {
+  if (user.role === 'admin') return;
+  if (!managesAiAgents(user) || !memberRoutes.has(routeKey(req)))
+    throw errors.forbidden('Admin only');
+  const raw = (req.params as { agentId?: unknown } | undefined)?.agentId;
+  if (raw === undefined) return;
+  const agentId = Number(raw);
+  // A malformed id is the route's own 400; a well-formed one must be an agent this member manages.
+  if (Number.isInteger(agentId) && agentId > 0) manageableAgent(ctx, user, agentId);
 }

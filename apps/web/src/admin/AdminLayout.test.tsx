@@ -55,6 +55,7 @@ vi.mock('./connectors/ConnectorsGalleryPage', () => ({
 vi.mock('./connectors/ConnectorDetailPage', () => ({
   ConnectorDetailPage: () => <h1>Connector page</h1>,
 }));
+vi.mock('./ContactSyncPage', () => ({ ContactSyncPage: () => <h1>Contact sync</h1> }));
 vi.mock('./ReportsPage', () => ({ ReportsPage: () => <h1>Reports</h1> }));
 vi.mock('./SafetyPage', () => ({ SafetyPage: () => <h1>Safety</h1> }));
 
@@ -190,6 +191,7 @@ describe('AdminLayout routing', () => {
       '/admin/whatsapp',
       '/admin/safety',
       '/admin/connectors',
+      '/admin/contact-sync',
       '/admin/tunnel',
       '/admin/settings',
       '/admin/audit',
@@ -219,6 +221,7 @@ describe('AdminLayout routing', () => {
     ['/admin/settings/ai', 'App settings', '/admin'],
     ['/admin/connectors', 'Connectors', '/admin'],
     ['/admin/connectors/google-calendar', 'Connectors', '/admin/connectors'],
+    ['/admin/contact-sync', 'Contact sync', '/admin'],
     ['/admin/audit', 'Audit', '/admin'],
   ])('the phone app bar of %s says %s and goes back to %s', (path, title, back) => {
     setup(path);
