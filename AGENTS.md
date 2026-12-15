@@ -874,8 +874,9 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   every call and again before every tool (`mcp/settings.ts#mcpHolderRefusal`, the only holder rule): an
   active human admin, or an active human team member (`agent`) while the admin switch "Members can connect AI
   assistants" (`mcp_members_enabled`, default off, audit `settings.mcp_members` before/after + revoked count)
-  is on (rules and decision log `docs/mcp-for-members.md`). A member's token never holds `ai:setup` (refused at
-  creation, dropped at resolve via `ROLE_SCOPES`), reaches only what the member opens in the app (every chat
+  is on (rules and decision log `docs/mcp-for-members.md`). A member's token never stores `ai:setup` (refused at
+  creation, dropped at resolve via `ROLE_SCOPES`); the one exception is a member with "Can manage AI agents"
+  (below), who gets it live for the agents of their own inboxes only (`principalOf` + `scopeAiSetup`). It reaches only what the member opens in the app (every chat
   through `canOpenChat`, `list_chats` by `chatJids` for chosen-chat agents; `get_stats`/`get_activity` are
   `adminOnly` over MCP), sends only into existing chats they can open, and `send_to_new_number` only while the New chat
   service allows them (`openChecked` rechecks `inboxFor`). Turning the switch off revokes every member
@@ -949,6 +950,13 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   MCP tools are filtered; chat events go to `inbox:<id>` socket rooms (rebuilt live on access changes);
   push, assignment and AI hand-off only reach people who may open the chat's inbox. An edition limit
   never widens access: the "one inbox" shortcut also checks the stored rows.
+- "Can manage AI agents" (rules and decision log `docs/manage-ai-agents.md`, migration 051): a human team member
+  with the tick (admins set it; never for chosen-chat members) manages an AI agent only while its inbox is one
+  they may open (`ai/agent-access.ts`, the only rule); every other agent and an agent with no inbox is 404
+  `agent_not_found`. Route files list the member routes (`requireAgentManager` + `MEMBER_ROUTES`); a member never
+  creates, deletes or moves an agent (403 `agent_inbox_locked`) or uses the agent-less `/api/ai*` routes (they mean
+  inbox 1's agent). Over MCP every AI setup tool needs `agentId` for them and never shows another agent's version.
+  Their web pages are `/ai-agents` (outside the admin shell); the agent page in member mode never reads `/api/ai`.
 - Limited chat access (design `docs/features/partner-role/design.md`, migration 037): an agent with
   `users.chat_scope = 'chosen'` opens only the chats in `member_chats` (any active inbox; they replace inbox access).
   `scopeFor` returns an empty inbox scope for them **before** the single-inbox shortcut, so `canOpen(inboxId)` is

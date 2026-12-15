@@ -24,9 +24,23 @@ import { taskModelsKey } from './ai-models';
 
 export const aiMemberKey = ['ai-member'] as const;
 
-export function useAiMember() {
+/**
+ * The agent page's AI status for a team member with "Can manage AI agents" (docs/manage-ai-agents.md):
+ * the same shape as `useAiMember`, for one agent they manage, without the connection's sign-in details.
+ */
+export function useManagedAgentStatus(agentId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['ai-member', 'agent', agentId] as const,
+    queryFn: ({ signal }) =>
+      api(`/ai/agents/${agentId}/ai-status`, { signal, schema: AiMemberStatus }),
+    enabled: enabled && agentId !== null,
+  });
+}
+
+export function useAiMember(enabled = true) {
   const qc = useQueryClient();
   return useQuery({
+    enabled,
     queryKey: aiMemberKey,
     queryFn: async ({ signal }) => {
       const before = qc.getQueryData<AiMemberStatus>(aiMemberKey)?.connection.state;

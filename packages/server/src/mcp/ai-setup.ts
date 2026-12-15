@@ -11,8 +11,10 @@ import {
   type AiTryResult,
   type McpTryAiReplyInput,
   type McpUpdateAiSetupInput,
+  type User,
 } from '@ezychat/shared';
 import type { z } from 'zod';
+import { canManageAgent } from '../ai/agent-access.js';
 import type { AppContext } from '../context.js';
 import type { ApiPrincipal } from '../api-tokens/index.js';
 import { AI_TIMEZONE_SETTING, resolveAiTimeZone } from '../ai/prompt.js';
@@ -103,6 +105,50 @@ export interface AiSetupPort {
 }
 
 export class AiSetupError extends Error {}
+
+/**
+ * The AI setup port for one token holder (docs/manage-ai-agents.md). An admin gets the port as it is. A
+ * team member with "Can manage AI agents" reaches only the agents of their inboxes: every call must
+ * name its agent (no fall back to the agent of inbox 1, which may be an inbox they cannot open), any
+ * other agent answers as unknown, a saved version of another agent does not exist, and the install-wide
+ * AI counts are refused (`get_stats` is admin-only anyway).
+ */
+export function scopeAiSetup(
+  ctx: Pick<AppContext, 'db' | 'inboxes'>,
+  port: AiSetupPort,
+  user: User,
+): AiSetupPort {
+  if (user.role === 'admin') return port;
+  const mine = (agentId: number | undefined): number => {
+    if (agentId === undefined)
+      throw new AiSetupError('agentId_required: name the AI agent (see list_ai_agents)');
+    const agent = agentById(ctx.db, agentId);
+    if (!agent || !canManageAgent(ctx, user, agent))
+      throw new AiSetupError(
+        `agent_not_found: there is no AI agent ${agentId}; see list_ai_agents`,
+      );
+    return agentId;
+  };
+  return {
+    agents: () => port.agents().filter((a) => canManageAgent(ctx, user, { inboxId: a.inboxId })),
+    setup: (agentId) => port.setup(mine(agentId)),
+    contextItem: (id, agentId) => port.contextItem(id, mine(agentId)),
+    stats: () => {
+      throw new AiSetupError('The AI counts of every inbox are for admins only');
+    },
+    tryReply: (input) => port.tryReply({ ...input, agentId: mine(input.agentId) }),
+    update: (input, principal) =>
+      port.update({ ...input, agentId: mine(input.agentId) }, principal),
+    history: (target, itemId, limit, agentId) => port.history(target, itemId, limit, mine(agentId)),
+    version: (id) => {
+      const version = port.version(id);
+      if (!version || version.agentId === null) return null;
+      const agent = agentById(ctx.db, version.agentId);
+      return agent && canManageAgent(ctx, user, agent) ? version : null;
+    },
+    allow: (kind, tokenId) => port.allow(kind, tokenId),
+  };
+}
 
 export function createAiSetupPort(ctx: AppContext): AiSetupPort {
   const ai = () => {

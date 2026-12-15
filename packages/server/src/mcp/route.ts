@@ -14,7 +14,7 @@ import { issuerFor } from './oauth.js';
 import { sendUploadLinkPage, wantsHtml } from './upload-link-page.js';
 import { createUploadLinks, type UploadLink } from './upload-links.js';
 import { createInboxReadPort } from './inbox.js';
-import { createAiSetupPort } from './ai-setup.js';
+import { createAiSetupPort, scopeAiSetup } from './ai-setup.js';
 import { createInboxSendPort } from './send.js';
 import { createMessageFilePort } from './file.js';
 import { createMcpServer } from './server.js';
@@ -169,7 +169,8 @@ export async function registerMcp(app: FastifyInstance, ctx: AppContext): Promis
         log.info({ tokenId: principal.tokenId }, 'lite import mcp flag cleared');
       const server = createMcpServer({
         inbox,
-        aiSetup,
+        // A member with "Can manage AI agents" reaches only the agents of their inboxes.
+        aiSetup: scopeAiSetup(ctx, aiSetup, principal.user),
         send,
         manage,
         files,

@@ -10,7 +10,12 @@ import { AppShell, placeOf } from './AppNav';
 
 type Role = 'admin' | 'agent';
 const auth = vi.hoisted(() => ({
-  user: { role: 'admin' as Role, chatScope: 'all' as 'all' | 'chosen', displayName: 'Aisyah' },
+  user: {
+    role: 'admin' as Role,
+    chatScope: 'all' as 'all' | 'chosen',
+    displayName: 'Aisyah',
+    canManageAi: false,
+  },
   isAdmin: true,
 }));
 const data = vi.hoisted(() => ({
@@ -57,7 +62,8 @@ const names = (testId: 'app-rail' | 'app-tabs') =>
     el.getAttribute('data-testid'),
   );
 
-function as(role: Role, chatScope: 'all' | 'chosen' = 'all') {
+function as(role: Role, chatScope: 'all' | 'chosen' = 'all', canManageAi = false) {
+  auth.user.canManageAi = canManageAi;
   auth.user.role = role;
   auth.user.chatScope = chatScope;
   auth.isAdmin = role === 'admin';
@@ -102,6 +108,21 @@ describe('places per role', () => {
     expect(names('app-tabs')).toEqual(['tab-chats', 'tab-account']);
   });
 
+  it('a team member with Can manage AI agents gets the AI agents place', () => {
+    as('agent', 'all', true);
+    setup('/ai-agents/5');
+    expect(names('app-rail')).toEqual(['nav-chats', 'nav-ask-ezy', 'nav-ai-agents']);
+    expect(names('app-tabs')).toEqual(['tab-chats', 'tab-ask-ezy', 'tab-ai-agents', 'tab-account']);
+    expect(rail().getByTestId('nav-ai-agents').getAttribute('href')).toBe('/ai-agents');
+    expect(rail().getByTestId('nav-ai-agents').getAttribute('aria-current')).toBe('page');
+  });
+
+  it('an admin never gets the AI agents place (agents are under Members)', () => {
+    as('admin', 'all', true);
+    setup('/');
+    expect(names('app-rail')).not.toContain('nav-ai-agents');
+  });
+
   it('hides the tabs inside an open chat, never the rail', () => {
     setup('/chats/60123%40s.whatsapp.net');
     expect(screen.queryByTestId('app-tabs')).toBeNull();
@@ -121,6 +142,8 @@ describe('current place', () => {
     ['/account', 'agent', 'account'],
     ['/ext/demo/x', 'agent', null],
     ['/chatsx', 'admin', null],
+    ['/ai-agents', 'agent', 'agents'],
+    ['/ai-agents/5', 'agent', 'agents'],
   ] as const)('%s for an %s is %s', (path, role, place) => {
     expect(placeOf(path, role === 'admin')).toBe(place);
   });

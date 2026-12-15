@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - See when a customer is typing. While you have a direct chat open, the chat shows "<name> is typing…" as the customer types or records a voice note. To see it, EzyChat shows your WhatsApp number as online while a chat is open (like WhatsApp Web), so your phone gets no notifications during that time; about 30 seconds after you close the chat or hide the window, the number goes offline again. Groups are not followed.
+- Members → Edit member has a new tick, "Can manage AI agents". A team member with it gets "AI agents" in the menu and sets up the AI agents of the inboxes you gave them: Business context, instructions, Try it, groups, scheduled tasks and Dream. They can also do it through an AI assistant such as Claude or ChatGPT (the switch "Members can connect AI assistants" must be on). They still never see your other inboxes. Only admins create, delete or move AI agents, and connectors stay with admins.
 
 ## [0.1.102] - 2026-12-13
 

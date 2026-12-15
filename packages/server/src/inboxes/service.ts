@@ -568,8 +568,19 @@ export function createInboxService(ctx: AppContext, deps?: { now?: () => number 
       const before = listMemberChats(userId);
       const was = new Set(before.chats.map((c) => c.jid));
       const now = Date.now();
+      const managedAi =
+        (
+          ctx.db.prepare('SELECT can_manage_ai FROM users WHERE id = ?').get(userId) as
+            { can_manage_ai: number } | undefined
+        )?.can_manage_ai === 1;
       ctx.db.transaction(() => {
-        ctx.db.prepare('UPDATE users SET chat_scope = ? WHERE id = ?').run(body.scope, userId);
+        // A member limited to chosen chats opens no whole inbox, so "Can manage AI agents" goes off.
+        ctx.db
+          .prepare(
+            `UPDATE users SET chat_scope = ?,
+               can_manage_ai = CASE WHEN ? = 'chosen' THEN 0 ELSE can_manage_ai END WHERE id = ?`,
+          )
+          .run(body.scope, body.scope, userId);
         ctx.db
           .prepare(
             `DELETE FROM member_chats WHERE user_id = ?
@@ -592,6 +603,8 @@ export function createInboxService(ctx: AppContext, deps?: { now?: () => number 
           after: body.scope,
           added: jids.filter((j) => !was.has(j)),
           removed: [...was].filter((j) => !jids.includes(j)),
+          // "Can manage AI agents" went off with the chosen chats
+          ...(managedAi && body.scope === 'chosen' ? { canManageAi: false } : {}),
         },
       });
       ctx.bus.emit('member-chats:changed', userId);

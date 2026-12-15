@@ -46,6 +46,11 @@ export const UserSchema = z.object({
   chatScope: z.enum(['all', 'chosen']).optional(),
   /** The chosen chats of an agent limited to chosen chats (admin responses only). */
   chatJids: z.array(z.string()).optional(),
+  /**
+   * "Can manage AI agents" (docs/manage-ai-agents.md): a team member who manages the AI agents of the
+   * inboxes they may open. Present (true) only for such a member; admins manage every agent anyway.
+   */
+  canManageAi: z.boolean().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
 

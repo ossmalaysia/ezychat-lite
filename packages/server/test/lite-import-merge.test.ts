@@ -961,6 +961,8 @@ describe('mergeLiteInbox refusals and rollback', () => {
     db.exec('DROP TABLE google_contact_links; DROP TABLE google_contacts;');
     // and 050 (listening groups' saved backlog)
     db.exec('DROP TABLE ai_group_listen_queue;');
+    // and 051 (Can manage AI agents)
+    db.exec('ALTER TABLE users DROP COLUMN can_manage_ai;');
     db.pragma('user_version = 27');
     db.close();
     const { result } = await merge(t.dir, lite.dir);
