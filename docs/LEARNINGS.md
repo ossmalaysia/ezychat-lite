@@ -1545,7 +1545,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   a synchronous commit.
 - Privileged desktop IPC is bound to the registered window, exact main frame and bundled URL.
 - Services execute only protected runtimes (Program Files ACLs/links on Windows; root-owned copy without
-  ACLs on macOS).
+  ACLs on macOS). So a source build cannot be swapped into an installed service: the Windows service runs a copy in
+  `C:\ProgramData\<service id>\service\` that only SYSTEM and Administrators can read, refreshed only by the signed
+  installer or the updater. To put a branch on the owner's install, run the signed installer of a release, or use a
+  separate Dev Build with its own data.
 - Updates require trusted SHA-256 and size, private staging, restricted redirects and a rehash before
   handoff; an unelevated broker records results and relaunches.
 - Password generation requires Web Crypto. Redact credential fields from live logs (deep scrub of objects,
