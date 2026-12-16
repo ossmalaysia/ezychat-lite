@@ -64,13 +64,14 @@ names every file still "Not submitted".
 
 ## What the script stops for, and why
 
-| Stop                                           | Why                                                                                     | What to do                              |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------- |
-| Download differs from the release hash         | The report must describe the file that users get                                        | Do not submit; tell the owner           |
-| Windows signature not valid, or another signer | The report claims a valid signature                                                     | Do not submit; tell the owner           |
-| Captcha on the page                            | Only the owner solves a captcha                                                         | Ask the owner                           |
-| "Invalid File Extension"                       | The form changed what it accepts (a `.dmg` is always refused, so Mac files go in a ZIP) | Check the form; do not retry blindly    |
-| File not attached                              | A report without the file is useless                                                    | Read the screenshots in the work folder |
+| Stop                                            | Why                                                                                     | What to do                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Download differs from the release hash          | The report must describe the file that users get                                        | Do not submit; tell the owner                        |
+| Windows signature not valid, or another signer  | The report claims a valid signature                                                     | Do not submit; tell the owner                        |
+| Captcha on the page                             | Only the owner solves a captcha                                                         | Ask the owner                                        |
+| "Invalid File Extension"                        | The form changed what it accepts (a `.dmg` is always refused, so Mac files go in a ZIP) | Check the form; do not retry blindly                 |
+| File not attached                               | A report without the file is useless                                                    | Read the screenshots in the work folder              |
+| "Time out ! Please refresh the page and submit" | McAfee's form gave up during the upload (seen with a 180 MB Mac ZIP); nothing was sent  | Run the same command again: sent reports are skipped |
 
 Limits seen on the form: files up to 230 MB went through, a 407 MB ZIP failed. So each file goes in its own report.
 Claude in Chrome cannot attach these files (10 MB limit), which is why the script uses Playwright in a Chrome window.
