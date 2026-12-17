@@ -332,6 +332,10 @@ const getStats: ToolDef<typeof McpGetStatsInput> = {
           ? {
               customers: {
                 ...stats.customers,
+                // Admin → Reports is admin-only: a team member's Ask Ezy (no ai:setup) gets no completion rate.
+                aiCompletion: principal.scopes.has('ai:setup')
+                  ? stats.customers.aiCompletion
+                  : undefined,
                 waitingAfterAiHandoff: {
                   count: stats.customers.waitingAfterAiHandoff.count,
                   oldestHandoffAt: iso(stats.customers.waitingAfterAiHandoff.oldestHandoffAt),

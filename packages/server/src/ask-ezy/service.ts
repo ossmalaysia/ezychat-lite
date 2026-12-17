@@ -535,8 +535,10 @@ export function createAskEzyService(
             .map((f) => clip(f, 200))
             .filter(Boolean)
             .slice(0, MAX_FOLLOW_UPS),
-          // A dropped block left text such as "Here are the reasons:" with nothing under it; the panel says so.
-          dropped: Math.min(16, all.length - blocks.length),
+          // A refused block (invalid, or not allowed for this person) left text such as "Here are the reasons:" with
+          // nothing under it; the panel says so. Only refusals count: the setup rules may add a missing card and the
+          // block limit cuts on purpose, so "before minus after" could be negative or warn for nothing.
+          dropped: Math.min(16, all.filter((b) => b === null).length),
         });
         emit({ type: 'answer', answer });
         log.info(

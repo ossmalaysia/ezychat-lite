@@ -227,7 +227,7 @@ describe('Ask Ezy', () => {
       meta: { chatJid: JID, assignedTo: null, reason: 'missing_facts' },
     });
     let adminStats: { ai?: { handoffsByReason: Record<string, number> } } = {};
-    let memberStats: { ai?: unknown } = {};
+    let memberStats: { ai?: unknown; error?: unknown; customers?: { aiCompletion?: unknown } } = {};
     s.setScript(async (tools) => {
       adminStats = (await exec(tools, 'get_stats', { days: 7 })) as typeof adminStats;
       return { text: 'ok', blocks: [], followUps: [] };
@@ -240,7 +240,11 @@ describe('Ask Ezy', () => {
     await ask(s.t, s.agentCookie, { question: 'Why does the AI hand over?' });
     // Before, Ezy ran get_stats with no scopes: it offered "Show me the recent hand-off reasons" and could not read them.
     expect(adminStats.ai?.handoffsByReason).toEqual({ missing_facts: 1 });
+    // The member's stats did run (no tool error), only without the admin parts.
+    expect(memberStats.error).toBeUndefined();
+    expect(memberStats.customers).toBeDefined();
     expect(memberStats.ai).toBeUndefined();
+    expect(memberStats.customers?.aiCompletion).toBeUndefined();
   });
 
   it('drafts a change from edits only, tests saved and draft at once, and proposes it by draftId with the test', async () => {
