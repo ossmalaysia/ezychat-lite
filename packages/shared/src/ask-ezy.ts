@@ -316,6 +316,8 @@ export const AskEzyAnswer = z.object({
   /** What Ezy read, in call order (repeated calls of one tool merged). */
   steps: z.array(AskEzyStep).max(12),
   followUps: z.array(short).max(4),
+  /** Blocks the server dropped as invalid or not allowed; the panel says part of the answer could not be shown. */
+  dropped: z.number().int().nonnegative().max(16).default(0),
 });
 export type AskEzyAnswer = z.infer<typeof AskEzyAnswer>;
 

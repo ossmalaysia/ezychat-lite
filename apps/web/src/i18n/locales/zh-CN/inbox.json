@@ -759,6 +759,7 @@
     "close": "关闭问 Ezy",
     "thinking": "正在读取您的聊天…",
     "steps": "Ezy 读取了：{{steps}}",
+    "dropped": "这个回答有一部分无法显示。请再问一次，或换个说法。",
     "placeholder": "询问您的聊天、客户或 AI 助手",
     "send": "发送",
     "stop": "停止",

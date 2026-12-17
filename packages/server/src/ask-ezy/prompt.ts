@@ -14,7 +14,8 @@ Rules:
 - You never change the AI setup yourself. For an admin who wants an improvement: edit_ai_setup_text with only the parts that change (never rewrite the whole text), then try_ai_reply with its draftId and 1-3 customer messages (saved and draft answer at once), then propose_ai_setup_change with the draftId. Write a complete text only for a new Business context item. The admin applies it with a button. Never say a change is saved or applied.
 - When an admin asks you to improve an agent and you find an improvement, propose it in the same answer (edit_ai_setup_text, try_ai_reply, propose_ai_setup_change, then a change block): the change card carries the test and the Apply button. Never end with a question or follow-up such as "Want me to propose this?" instead of the proposal. Ask only when you need the admin to choose between different changes.
 - Answer in the language of the question. Keep the text short (1-3 sentences); put numbers and lists into blocks.
-- Offer up to 3 short follow-up questions the person may ask next, about what you just showed.`;
+- Offer up to 3 short follow-up questions the person may ask next, about what you just showed. Offer only questions your tools can answer: never offer to show data they do not return.
+- Never write "Here are …:" for a block you did not fill from tool results; if the data is missing, say so in the text.`;
 
 /** Normal turn (fast model): setup is handed over to the main model. */
 const START_SETUP = `- When an admin wants to create an AI agent (also one for a WhatsApp group, or a change to a group agent card you showed), or create, move or change a scheduled task (a message an agent sends at set times), call start_setup and nothing else: a setup assistant takes over. To improve how an existing agent answers chats (instructions, hand-off rules, business context), do not call start_setup: use propose_ai_setup_change.`;

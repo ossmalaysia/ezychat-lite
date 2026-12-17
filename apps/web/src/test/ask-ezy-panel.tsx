@@ -72,7 +72,7 @@ export const answerWith =
   (text: string) =>
   (a: Partial<AskEzyAnswer>): AskEzyEvent => ({
     type: 'answer',
-    answer: { text, blocks: [], steps: [], followUps: [], ...a },
+    answer: { text, blocks: [], steps: [], followUps: [], dropped: 0, ...a },
   });
 
 /** Renders the page, opens the panel and waits for its box. */

@@ -209,7 +209,11 @@ describe('Ask Ezy', () => {
       },
     ]);
     expect(answer.steps.map((st) => st.key)).toEqual(['get_stats', 'list_chats']);
+    // The malformed stats block is counted, so the panel can say part of the answer could not be shown.
+    expect(answer.dropped).toBe(1);
     expect(answer.followUps[1]!.length).toBeLessThanOrEqual(200);
+    // Follow-ups are only questions the tools can answer (the hand-off reasons chip that could not be shown).
+    expect(s.seen.calls[0]!.instructions).toContain('Offer only questions your tools can answer');
     // The prompt says who asks and that a team member cannot change the AI.
     expect(s.seen.calls[0]!.instructions).toContain('a team member');
   });

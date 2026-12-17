@@ -1139,6 +1139,11 @@ function AnswerView({
           </Button>
         </div>
       )}
+      {answer.dropped > 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="ask-ezy-dropped">
+          {t('askEzy.dropped')}
+        </p>
+      )}
       {answer.steps.length > 0 && (
         <p className="text-sm text-muted-foreground">
           {t('askEzy.steps', { steps: answer.steps.map((st) => stepLabel(t, st)).join(' · ') })}

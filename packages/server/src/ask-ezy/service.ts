@@ -535,6 +535,8 @@ export function createAskEzyService(
             .map((f) => clip(f, 200))
             .filter(Boolean)
             .slice(0, MAX_FOLLOW_UPS),
+          // A dropped block left text such as "Here are the reasons:" with nothing under it; the panel says so.
+          dropped: Math.min(16, all.length - blocks.length),
         });
         emit({ type: 'answer', answer });
         log.info(
