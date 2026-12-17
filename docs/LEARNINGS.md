@@ -1004,7 +1004,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - To test Windows file code against a folder "being used by another process", spawn a child with that folder as its
   `cwd` (it holds the folder itself open, as an antivirus scan or a shell does); kill it and await its `exit` before
   cleanup, or `rm` fails with EBUSY. Updater helper pieces are exported constants (`WINDOWS_START_INSTALLER`,
-  `WINDOWS_RESTORE_OLD_APP`) so such tests run the real PowerShell.
+  `WINDOWS_RESTORE_OLD_APP`) so such tests run the real PowerShell. To hold a FILE, copy `cmd.exe` into the folder
+  and run it (`ping -n 5 127.0.0.1`), or open it from another PowerShell with `FileShare None`. On the Windows CI
+  runner Defender still holds an `.exe` that just exited: removing its folder right away can fail, so retry the
+  removal and never assert an exact empty leftover list.
 - Measuring a slow tunnel locally: put a proxy that delays every request (and the WebSocket upgrade) in front
   of the server; Chrome throttling does not slow the service worker's own fetches. The fake WhatsApp has no
   photos, so give contacts a photo address in a measurement-only preload. Do not use Playwright `context.route`
