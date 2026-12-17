@@ -46,6 +46,20 @@ export const ReportTotals = z.object({
 });
 export type ReportTotals = z.infer<typeof ReportTotals>;
 
+/**
+ * AI completion rate: whole percent of the AI chats closed in the period that the AI finished alone; null when none
+ * closed. Never rounds to 100 % while the team helped in one, or to 0 % while the AI completed one, so the headline
+ * never contradicts the parts below it. Used by Admin → Reports and by `get_stats` (Ask Ezy, MCP).
+ */
+export function aiCompletionRate(
+  totals: Pick<ReportTotals, 'aiClosed' | 'aiCompleted'>,
+): number | null {
+  const { aiClosed: closed, aiCompleted: done } = totals;
+  if (closed === 0) return null;
+  if (done === closed || done === 0) return done === 0 ? 0 : 100;
+  return Math.min(99, Math.max(1, Math.round((done / closed) * 100)));
+}
+
 export const ReportDay = z.object({
   /** Local `YYYY-MM-DD` in the business time zone. */
   date: z.string(),

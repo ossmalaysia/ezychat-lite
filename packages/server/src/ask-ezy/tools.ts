@@ -367,8 +367,15 @@ export function askEzyTools(deps: AskEzyToolDeps): ToolSet {
     aiSetup: deps.aiSetup,
     send: neverSend,
     manage: neverManage,
-    // No token: the rate limits of the AI-setup tools count per user (a negative id never matches a token).
-    principal: { tokenId: -deps.user.id, user: deps.user, scopes: new Set() },
+    // No token: the rate limits of the AI-setup tools count per user (a negative id never matches a token). An admin
+    // holds `ai:setup` like their MCP token, so `get_stats` adds the AI part (hand-offs per reason); with no scopes
+    // Ezy offered "Show me the recent hand-off reasons" and then could not read them. Only `get_stats` reads it
+    // here: send and resolve go through neverSend/neverManage, and the tool list is filtered by role above.
+    principal: {
+      tokenId: -deps.user.id,
+      user: deps.user,
+      scopes: new Set(isAdmin ? ['ai:setup'] : []),
+    },
   };
   const tools: ToolSet = {};
   const run = async <T>(

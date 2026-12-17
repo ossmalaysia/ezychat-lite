@@ -7,7 +7,7 @@ import type {
   Note,
   User,
 } from '@ezychat/shared';
-import { normalizeNewChatPhone } from '@ezychat/shared';
+import { aiCompletionRate, normalizeNewChatPhone } from '@ezychat/shared';
 import type { AppContext } from '../context.js';
 import { getAuth } from '../auth/guards.js';
 import { AI_TIMEZONE_SETTING, resolveAiTimeZone } from '../ai/prompt.js';
@@ -44,6 +44,17 @@ export interface CustomerStats {
   missedNewCustomers: number;
   /** Open chats the AI handed over where no person has written since. */
   waitingAfterAiHandoff: { count: number; oldestHandoffAt: number | null };
+  /**
+   * The AI completion rate of Admin → Reports: of the direct chats closed in the period where the AI replied, how many
+   * the AI finished alone (no hand-over, no reply from a person) and the whole percent (null when none closed).
+   */
+  aiCompletion: {
+    closedChats: number;
+    completedByAi: number;
+    closedAfterHandoff: number;
+    closedAfterTeamReply: number;
+    ratePercent: number | null;
+  };
 }
 
 /** Counts of one active inbox, in `get_stats` when the reader has more than one. */
@@ -229,6 +240,13 @@ export function createInboxReadPort(ctx: AppContext): InboxReadPort {
         waitingAfterAiHandoff: {
           count: report.waitingAfterHandoff.count,
           oldestHandoffAt: report.waitingAfterHandoff.oldestAt,
+        },
+        aiCompletion: {
+          closedChats: report.totals.aiClosed,
+          completedByAi: report.totals.aiCompleted,
+          closedAfterHandoff: report.totals.aiClosedAfterHandoff,
+          closedAfterTeamReply: report.totals.aiClosedAfterReply,
+          ratePercent: aiCompletionRate(report.totals),
         },
       };
     } catch (err) {

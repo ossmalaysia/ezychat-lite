@@ -433,5 +433,13 @@ describe('AI setup over MCP', () => {
       waitingAfterAiHandoff: { count: 1 },
     });
     expect(typeof stats.customers.waitingAfterAiHandoff.oldestHandoffAt).toBe('string');
+    // The completion rate of Admin → Reports: no AI chat closed yet, so no rate (never a made-up 0 %).
+    expect(stats.customers.aiCompletion).toEqual({
+      closedChats: 0,
+      completedByAi: 0,
+      closedAfterHandoff: 0,
+      closedAfterTeamReply: 0,
+      ratePercent: null,
+    });
   });
 });
