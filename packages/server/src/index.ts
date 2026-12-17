@@ -22,6 +22,7 @@ export {
   type AgentToolInfo,
   type AgentToolsInput,
   type AgentToolsResult,
+  type AgentToolsSender,
   type AiToolCallEvent,
 } from './ai/agent/extension-tools.js';
 export {

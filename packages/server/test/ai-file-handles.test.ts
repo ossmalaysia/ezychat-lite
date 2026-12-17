@@ -136,7 +136,16 @@ async function turn(
   const result = await agentTurnTools(
     t.ctx,
     silentLogger(),
-    { agent: 'sales', agentId, chatJid: jid, signal: controller.signal, ...input },
+    {
+      agent: 'sales',
+      agentId,
+      chatJid: jid,
+      turn: 'live',
+      chatKind: options.group ? 'group' : 'direct',
+      sender: null,
+      signal: controller.signal,
+      ...input,
+    },
     { onFailure: () => {}, ...options },
   );
   open.push(result);

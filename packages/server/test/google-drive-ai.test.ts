@@ -125,7 +125,15 @@ const turn = (chatJid: string | null, record?: SheetRecordContext, lookupsOnly =
   return agentTurnTools(
     t.ctx,
     t.ctx.log,
-    { agent: 'sales', agentId, chatJid, signal: new AbortController().signal },
+    {
+      agent: 'sales',
+      agentId,
+      chatJid,
+      turn: chatJid === null ? 'try' : 'live',
+      chatKind: chatJid === null ? null : 'direct',
+      sender: null,
+      signal: new AbortController().signal,
+    },
     { onFailure, record, lookupsOnly },
   ).then((tools) => ({ ...tools, onFailure }));
 };

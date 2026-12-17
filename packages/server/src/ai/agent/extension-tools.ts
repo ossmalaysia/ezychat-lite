@@ -13,13 +13,27 @@ import { FILE_HANDLE_FIELD_MARKER, type AgentTurnFiles } from './turn-files.js';
  */
 export type AgentKind = 'sales';
 
+/** WhatsApp's identity for the customer in a one-to-one chat. */
+export interface AgentToolsSender {
+  /** The customer's WhatsApp ID in the form `<digits>@lid`, when the chat uses that ID. */
+  lid?: string;
+  /** The customer's phone as `+<digits>`, from the chat address or a single trusted WhatsApp mapping. */
+  phone?: string;
+}
+
 /** What an extension is told about the turn it adds tools to. */
 export interface AgentToolsInput {
   agent: AgentKind;
   /** The AI agent of this turn (`ai_agents.id`); absent only before any agent exists (Try it). */
   agentId?: number;
-  /** The chat being answered; null for Try it (POST /api/ai/try), which has no chat. */
+  /** The chat being answered. Null in Try it and scheduled task previews. */
   chatJid: string | null;
+  /** `live` answers an inbound message, `scheduled` runs or previews a scheduled task, and `try` is Try it. */
+  turn: 'live' | 'scheduled' | 'try';
+  /** Whether the turn has a one-to-one chat or a group chat. Null when the turn has no chat. */
+  chatKind: 'direct' | 'group' | null;
+  /** Identity supplied by WhatsApp for a live or scheduled direct chat. Null when none is available. */
+  sender: AgentToolsSender | null;
   /**
    * Whether this turn may only look things up. `true`: a WhatsApp group answer, a scheduled task,
    * Try it or a preview (no chat). `false`: a live direct-chat reply, where the core also offers
