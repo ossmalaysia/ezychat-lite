@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.104] - 2026-12-18
+
 ### Fixed
 
 - Installing a new version by hand over the background service now stops the service first and starts it again afterwards. Before, the running service could hold the app files, and after the install it stayed stopped until someone started it.
