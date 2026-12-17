@@ -214,6 +214,14 @@ into AGENTS.md.
 - A git worktree must not symlink the whole `node_modules` of the main checkout: `node_modules/@ezychat/*` are relative
   links, so they resolve to the **main checkout's** packages and tests silently run against old shared/server code.
   Make a real `node_modules` folder, link each third-party entry, and link `@ezychat/*` to the worktree's own packages.
+  Also link each workspace's own `node_modules` (`apps/web` holds `@vitejs/plugin-react`, `apps/desktop` holds
+  `electron`), else that package's vitest config fails to load. Symptom of the shortcut: a new shared export is
+  `undefined` and the route answers 500.
+- When Ask Ezy reuses an MCP `ToolDef`, check every `principal.scopes` gate in its `run`: Ezy passes its own
+  principal, and an empty scope set silently drops the scope-gated part (an admin's `get_stats` lost the hand-off
+  reasons, so Ezy offered to show them and then could not).
+- A screenshot with text "cut at the right edge" may only be cropped: measure the panel in a browser (elements whose
+  right edge passes the container, ignoring `sr-only`) before changing a layout.
   Rebase onto `origin/main` before you write a confirmation's `gitRevision`: a rebase rewrites the
   hash of the mock commit, and the recorded revision must exist on the pushed branch. A branch stacked on
   an open PR rewrites it again when the base merges: update the revision after that last rebase.
