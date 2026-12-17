@@ -1774,7 +1774,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A new capability flag in a shared contract must be optional (`z.boolean().optional()`, read as `=== true`):
   a required field, even with a zod default, breaks every typed literal of the type in Enterprise tests and in
   Lite's own (`InboxCapabilities` in `Groups.test.tsx`, `wa-cloud.test.tsx`). Grep tests that pin the whole
-  capabilities object (`toEqual({ qrLink: … })`) and update them in the same change.
+  capabilities object (`toEqual({ qrLink: … })`) and update them in the same change. The same holds for any new
+  response field (`AskEzyAnswer.dropped`): optional, read as `?? 0`; a `.default()` also changed the parse output that
+  `packages/shared`'s own contract test pins, so run `npx vitest run packages/shared` with every contract change.
 
 - A voice note is Ogg/Opus sent with `ptt: true`; pass `seconds` and `waveform` (64 bytes, 0–100)
   yourself or Baileys needs optional music-metadata/audio-decode (`waveform` is missing from its types

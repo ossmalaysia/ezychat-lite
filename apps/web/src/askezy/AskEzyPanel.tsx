@@ -1139,7 +1139,7 @@ function AnswerView({
           </Button>
         </div>
       )}
-      {answer.dropped > 0 && (
+      {(answer.dropped ?? 0) > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="ask-ezy-dropped">
           {t('askEzy.dropped')}
         </p>
