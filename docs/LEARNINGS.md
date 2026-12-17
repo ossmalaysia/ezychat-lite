@@ -219,7 +219,9 @@ into AGENTS.md.
   `undefined` and the route answers 500.
 - When Ask Ezy reuses an MCP `ToolDef`, check every `principal.scopes` gate in its `run`: Ezy passes its own
   principal, and an empty scope set silently drops the scope-gated part (an admin's `get_stats` lost the hand-off
-  reasons, so Ezy offered to show them and then could not).
+  reasons, so Ezy offered to show them and then could not). Count refused Ask Ezy blocks where `block()` refuses them,
+  never as "blocks before minus after": `withSetupRules` adds a missing agent card, so the difference went negative and
+  the answer failed its schema.
 - A screenshot with text "cut at the right edge" may only be cropped: measure the panel in a browser (elements whose
   right edge passes the container, ignoring `sr-only`) before changing a layout.
   Rebase onto `origin/main` before you write a confirmation's `gitRevision`: a rebase rewrites the
