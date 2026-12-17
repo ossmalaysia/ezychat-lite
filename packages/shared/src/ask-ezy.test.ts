@@ -196,7 +196,9 @@ describe('Ask Ezy contract', () => {
       code: 'ai_timeout',
     });
     const answer = { text: 'Hi', blocks: [], steps: [], followUps: [] };
+    // `dropped` is optional: an answer from an older server stays exactly as sent.
     expect(AskEzyAnswer.parse(answer)).toEqual(answer);
+    expect(AskEzyAnswer.parse({ ...answer, dropped: 2 }).dropped).toBe(2);
     expect(AskEzyEvent.safeParse({ type: 'answer', answer: { ...answer, text: '' } }).success).toBe(
       false,
     );

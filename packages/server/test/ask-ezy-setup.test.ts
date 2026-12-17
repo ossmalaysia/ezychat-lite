@@ -474,6 +474,31 @@ async function bothProposed(s: Awaited<ReturnType<typeof setup>>, inboxId: numbe
 }
 
 describe('Ask Ezy sets up agents (several numbers)', { timeout: 30_000 }, () => {
+  it('adds the missing agent card to a task that needs it, and counts nothing as dropped', async () => {
+    const s = await setup({ several: true });
+    let agentPid = '';
+    s.setScript(async (tools) => {
+      const agent = await exec(tools, 'propose_agent', {
+        name: 'Morning greeter',
+        inboxId: 1,
+        purpose: 'Sends scheduled messages only.',
+      });
+      agentPid = String(agent.proposalId);
+      const task = await proposeTask(tools, { agentProposalId: agentPid });
+      // Only the task card: the server adds the agent card it depends on.
+      return {
+        text: 'Here is the plan.',
+        blocks: [{ type: 'task_proposal', json: json({ id: String(task.proposalId) }) }],
+        followUps: [],
+      };
+    });
+    const answer = await ask(s.t, s.adminCookie);
+    expect(blockOf(answer, 'agent_proposal')).toMatchObject({ id: agentPid });
+    expect(blockOf(answer, 'task_proposal')).toMatchObject({ dependsOn: agentPid });
+    // An added card is not a dropped block (the count used to go negative and the answer failed).
+    expect(answer.dropped).toBe(0);
+  });
+
   it('applies both: the agent first (switched off), then its task; Undo removes both', async () => {
     const s = await setup({ several: true });
     const { answer, agentPid, taskPid } = await bothProposed(s);

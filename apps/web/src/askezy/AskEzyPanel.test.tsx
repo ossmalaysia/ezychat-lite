@@ -74,7 +74,7 @@ afterEach(() => {
 
 const answer = (a: Partial<AskEzyAnswer>): AskEzyEvent => ({
   type: 'answer',
-  answer: { text: 'Done.', blocks: [], steps: [], followUps: [], ...a },
+  answer: { text: 'Done.', blocks: [], steps: [], followUps: [], dropped: 0, ...a },
 });
 
 function renderPanel() {
@@ -170,6 +170,21 @@ describe('AskEzyPanel', () => {
       history: [],
       chatJid: null,
     });
+  });
+
+  it('says when part of the answer could not be shown, and stays quiet when nothing was dropped', async () => {
+    replies.push(
+      { events: [answer({ text: 'Here are the AI hand-off reasons:', dropped: 1 })] },
+      { events: [answer({ text: 'All good.' })] },
+    );
+    const user = renderPanel();
+    await openAndAsk(user, 'Show me the recent hand-off reasons');
+    expect((await screen.findByTestId('ask-ezy-dropped')).textContent).toBe(
+      'Part of this answer could not be shown. Ask again or ask in other words.',
+    );
+    await user.type(screen.getByRole('textbox'), 'And now?{Enter}');
+    await screen.findByText('All good.');
+    expect(screen.getAllByTestId('ask-ezy-dropped')).toHaveLength(1);
   });
 
   it('sends the earlier turns with a follow-up question', async () => {

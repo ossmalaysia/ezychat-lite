@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight, BarChart3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { aiCompletionRate } from '@ezychat/shared';
 import type { Inbox, Report, ReportPeriod, ReportTotals } from '@ezychat/shared';
 import { useReport } from '../api/queries';
 import { useVisibleInboxes } from '../inbox/useVisibleInboxes';
@@ -296,15 +297,9 @@ function ReportBody({ report, inbox }: { report: Report; inbox: number | null })
   );
 }
 
-/**
- * Whole percent of closed AI chats the AI completed; null when none closed. Never rounds to 100 % while the team
- * helped in one, or to 0 % while the AI completed one, so the headline never contradicts the parts below it.
- */
+/** Whole percent of closed AI chats the AI completed (shared with `get_stats`, so Ask Ezy says the same number). */
 export function completionRate(totals: ReportTotals): number | null {
-  const { aiClosed: closed, aiCompleted: done } = totals;
-  if (closed === 0) return null;
-  if (done === closed || done === 0) return done === 0 ? 0 : 100;
-  return Math.min(99, Math.max(1, Math.round((done / closed) * 100)));
+  return aiCompletionRate(totals);
 }
 
 /**

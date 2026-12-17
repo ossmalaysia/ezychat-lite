@@ -12,6 +12,7 @@ import { ASK_EZY_PER_MINUTE } from '../src/routes/ask-ezy.js';
 import { modelReadsPictures } from '../src/ai/pictures.js';
 import { textChars } from '../src/ai/agent/assist.js';
 import { TASK_MODELS_KEY } from '../src/ai/task-models.js';
+import { audit } from '../src/db/audit.js';
 import { makeTestApp, type TestApp } from './helpers.js';
 import { authHeaders } from './auth-helpers.js';
 
@@ -208,9 +209,42 @@ describe('Ask Ezy', () => {
       },
     ]);
     expect(answer.steps.map((st) => st.key)).toEqual(['get_stats', 'list_chats']);
+    // The malformed stats block is counted, so the panel can say part of the answer could not be shown.
+    expect(answer.dropped).toBe(1);
     expect(answer.followUps[1]!.length).toBeLessThanOrEqual(200);
+    // Follow-ups are only questions the tools can answer (the hand-off reasons chip that could not be shown).
+    expect(s.seen.calls[0]!.instructions).toContain('Offer only questions your tools can answer');
     // The prompt says who asks and that a team member cannot change the AI.
     expect(s.seen.calls[0]!.instructions).toContain('a team member');
+  });
+
+  it("gives an admin's get_stats the AI hand-off reasons, never a team member's", async () => {
+    const s = await setup();
+    audit(s.t.ctx.db, {
+      userId: null,
+      action: 'ai.handoff',
+      ip: null,
+      meta: { chatJid: JID, assignedTo: null, reason: 'missing_facts' },
+    });
+    let adminStats: { ai?: { handoffsByReason: Record<string, number> } } = {};
+    let memberStats: { ai?: unknown; error?: unknown; customers?: { aiCompletion?: unknown } } = {};
+    s.setScript(async (tools) => {
+      adminStats = (await exec(tools, 'get_stats', { days: 7 })) as typeof adminStats;
+      return { text: 'ok', blocks: [], followUps: [] };
+    });
+    await ask(s.t, s.adminCookie, { question: 'Why does the AI hand over?' });
+    s.setScript(async (tools) => {
+      memberStats = (await exec(tools, 'get_stats', { days: 7 })) as typeof memberStats;
+      return { text: 'ok', blocks: [], followUps: [] };
+    });
+    await ask(s.t, s.agentCookie, { question: 'Why does the AI hand over?' });
+    // Before, Ezy ran get_stats with no scopes: it offered "Show me the recent hand-off reasons" and could not read them.
+    expect(adminStats.ai?.handoffsByReason).toEqual({ missing_facts: 1 });
+    // The member's stats did run (no tool error), only without the admin parts.
+    expect(memberStats.error).toBeUndefined();
+    expect(memberStats.customers).toBeDefined();
+    expect(memberStats.ai).toBeUndefined();
+    expect(memberStats.customers?.aiCompletion).toBeUndefined();
   });
 
   it('drafts a change from edits only, tests saved and draft at once, and proposes it by draftId with the test', async () => {

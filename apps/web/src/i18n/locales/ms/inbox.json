@@ -759,6 +759,7 @@
     "close": "Tutup Tanya Ezy",
     "thinking": "Membaca chat anda…",
     "steps": "Ezy membaca: {{steps}}",
+    "dropped": "Sebahagian jawapan ini tidak dapat dipaparkan. Tanya lagi atau tanya dengan cara lain.",
     "placeholder": "Tanya tentang chat, pelanggan atau ejen AI anda",
     "send": "Hantar",
     "stop": "Henti",

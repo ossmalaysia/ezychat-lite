@@ -763,6 +763,7 @@
     "close": "Close Ask Ezy",
     "thinking": "Reading your chats…",
     "steps": "Ezy read: {{steps}}",
+    "dropped": "Part of this answer could not be shown. Ask again or ask in other words.",
     "placeholder": "Ask about your chats, customers or AI agent",
     "send": "Send",
     "stop": "Stop",

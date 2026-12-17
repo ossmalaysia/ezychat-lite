@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Ask Ezy can now explain why the AI hands chats over and how often it finishes a chat by itself. For an admin it reads the hand-off reasons and the AI completion rate of Reports; before, it offered to show the reasons and then could not. It also offers only follow-up questions it can answer, and says so when part of an answer could not be shown.
+
 ## [0.1.103] - 2026-12-16
 
 ### Added
