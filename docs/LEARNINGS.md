@@ -1561,8 +1561,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   handoff; an unelevated broker records results and relaunches. The Windows rollback (`Restore-OldApp`) empties the
   install folder, then copies the old app back: one file still held by a process ("d3dcompiler_47.dll … being used by
   another process") stops the copy and leaves neither version (an Enterprise 0.1.49 update: `icudtl.dat` and 8 more
-  runtime files missing, service in a crash loop). Never delete before every EzyChat process has exited and the copy
-  can complete. Evidence first: each attempt
+  runtime files missing, service in a crash loop), and the service start inside the rollback's `try` never ran after
+  it. Rule (owner): a failed update never leaves the app unable to start, so the folder holds one complete version
+  (side-folder copy, swap by folder renames, undo on failure) and the service restart is its own step after the
+  rollback, with the version in place. Evidence first: each attempt
   leaves `C:\ProgramData\<id>-updates\<nonce>\` with `state.json`, `helper-error.log` and `rollback-error.log`; list them by time.
 - Password generation requires Web Crypto. Redact credential fields from live logs (deep scrub of objects,
   arrays and Errors) and sanitise historical exports.
