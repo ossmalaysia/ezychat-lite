@@ -1549,6 +1549,12 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `C:\ProgramData\<service id>\service\` that only SYSTEM and Administrators can read, refreshed only by the signed
   installer or the updater. To put a branch on the owner's install, run the signed installer of a release, or use a
   separate Dev Build with its own data.
+- A Windows service in a start/stop loop (Error 1067, WinSW "finished with -2147483645" = `0x80000003`) is a native
+  runtime crash (V8 fatal error, often out of memory), not a JS error. Reproduce from the released installer: unpack
+  it with electron-builder's `7za.exe x <installer>` (the app files come out at once), then run the exact service
+  command, `ELECTRON_RUN_AS_NODE=1 "<app>.exe" "<res>\app.asar\…\server-host.cjs" "<res>\app.asar\dist\server\server.cjs"
+  --data <copy> --mode service`. If it starts on test data, the cause is the client's data or WhatsApp start: get
+  their newest `<data>\logs\*.log` and one foreground start's stderr.
 - Updates require trusted SHA-256 and size, private staging, restricted redirects and a rehash before
   handoff; an unelevated broker records results and relaunches.
 - Password generation requires Web Crypto. Redact credential fields from live logs (deep scrub of objects,
