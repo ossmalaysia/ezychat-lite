@@ -1558,7 +1558,10 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   "Invalid file descriptor to ICU data received" = `icudtl.dat` missing next to the exe (seen after an Enterprise update):
   a broken install, not code; `dir "<install>"` against the installer's file list, then run the installer again.
 - Updates require trusted SHA-256 and size, private staging, restricted redirects and a rehash before
-  handoff; an unelevated broker records results and relaunches.
+  handoff; an unelevated broker records results and relaunches. The Windows helper's success check (installer exit 0
+  and `app.asar.unpacked\dist\package.json` = the version) passes a half-written install: an Enterprise 0.1.49 update
+  left `icudtl.dat` and 8 more runtime files out, deleted the rollback copy and started a looping service. Check the
+  runtime files too, and treat a service that does not stay up as a failed install (roll back).
 - Password generation requires Web Crypto. Redact credential fields from live logs (deep scrub of objects,
   arrays and Errors) and sanitise historical exports.
 - One-time secrets (new access tokens) never become a react-query query or mutation result: the
