@@ -1553,7 +1553,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   runtime crash (V8 fatal error, often out of memory), not a JS error. Reproduce from the released installer: unpack
   it with electron-builder's `7za.exe x <installer>` (the app files come out at once), then run the exact service
   command, `ELECTRON_RUN_AS_NODE=1 "<app>.exe" "<res>\app.asar\…\server-host.cjs" "<res>\app.asar\dist\server\server.cjs"
-  --data <copy> --mode service`. If it starts on test data, the cause is the client's data or WhatsApp start: get
+--data <copy> --mode service`. If it starts on test data, the cause is the client's data or WhatsApp start: get
   their newest `<data>\logs\*.log` and one foreground start's stderr.
 - Updates require trusted SHA-256 and size, private staging, restricted redirects and a rehash before
   handoff; an unelevated broker records results and relaunches.
