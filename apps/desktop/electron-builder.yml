@@ -85,6 +85,9 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: EzyChat Lite
   deleteAppDataOnUninstall: false
+  # Stops a running background service before the files are replaced and starts it after a manual install;
+  # silent installs (the in-app update helper) are left alone. See build/installer.nsh.
+  include: build/installer.nsh
 
 mac:
   icon: build/icon.png
