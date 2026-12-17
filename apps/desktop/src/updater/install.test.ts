@@ -188,7 +188,19 @@ describe('Windows update helper safety', () => {
     );
     expect(rollback).not.toContain('Remove-Item -LiteralPath $installDir');
     expect(script).toContain(WINDOWS_RESTORE_OLD_APP);
-    expect(script).toContain('Copy-Item -Destination $InstallDir -Recurse -Force');
+    // The rollback waits for every program in the folder to exit, copies the old files back first and removes the
+    // new-only files last, so a failed copy never leaves an empty folder (an Enterprise 0.1.49 update did).
+    expect(script).not.toContain('Copy-Item -Destination $InstallDir -Recurse -Force');
+    const restore = WINDOWS_RESTORE_OLD_APP.slice(
+      WINDOWS_RESTORE_OLD_APP.indexOf('function Restore-OldApp'),
+    );
+    expect(restore.indexOf('Wait-InstallProcesses $InstallDir')).toBeLessThan(
+      restore.indexOf('Copy-WithRetry'),
+    );
+    expect(restore.indexOf('Copy-WithRetry')).toBeLessThan(restore.indexOf('Remove-Item'));
+    expect(rollback.indexOf("WaitForStatus('Stopped'")).toBeLessThan(
+      rollback.indexOf('Restore-OldApp $installDir $backup'),
+    );
     // A blocked installer start replaced nothing: no rollback, a clear message instead.
     expect(script).toContain('$installerBlocked = $true; throw');
     expect(script).toContain('blocked from starting, often by antivirus software');
@@ -436,6 +448,89 @@ describe.skipIf(process.platform !== 'win32')('isolated native PowerShell and ha
       expect(await readFile(join(installDir, 'App.exe'), 'utf8')).toBe('old app');
       expect(await readFile(join(installDir, 'resources', 'app.asar'), 'utf8')).toBe('old');
       expect(existsSync(join(installDir, 'half-new.txt'))).toBe(false);
+    } finally {
+      const exited = new Promise((resolve) => holder.once('exit', resolve));
+      holder.kill();
+      await exited;
+    }
+  }, 60_000);
+
+  it('waits for a program that runs from the install folder before it restores the files it holds', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ezychat-rollback-running-'));
+    directories.push(dir);
+    const installDir = join(dir, 'app');
+    const backup = join(dir, 'old-app');
+    await mkdir(installDir, { recursive: true });
+    await mkdir(backup, { recursive: true });
+    // A copy of cmd.exe started from the install folder holds its own file for a few seconds, like the replacement
+    // service's runtime while the service wrapper stops it.
+    const runtime = join(installDir, 'runtime.exe');
+    await writeFile(
+      runtime,
+      await readFile(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe')),
+    );
+    await writeFile(join(backup, 'runtime.exe'), 'old runtime');
+    await writeFile(join(installDir, 'new-only.dll'), 'new');
+    const holder = spawn(runtime, ['/c', 'ping -n 5 127.0.0.1 > nul'], {
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    const exited = new Promise((resolve) => holder.once('exit', resolve));
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await runPowerShell(
+        dir,
+        [
+          WINDOWS_RESTORE_OLD_APP,
+          `Restore-OldApp '${installDir.replace(/'/g, "''")}' '${backup.replace(/'/g, "''")}'`,
+        ].join('\r\n'),
+      );
+      expect(await readFile(runtime, 'utf8')).toBe('old runtime');
+      expect(existsSync(join(installDir, 'new-only.dll'))).toBe(false);
+      await exited;
+    } finally {
+      holder.kill();
+    }
+  }, 60_000);
+
+  it('removes nothing when an old file cannot be copied back', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ezychat-rollback-locked-'));
+    directories.push(dir);
+    const installDir = join(dir, 'app');
+    const backup = join(dir, 'old-app');
+    await mkdir(installDir, { recursive: true });
+    await mkdir(backup, { recursive: true });
+    const locked = join(installDir, 'locked.dll');
+    await writeFile(locked, 'new');
+    await writeFile(join(installDir, 'new-only.dll'), 'new');
+    await writeFile(join(backup, 'locked.dll'), 'old');
+    await writeFile(join(backup, 'App.exe'), 'old app');
+    // A program outside the install folder holds the file with no sharing, as an antivirus scan can.
+    const ready = join(dir, 'locked.ready');
+    const holder = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        `$s = [IO.File]::Open('${locked.replace(/'/g, "''")}', 'Open', 'ReadWrite', 'None'); Set-Content -LiteralPath '${ready.replace(/'/g, "''")}' 1; Start-Sleep -Seconds 30; $s.Close()`,
+      ],
+      { windowsHide: true, stdio: 'ignore' },
+    );
+    try {
+      for (let i = 0; i < 60 && !existsSync(ready); i++)
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      await expect(
+        runPowerShell(
+          dir,
+          [
+            WINDOWS_RESTORE_OLD_APP,
+            `Restore-OldApp '${installDir.replace(/'/g, "''")}' '${backup.replace(/'/g, "''")}'`,
+          ].join('\r\n'),
+        ),
+      ).rejects.toThrow();
+      // The failed copy left the new files in place: the app is still the version that was there.
+      expect(existsSync(join(installDir, 'new-only.dll'))).toBe(true);
+      expect(existsSync(locked)).toBe(true);
     } finally {
       const exited = new Promise((resolve) => holder.once('exit', resolve));
       holder.kill();

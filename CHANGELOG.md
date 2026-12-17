@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed update on Windows can no longer break the app. When an update did not start correctly, putting the previous version back could stop half way if a file was still in use, and leave the background service unable to start. It now waits until nothing uses the app's files and copies the previous version back first; if it still cannot, it leaves the files as they were.
+
 ## [0.1.103] - 2026-12-16
 
 ### Added

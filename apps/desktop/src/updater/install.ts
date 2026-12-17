@@ -97,15 +97,48 @@ export const WINDOWS_START_INSTALLER: readonly string[] = [
 ];
 
 /**
- * Puts the previous app back from the rollback copy. It empties the install folder but never removes the folder
- * itself: another program (an antivirus scan, a shell) may hold it open, and removing it once failed after every
- * file was gone, which left Program Files empty. The copy-back always runs.
+ * Puts the previous app back from the rollback copy, never deleting before it can finish:
+ * 1. it waits until no process runs from the install folder (the replacement service's runtime, restarted by the
+ *    service wrapper, held `d3dcompiler_47.dll`, and emptying the folder before that copy failed left neither
+ *    version: a crash-looping service). It never kills a process (day updates leave people's windows alone): a
+ *    process still running after 60 s ends the rollback with nothing removed;
+ * 2. the old files are copied over the folder, each with up to 5 tries (an antivirus scan holds a file briefly);
+ * 3. only after every old file is back are the files the old version does not have removed.
+ * The folder itself is never removed: another program (an antivirus scan, a shell) may hold it open.
  */
 export const WINDOWS_RESTORE_OLD_APP = [
+  'function Wait-InstallProcesses([string]$InstallDir) {',
+  '  $root = [IO.Path]::GetFullPath($InstallDir).TrimEnd([char]92) + [char]92',
+  '  $deadline = [DateTime]::UtcNow.AddSeconds(60)',
+  '  do {',
+  '    $running = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) })',
+  '    if ($running.Count -eq 0) { return }',
+  '    Start-Sleep -Milliseconds 500',
+  '  } while ([DateTime]::UtcNow -lt $deadline)',
+  '  throw "A program in the install folder is still running. Nothing was removed."',
+  '}',
+  'function Copy-WithRetry([string]$From, [string]$To) {',
+  '  for ($try = 1; ; $try++) {',
+  '    try { [IO.File]::Copy($From, $To, $true); return }',
+  '    catch { if ($try -ge 5) { throw }; Start-Sleep -Seconds 1 }',
+  '  }',
+  '}',
   'function Restore-OldApp([string]$InstallDir, [string]$Backup) {',
   '  if (-not (Test-Path -LiteralPath $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir | Out-Null }',
-  '  Get-ChildItem -LiteralPath $InstallDir -Force | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Continue }',
-  '  Get-ChildItem -LiteralPath $Backup -Force | Copy-Item -Destination $InstallDir -Recurse -Force',
+  '  Wait-InstallProcesses $InstallDir',
+  '  $from = [IO.Path]::GetFullPath($Backup).TrimEnd([char]92) + [char]92',
+  '  $to = [IO.Path]::GetFullPath($InstallDir).TrimEnd([char]92) + [char]92',
+  "  $keep = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)",
+  '  foreach ($file in @(Get-ChildItem -LiteralPath $Backup -Recurse -Force -File)) {',
+  '    $relative = $file.FullName.Substring($from.Length); [void]$keep.Add($relative)',
+  '    $target = $to + $relative',
+  '    $folder = [IO.Path]::GetDirectoryName($target)',
+  '    if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }',
+  '    Copy-WithRetry $file.FullName $target',
+  '  }',
+  '  foreach ($file in @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File)) {',
+  '    if (-not $keep.Contains($file.FullName.Substring($to.Length))) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Continue }',
+  '  }',
   '}',
 ].join('\r\n');
 
@@ -615,7 +648,10 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `  if ($safeStage) { ($_ | Out-String) | Out-File -LiteralPath (Join-Path $stage 'helper-error.log') -Encoding utf8 }`,
       `  try {`,
       `    if ($replacementStarted -and $backupReady) {`,
-      `      if ($installedService) { Stop-Service -Name '${SERVICE_ID}' -ErrorAction SilentlyContinue }`,
+      `      if ($installedService) {`,
+      `        Stop-Service -Name '${SERVICE_ID}' -ErrorAction SilentlyContinue`,
+      `        try { (Get-Service -Name '${SERVICE_ID}').WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30)) } catch { }`,
+      `      }`,
       `      $resolved = [IO.Path]::GetFullPath($installDir)`,
       `      if ($resolved -ne [IO.Path]::GetDirectoryName($appExe) -or -not (Test-Path -LiteralPath $backup)) { throw 'Unsafe rollback target' }`,
       `      if (Test-Path -LiteralPath $installDir) {`,

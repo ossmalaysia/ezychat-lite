@@ -861,7 +861,9 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   Windows; use a root-owned copy without ordinary-user write permissions or ACLs on macOS.
 - Managed updates accept no renderer paths or URLs. Require trusted release digest/size, reverify
   protected staging, prepare rollback before stopping the host, and relaunch through an unelevated
-  broker. Do not use service removal/data migration as an update operation.
+  broker. Do not use service removal/data migration as an update operation. A rollback removes nothing before
+  every process of the install folder has exited (it waits, never kills in a day update) and every old file is copied
+  back (`Restore-OldApp`); a failed copy leaves the folder as it was.
 - Password generation requires cryptographic randomness. Redact credential fields from live logs
   and historical support exports; never export unexamined non-JSON records.
 - Push endpoints are restricted to known push-service hosts (SSRF guard).
