@@ -1561,7 +1561,8 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   handoff; an unelevated broker records results and relaunches. The Windows helper's success check (installer exit 0
   and `app.asar.unpacked\dist\package.json` = the version) passes a half-written install: an Enterprise 0.1.49 update
   left `icudtl.dat` and 8 more runtime files out, deleted the rollback copy and started a looping service. Check the
-  runtime files too, and treat a service that does not stay up as a failed install (roll back).
+  runtime files too, and treat a service that does not stay up as a failed install (roll back). Evidence first: each attempt
+  leaves `C:ProgramData<id>-updates<nonce>` with `state.json`, `helper-error.log` and `rollback-error.log`; list them by time.
 - Password generation requires Web Crypto. Redact credential fields from live logs (deep scrub of objects,
   arrays and Errors) and sanitise historical exports.
 - One-time secrets (new access tokens) never become a react-query query or mutation result: the
