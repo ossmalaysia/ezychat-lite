@@ -989,6 +989,12 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 - Run `prettier --write` only on the files you changed (`git diff --name-only origin/main`), never on a folder glob:
   many files on `main` are not Prettier-clean, and a glob drags unrelated reformatting into the PR.
+- `powershell -Command "…"` exits 1 after any `-ErrorAction SilentlyContinue` error (a `Get-Service` of a service that
+  does not exist), even when the script did nothing wrong: end a command whose exit code is logged (NSIS `ExecToLog`)
+  with `; exit 0`, and dry-run it with a missing service name before shipping.
+- "I can't see feature X in version N": fetch the served `/` of that install, search its JS for X's text or field,
+  then read X's show condition in the code before suspecting the release (the "Can manage AI agents" tick shows only
+  for a Team member with whole inboxes).
 - PowerShell does not wait for a GUI-subsystem program (Electron, also with `ELECTRON_RUN_AS_NODE=1`) called with
   `&`, and leaves `$LASTEXITCODE` unset, so its output and exit code are lost: pipe the call (`& $exe … | Write-Output`)
   and test the generated script with the real Electron binary (`windows.test.ts`). A test that sets `$LASTEXITCODE`
