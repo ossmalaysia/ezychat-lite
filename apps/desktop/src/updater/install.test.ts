@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
 import {
@@ -188,11 +188,37 @@ describe('Windows update helper safety', () => {
     );
     expect(rollback).not.toContain('Remove-Item -LiteralPath $installDir');
     expect(script).toContain(WINDOWS_RESTORE_OLD_APP);
-    expect(script).toContain('Copy-Item -Destination $InstallDir -Recurse -Force');
+    // The rollback waits for every program in the folder to exit, copies the old files back first and removes the
+    // new-only files last, so a failed copy never leaves an empty folder (an Enterprise 0.1.49 update did).
+    expect(script).not.toContain('Copy-Item -Destination $InstallDir -Recurse -Force');
+    const restore = WINDOWS_RESTORE_OLD_APP.slice(
+      WINDOWS_RESTORE_OLD_APP.indexOf('function Restore-OldApp'),
+    );
+    expect(restore.indexOf('Wait-InstallProcesses $InstallDir')).toBeLessThan(
+      restore.indexOf('Copy-Tree $Backup $side'),
+    );
+    expect(restore.indexOf('Copy-Tree $Backup $side')).toBeLessThan(
+      restore.indexOf('[IO.Directory]::Move($InstallDir, $failed)'),
+    );
+    expect(restore.indexOf('Test-AllWritable $InstallDir')).toBeLessThan(
+      restore.indexOf('Remove-Item'),
+    );
+    expect(rollback.indexOf("WaitForStatus('Stopped'")).toBeLessThan(
+      rollback.indexOf('Restore-OldApp $installDir $backup'),
+    );
+    // The service starts again after the rollback step in every case, outside its try/catch, with the version
+    // that is really in place.
+    expect(rollback.indexOf("'rollback-error.log'")).toBeLessThan(
+      rollback.indexOf('Start-InboxService $runningVersion'),
+    );
+    expect(rollback).toContain(
+      'if ($replacementStarted -and -not $restored) { $version } else { $originalVersion }',
+    );
     // A blocked installer start replaced nothing: no rollback, a clear message instead.
     expect(script).toContain('$installerBlocked = $true; throw');
     expect(script).toContain('blocked from starting, often by antivirus software');
-    expect(script).toContain('Start-InboxService $originalVersion');
+    // Nothing replaced ($replacementStarted false) starts the original version again.
+    expect(script).toContain('try { Start-InboxService $runningVersion }');
     expect(script.indexOf("@('old-app', 'private')")).toBeGreaterThan(
       script.indexOf('Start-InboxService $version'),
     );
@@ -436,6 +462,95 @@ describe.skipIf(process.platform !== 'win32')('isolated native PowerShell and ha
       expect(await readFile(join(installDir, 'App.exe'), 'utf8')).toBe('old app');
       expect(await readFile(join(installDir, 'resources', 'app.asar'), 'utf8')).toBe('old');
       expect(existsSync(join(installDir, 'half-new.txt'))).toBe(false);
+    } finally {
+      const exited = new Promise((resolve) => holder.once('exit', resolve));
+      holder.kill();
+      await exited;
+    }
+  }, 60_000);
+
+  it('waits for a program that runs from the install folder before it restores the files it holds', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ezychat-rollback-running-'));
+    directories.push(dir);
+    const installDir = join(dir, 'app');
+    const backup = join(dir, 'old-app');
+    await mkdir(installDir, { recursive: true });
+    await mkdir(backup, { recursive: true });
+    // A copy of cmd.exe started from the install folder holds its own file for a few seconds, like the replacement
+    // service's runtime while the service wrapper stops it.
+    const runtime = join(installDir, 'runtime.exe');
+    await writeFile(
+      runtime,
+      await readFile(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe')),
+    );
+    await writeFile(join(backup, 'runtime.exe'), 'old runtime');
+    await writeFile(join(installDir, 'new-only.dll'), 'new');
+    const holder = spawn(runtime, ['/c', 'ping -n 5 127.0.0.1 > nul'], {
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    const exited = new Promise((resolve) => holder.once('exit', resolve));
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await runPowerShell(
+        dir,
+        [
+          WINDOWS_RESTORE_OLD_APP,
+          `Restore-OldApp '${installDir.replace(/'/g, "''")}' '${backup.replace(/'/g, "''")}'`,
+        ].join('\r\n'),
+      );
+      expect(await readFile(runtime, 'utf8')).toBe('old runtime');
+      expect(existsSync(join(installDir, 'new-only.dll'))).toBe(false);
+      // The side folder never stays. The replaced folder is removed too, unless an antivirus still holds the program
+      // that just ran (seen on the Windows CI runner): that leftover is harmless and never the install folder.
+      const leftovers = (await readdir(dir)).filter((name) => name.startsWith('app.'));
+      expect(leftovers.filter((name) => !/^app\.failed-\d{14}$/.test(name))).toEqual([]);
+      await exited;
+    } finally {
+      holder.kill();
+    }
+  }, 60_000);
+
+  it('removes nothing when an old file cannot be copied back', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ezychat-rollback-locked-'));
+    directories.push(dir);
+    const installDir = join(dir, 'app');
+    const backup = join(dir, 'old-app');
+    await mkdir(installDir, { recursive: true });
+    await mkdir(backup, { recursive: true });
+    const locked = join(installDir, 'locked.dll');
+    await writeFile(locked, 'new');
+    await writeFile(join(installDir, 'new-only.dll'), 'new');
+    await writeFile(join(backup, 'locked.dll'), 'old');
+    await writeFile(join(backup, 'App.exe'), 'old app');
+    // A program outside the install folder holds the file with no sharing, as an antivirus scan can.
+    const ready = join(dir, 'locked.ready');
+    const holder = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        `$s = [IO.File]::Open('${locked.replace(/'/g, "''")}', 'Open', 'ReadWrite', 'None'); Set-Content -LiteralPath '${ready.replace(/'/g, "''")}' 1; Start-Sleep -Seconds 30; $s.Close()`,
+      ],
+      { windowsHide: true, stdio: 'ignore' },
+    );
+    try {
+      for (let i = 0; i < 60 && !existsSync(ready); i++)
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      await expect(
+        runPowerShell(
+          dir,
+          [
+            WINDOWS_RESTORE_OLD_APP,
+            `Restore-OldApp '${installDir.replace(/'/g, "''")}' '${backup.replace(/'/g, "''")}'`,
+          ].join('\r\n'),
+        ),
+      ).rejects.toThrow();
+      // Nothing changed: the folder still holds the complete version that was there, and no side folder is left.
+      expect(existsSync(join(installDir, 'new-only.dll'))).toBe(true);
+      expect(existsSync(locked)).toBe(true);
+      expect(existsSync(join(installDir, 'App.exe'))).toBe(false);
+      expect((await readdir(dir)).filter((name) => name.startsWith('app.'))).toEqual([]);
     } finally {
       const exited = new Promise((resolve) => holder.once('exit', resolve));
       holder.kill();
