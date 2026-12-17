@@ -97,14 +97,18 @@ export const WINDOWS_START_INSTALLER: readonly string[] = [
 ];
 
 /**
- * Puts the previous app back from the rollback copy, never deleting before it can finish:
- * 1. it waits until no process runs from the install folder (the replacement service's runtime, restarted by the
- *    service wrapper, held `d3dcompiler_47.dll`, and emptying the folder before that copy failed left neither
- *    version: a crash-looping service). It never kills a process (day updates leave people's windows alone): a
- *    process still running after 60 s ends the rollback with nothing removed;
- * 2. the old files are copied over the folder, each with up to 5 tries (an antivirus scan holds a file briefly);
- * 3. only after every old file is back are the files the old version does not have removed.
- * The folder itself is never removed: another program (an antivirus scan, a shell) may hold it open.
+ * Puts the previous app back from the rollback copy so that the install folder always holds ONE complete version
+ * (an Enterprise 0.1.49 rollback emptied the folder, then failed on a held `d3dcompiler_47.dll` and left neither
+ * version: a crash-looping service):
+ * 1. it waits until no process runs from the install folder; it never kills one (day updates leave people's windows
+ *    alone), and one still running after 60 s ends the rollback with nothing changed;
+ * 2. the old app is copied into a side folder (`<install>.restore`), each file with up to 5 tries; a failed copy
+ *    removes only the side folder;
+ * 3. two folder renames swap it in (`<install>` → `<install>.failed-<time>`, side → `<install>`); a rename either
+ *    happens whole or not at all, and a failed second rename puts the first back;
+ * 4. when the folder itself is held open (a shell or scan with it as current folder, so it cannot be renamed), the
+ *    old files are copied in place, but only after every file in it was opened for writing; else nothing changes.
+ * The helper starts the service again afterwards in every case, with whichever complete version is in place.
  */
 export const WINDOWS_RESTORE_OLD_APP = [
   'function Wait-InstallProcesses([string]$InstallDir) {',
@@ -115,7 +119,7 @@ export const WINDOWS_RESTORE_OLD_APP = [
   '    if ($running.Count -eq 0) { return }',
   '    Start-Sleep -Milliseconds 500',
   '  } while ([DateTime]::UtcNow -lt $deadline)',
-  '  throw "A program in the install folder is still running. Nothing was removed."',
+  '  throw "A program in the install folder is still running. Nothing was changed."',
   '}',
   'function Copy-WithRetry([string]$From, [string]$To) {',
   '  for ($try = 1; ; $try++) {',
@@ -123,22 +127,54 @@ export const WINDOWS_RESTORE_OLD_APP = [
   '    catch { if ($try -ge 5) { throw }; Start-Sleep -Seconds 1 }',
   '  }',
   '}',
-  'function Restore-OldApp([string]$InstallDir, [string]$Backup) {',
-  '  if (-not (Test-Path -LiteralPath $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir | Out-Null }',
-  '  Wait-InstallProcesses $InstallDir',
-  '  $from = [IO.Path]::GetFullPath($Backup).TrimEnd([char]92) + [char]92',
-  '  $to = [IO.Path]::GetFullPath($InstallDir).TrimEnd([char]92) + [char]92',
-  "  $keep = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)",
-  '  foreach ($file in @(Get-ChildItem -LiteralPath $Backup -Recurse -Force -File)) {',
-  '    $relative = $file.FullName.Substring($from.Length); [void]$keep.Add($relative)',
-  '    $target = $to + $relative',
+  'function Copy-Tree([string]$From, [string]$To) {',
+  '  $src = [IO.Path]::GetFullPath($From).TrimEnd([char]92) + [char]92',
+  '  $dst = [IO.Path]::GetFullPath($To).TrimEnd([char]92) + [char]92',
+  '  if (-not (Test-Path -LiteralPath $dst)) { New-Item -ItemType Directory -Path $dst -Force | Out-Null }',
+  '  foreach ($file in @(Get-ChildItem -LiteralPath $From -Recurse -Force -File)) {',
+  '    $target = $dst + $file.FullName.Substring($src.Length)',
   '    $folder = [IO.Path]::GetDirectoryName($target)',
   '    if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }',
   '    Copy-WithRetry $file.FullName $target',
   '  }',
+  '}',
+  'function Remove-RestoreFolder([string]$Path) {',
+  '  if (-not (Test-Path -LiteralPath $Path)) { return }',
+  '  if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unsafe restore folder link" }',
+  '  Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue',
+  '}',
+  'function Test-AllWritable([string]$Dir) {',
+  '  foreach ($file in @(Get-ChildItem -LiteralPath $Dir -Recurse -Force -File)) {',
+  '    try { $stream = [IO.File]::Open($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None); $stream.Close() }',
+  '    catch { return $false }',
+  '  }',
+  '  return $true',
+  '}',
+  'function Restore-OldApp([string]$InstallDir, [string]$Backup) {',
+  '  $InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd([char]92)',
+  '  if (-not (Test-Path -LiteralPath $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir | Out-Null }',
+  '  Wait-InstallProcesses $InstallDir',
+  '  $side = $InstallDir + ".restore"',
+  '  Remove-RestoreFolder $side',
+  '  try { Copy-Tree $Backup $side } catch { Remove-RestoreFolder $side; throw }',
+  '  $failed = $InstallDir + ".failed-" + [DateTime]::UtcNow.ToString("yyyyMMddHHmmss")',
+  '  $moved = $false',
+  '  try { [IO.Directory]::Move($InstallDir, $failed); $moved = $true } catch { }',
+  '  if ($moved) {',
+  '    try { [IO.Directory]::Move($side, $InstallDir) } catch { [IO.Directory]::Move($failed, $InstallDir); Remove-RestoreFolder $side; throw }',
+  '    Remove-RestoreFolder $failed',
+  '    return',
+  '  }',
+  '  if (-not (Test-AllWritable $InstallDir)) { Remove-RestoreFolder $side; throw "A file of the install folder is in use. Nothing was changed." }',
+  '  $from = $side + [char]92',
+  '  $to = $InstallDir + [char]92',
+  "  $keep = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)",
+  '  foreach ($file in @(Get-ChildItem -LiteralPath $side -Recurse -Force -File)) { [void]$keep.Add($file.FullName.Substring($from.Length)) }',
+  '  Copy-Tree $side $InstallDir',
   '  foreach ($file in @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File)) {',
   '    if (-not $keep.Contains($file.FullName.Substring($to.Length))) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Continue }',
   '  }',
+  '  Remove-RestoreFolder $side',
   '}',
 ].join('\r\n');
 
@@ -660,10 +696,15 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `      Restore-OldApp $installDir $backup`,
       `      Assert-ProtectedRuntime $appExe; $restored = $true`,
       `    }`,
-      `    if ($accepted -and $installedService) { Start-InboxService $originalVersion }`,
       `  } catch { if ($safeStage) { ($_ | Out-String) | Out-File -LiteralPath (Join-Path $stage 'rollback-error.log') -Encoding utf8 } }`,
+      // The service starts again in every case: a rollback that could not finish left the new version complete
+      // (Restore-OldApp never leaves a mix), so that one is started rather than leaving the inbox offline.
+      `  if ($accepted -and $installedService) {`,
+      `    $runningVersion = if ($replacementStarted -and -not $restored) { $version } else { $originalVersion }`,
+      `    try { Start-InboxService $runningVersion } catch { if ($safeStage) { ($_ | Out-String) | Out-File -LiteralPath (Join-Path $stage 'service-start-error.log') -Encoding utf8 } }`,
+      `  }`,
       `  if ($safeStage) {`,
-      `    $message = if ($installerBlocked) { 'The update installer was blocked from starting, often by antivirus software. Your app was not changed and its service was restarted.' } elseif ($replacementStarted -and -not $restored) { 'Update failed and automatic recovery could not finish. Keep the rollback copy and check Status & Service.' } elseif ($accepted) { 'Update failed. The previous app was retained or restored and its service restart was attempted.' } else { 'The update could not be prepared. Your running app and service were not changed.' }`,
+      `    $message = if ($installerBlocked) { 'The update installer was blocked from starting, often by antivirus software. Your app was not changed and its service was restarted.' } elseif ($replacementStarted -and -not $restored) { 'Update could not be checked and the previous version could not be put back, so the new version was kept and its service started. Check Status & Service.' } elseif ($accepted) { 'Update failed. The previous app was retained or restored and its service restart was attempted.' } else { 'The update could not be prepared. Your running app and service were not changed.' }`,
       `    Write-State 'error' $message`,
       `  }`,
       ...nightOnly([`  if ($accepted) { Start-AppForOwners $owners }`]),
