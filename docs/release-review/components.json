@@ -258,6 +258,12 @@
       "realTest": "packaged install"
     },
     {
+      "glob": "apps/desktop/build/*.nsh",
+      "tier": "critical",
+      "name": "Installer hooks (run elevated, stop and start the service)",
+      "realTest": "packaged install"
+    },
+    {
       "glob": "apps/desktop/src/update*",
       "tier": "critical",
       "name": "Updater",

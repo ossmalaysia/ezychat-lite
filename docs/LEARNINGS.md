@@ -484,6 +484,11 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
   or `MERGE OK` risk:auto/pipeline). The hook matches Bash text, so even a heredoc that merely contains the command is
   refused: write such text with Edit/Write. The gate's own files are `security: true` in `components.json`, so changing
   them is always `risk:human`; never weaken the hook or its map entries to reach `MERGE OK`.
+- A new kind of file falls to the release review's catch-all tier (`apps/desktop/**` = noncore "App files") unless
+  `docs/release-review/components.json` names it: the elevated installer hooks (`apps/desktop/build/*.nsh`, stop and
+  start the service) scored `risk:auto`. When a change adds a file outside the mapped globs, check its tier with
+  `classifyFile` (`scripts/review/components.mjs`) and map it in the same PR. The GitHub MCP merge's `expectedHeadSha`
+  is the full 40 characters too.
 - `gh pr merge --match-head-commit` takes the full 40-character SHA only (a short one fails "Could not coerce …
   to GitObjectID"): pass `gh pr view <n> --json headRefOid --jq .headRefOid`, the head the merge check scored.
 - Many open PRs on this repo (squash only, branches must be up to date): one PR at a time costs a full CI run per merge.
