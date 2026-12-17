@@ -1554,7 +1554,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   it with electron-builder's `7za.exe x <installer>` (the app files come out at once), then run the exact service
   command, `ELECTRON_RUN_AS_NODE=1 "<app>.exe" "<res>\app.asar\…\server-host.cjs" "<res>\app.asar\dist\server\server.cjs"
 --data <copy> --mode service`. If it starts on test data, the cause is the client's data or WhatsApp start: get
-  their newest `<data>\logs\*.log` and one foreground start's stderr.
+  their newest `<data>\logs\*.log` and one foreground start's stderr. A crash with no last log line and stderr
+  "Invalid file descriptor to ICU data received" = `icudtl.dat` missing next to the exe (seen after an Enterprise update):
+  a broken install, not code; `dir "<install>"` against the installer's file list, then run the installer again.
 - Updates require trusted SHA-256 and size, private staging, restricted redirects and a rehash before
   handoff; an unelevated broker records results and relaunches.
 - Password generation requires Web Crypto. Redact credential fields from live logs (deep scrub of objects,
