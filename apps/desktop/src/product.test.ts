@@ -62,6 +62,25 @@ describe('LITE_PRODUCT upgrade contracts', () => {
     expect(value('shortcutName')).toBe(LITE_PRODUCT.productName);
   });
 
+  it('installer hooks stop and restart the background service, except for silent update installs', () => {
+    const yml = readFileSync(join(desktop, 'electron-builder.yml'), 'utf8');
+    expect(yml).toMatch(/^\s*include: build\/installer\.nsh$/m);
+    const nsh = readFileSync(join(desktop, 'build', 'installer.nsh'), 'utf8');
+    expect(nsh).toContain(`!define EZYCHAT_SERVICE_ID "${LITE_PRODUCT.serviceId}"`);
+    const init = nsh.slice(nsh.indexOf('!macro customInit'), nsh.indexOf('!macroend'));
+    const install = nsh.slice(nsh.indexOf('!macro customInstall'));
+    // A silent install is the update helper's: it stops, checks, starts and rolls back the service itself.
+    expect(init).toContain('IfSilent ezychat_init_done');
+    expect(install).toContain('IfSilent ezychat_install_done');
+    expect(init).toContain('Stop-Service -Name ${EZYCHAT_SERVICE_ID}');
+    expect(init).toContain('WaitForStatus([ServiceProcess.ServiceControllerStatus]::Stopped');
+    expect(install).toContain('Start-Service -Name ${EZYCHAT_SERVICE_ID}');
+    // Only an installed service is touched (a first install has none).
+    expect(install).toContain(
+      'if (Get-Service -Name ${EZYCHAT_SERVICE_ID} -ErrorAction SilentlyContinue)',
+    );
+  });
+
   it('matches package.json productName (Electron app name)', () => {
     const pkg = JSON.parse(readFileSync(join(desktop, 'package.json'), 'utf8')) as {
       productName: string;
