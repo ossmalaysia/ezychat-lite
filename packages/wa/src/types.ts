@@ -253,6 +253,12 @@ export interface WaMessageStatusUpdate {
   error?: string;
 }
 
+/** A contact's live state, from WhatsApp's presence updates (owner decision 2026-12-14, open chat only). */
+export interface WaPresence {
+  chatJid: string;
+  state: 'composing' | 'recording' | 'paused' | 'available' | 'unavailable';
+}
+
 export interface WaAdapterEvents {
   status: [WaStatus];
   message: [WaIncomingMessage, { source: 'live' | 'history' }];
@@ -268,6 +274,11 @@ export interface WaAdapterEvents {
   contactAliases: [WaContactAlias[]];
   /** A group's members or settings changed; cached member lists for it are stale. */
   groupChanged: [{ groupJid: string }];
+  /**
+   * A followed contact's state (`watchPresence`): typing, recording a voice note, stopped (paused), online or offline.
+   * WhatsApp sends these only to a number that is online and follows that contact.
+   */
+  presence: [WaPresence];
   /** A live message from someone else that could not become an inbox message (diagnostics only). */
   messageDropped: [WaDroppedMessage];
 }
@@ -560,6 +571,13 @@ export interface WaAdapter {
   deleteForMe?(chatJid: string, target: WaMessageTarget, timestamp: number): Promise<void>;
   markRead(chatJid: string, messageIds: string[]): Promise<void>;
   sendPresence(chatJid: string, presence: 'composing' | 'paused'): Promise<void>;
+  /**
+   * Follow the typing of these direct chats only (owner decision 2026-12-14: the chats a teammate has open). A non-empty
+   * list marks the number online (WhatsApp sends typing only then) and follows each new contact once; an empty list
+   * marks it offline again, so the phone gets its notifications back. Throws WaUnavailableError offline. Optional: an
+   * adapter without it (e.g. the Business API) never shows a customer's typing.
+   */
+  watchPresence?(chatJids: string[]): Promise<void>;
   /** re-download by id if still cached, else with the message's stored `media.ref` */
   downloadMedia(messageId: string, ref?: string | null): Promise<Buffer | null>;
   /**

@@ -791,6 +791,14 @@ git submodule or a committed `file:` dependency; to try an unreleased core it in
 tarballs (`scripts/use-local-core.mjs` there), so never break `pack:core`. A change to a shared contract or an extension API is ready only after the Enterprise typecheck, lint and tests pass on that local core (then `npm ci` there); new response fields get zod defaults. Lite never imports Enterprise
 code. Only each package's `index` exports are public API; anything else is internal and may change.
 
+**Customer typing** (owner 2026-12-14, "open chat only", ported from EzyChat Cloud): each window sends socket `viewing`
+{chatJid | null} while visible (`Conversation.tsx`); `realtime/contact-typing.ts` follows the direct chats open in any
+window on their inbox's adapter (`WaAdapter.watchPresence`, optional: Baileys marks the number `available` and
+`presenceSubscribe`s each new JID, at most 20; never groups, never an adapter without it) and sends `contact:typing`
+{chatJid, typing} for adapter `presence` events of followed chats only. An empty list keeps the number online for
+`WATCH_OFFLINE_MS` (30 s), then `unavailable`; a new WhatsApp socket follows the list again. Online means no phone
+notifications (the accepted trade-off). Dev: `POST /api/dev/fake-presence`.
+
 **Send queue** (`messages/send-queue.ts`): FIFO per chat, chats in parallel, ≥1s between sends in a
 chat, `composing` presence before each send. Jobs wait while disconnected and fail as `expired` after
 10 min; `wa_unavailable` errors keep the job pending. Pending jobs are persisted and restored on start.
@@ -877,7 +885,10 @@ a native module in dev, set `WATI_DESKTOP_RUNTIME=node` to run the server with s
   `ApiTokenService.create`) is admins only ("master tokens"). The other `/api/integrations/tokens*` routes serve a
   member for their own connected apps only (another's id → 404); admins see and revoke all.
   `/api` never accepts a token, so a token cannot manage tokens.
-  Inbox tools get only `InboxReadPort` (reads) and return media metadata, never links;
+  Inbox tools get only `InboxReadPort` (reads) and return media metadata, never links; `get_new_messages` (scope
+  `inbox:read`, same chat lookup and "not found" as `get_messages`) polls one chat for messages after `since` (compact:
+  no media details, reactions or status; never reactions or chat events; a page never splits one timestamp) and is
+  not offered to Ask Ezy;
   the one exception is `get_message_file` (`mcp/file.ts` `MessageFilePort`, scope `inbox:read`): the content of
   one message's photo (JPEG/PNG/WebP from the bytes, ≤ 1.5 MB, MCP image content) or the text of its PDF/.docx
   (`extractKnowledgeIsolated`, ≤ 10 MB, ≤ 20,000 characters, `text: null` for a scan), only in the token owner's

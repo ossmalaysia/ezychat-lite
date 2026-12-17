@@ -64,6 +64,7 @@ import { decodeMediaRef } from './media-ref.js';
 import { jidType, mapStoredReactions, mapWAMessage, mapWAReaction, toMs } from './mapping.js';
 import { quotedForChat, quotedFromRef } from './quoted.js';
 import { mapWAProtocol } from './protocol.js';
+import { mapWASecretEdit } from './secret-edit.js';
 import { contactAliasPair, normalizeContactJid } from './contact-aliases.js';
 import { checkedNumberJid } from './number-check.js';
 import { profilePhoto } from './photos.js';
@@ -87,7 +88,15 @@ const QUIET_KINDS = new Set([
   'encReactionMessage',
   'encEventResponseMessage',
   'reactionMessage',
+  // The album's header only: each photo or video of an album arrives as its own message.
+  'albumMessage',
 ]);
+
+/** `secretEncryptedMessage` carries an encrypted edit; its type says what it changes. */
+const SECRET_ENC_TYPES: Record<number, string> = {
+  [proto.Message.SecretEncryptedMessage.SecretEncType.EVENT_EDIT]: 'event_edit',
+  [proto.Message.SecretEncryptedMessage.SecretEncType.MESSAGE_EDIT]: 'message_edit',
+};
 
 /** The app-state collection that carries contact names (contactAction, lidContactAction). */
 export const CONTACT_COLLECTION = 'critical_unblock_low' as const;
@@ -608,6 +617,8 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       mediaCache: this.mediaCache,
     });
     this.sock = sock;
+    this.watched = new Set();
+    this.online = false;
     this.signalKeys = keys;
     this.aliasGeneration++;
     this.startConnectTimer(sock);
@@ -648,6 +659,21 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       this.handleReceipts(updates);
     });
 
+    // Followed contacts only (watchPresence); direct chats only. WhatsApp keys presences by participant.
+    sock.ev.on('presence.update', ({ id, presences }) => {
+      if (!alive() || !this.watched.has(id)) return;
+      for (const value of Object.values(presences ?? {})) {
+        const state = value?.lastKnownPresence;
+        if (
+          state === 'composing' ||
+          state === 'recording' ||
+          state === 'paused' ||
+          state === 'available' ||
+          state === 'unavailable'
+        )
+          this.emitTyped('presence', { chatJid: id, state });
+      }
+    });
     sock.ev.on('contacts.upsert', (cs) => alive() && this.emitContacts(cs));
     sock.ev.on('contacts.update', (cs) => alive() && this.emitContacts(cs));
     sock.ev.on('lid-mapping.update', ({ lid, pn }) => {
@@ -866,9 +892,16 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       this.emitTyped('reaction', reaction, { source });
       return;
     }
+    // A current phone sends a customer's edit encrypted with the original message's secret; the
+    // original is in the raw cache (an edit is allowed for 15 minutes). Decrypted, it takes the same
+    // path as a protocol edit below; a failure is logged by kind only (never text or ids).
+    const user = this.sock?.user;
+    const secretEdit = mapWASecretEdit(m, (target) => this.raw.get(target), [user?.id, user?.lid]);
+    if (secretEdit && 'failure' in secretEdit)
+      this.logger.info({ reason: secretEdit.failure, source }, 'wa secret edit not applied');
     // Edits and deletes arrive as protocol messages naming the changed message. Baileys also
     // reports them as messages.update; only this path is read, so each change counts once.
-    const change = mapWAProtocol(m);
+    const change = secretEdit && 'change' in secretEdit ? secretEdit.change : mapWAProtocol(m);
     if (change) {
       const { targetId, fromMe, timestamp } = change.kind === 'edit' ? change.edit : change.revoke;
       if (source === 'history' && timestamp < this.historyCutoff()) return;
@@ -1248,6 +1281,27 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     await sock.sendPresenceUpdate(presence, chatJid);
   }
 
+  // Presence following (owner decision 2026-12-14, ported from EzyChat Cloud): online only while a teammate has a
+  // chat open; reset on each socket.
+  private watched = new Set<string>();
+  private online = false;
+  async watchPresence(chatJids: string[]): Promise<void> {
+    const sock = this.requireOpen();
+    const next = new Set(
+      chatJids.filter((jid) => /^\d{5,20}@(s\.whatsapp\.net|lid)$/.test(jid)).slice(0, 20),
+    );
+    if (next.size && !this.online) {
+      await sock.sendPresenceUpdate('available');
+      this.online = true;
+    }
+    for (const jid of next) if (!this.watched.has(jid)) await sock.presenceSubscribe(jid);
+    this.watched = next;
+    if (!next.size && this.online) {
+      await sock.sendPresenceUpdate('unavailable');
+      this.online = false;
+    }
+  }
+
   async downloadMedia(messageId: string, ref?: string | null): Promise<Buffer | null> {
     const raw = this.raw.get(messageId) ?? (ref ? decodeMediaRef(ref) : null);
     if (!raw) return null;
@@ -1542,7 +1596,16 @@ function droppedReason(
   // Housekeeping a phone sends with nothing to show (key sharing, poll votes, keep/pin, …).
   if (kinds.length > 0 && kinds.every((k) => QUIET_KINDS.has(k))) return null;
   if (!kinds.length) return { reason: 'empty' };
-  return { reason: 'unsupported', detail: kinds.slice(0, 3).join(',').slice(0, 120) };
+  const names = kinds
+    .slice(0, 3)
+    .map((k) => (k === 'secretEncryptedMessage' ? secretDetail(content[k]) : k));
+  return { reason: 'unsupported', detail: names.join(',').slice(0, 120) };
+}
+
+/** `secretEncryptedMessage:message_edit` and the like: the type only, never the payload. */
+function secretDetail(value: unknown): string {
+  const type = (value as { secretEncType?: number | null } | null)?.secretEncType;
+  return `secretEncryptedMessage:${(type != null && SECRET_ENC_TYPES[type]) || 'unknown'}`;
 }
 
 function ciphertextDetail(m: WAMessage): string {

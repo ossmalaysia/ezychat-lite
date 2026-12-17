@@ -3,6 +3,7 @@ import {
   McpGetActivityInput,
   McpGetChatInput,
   McpGetMessagesInput,
+  McpGetNewMessagesInput,
   McpGetStatsInput,
   McpListChatsInput,
 } from '@ezychat/shared';
@@ -255,6 +256,51 @@ const getMessages: ToolDef<typeof McpGetMessagesInput> = {
   },
 };
 
+/** The compact form of `get_new_messages`: no media details, reactions or delivery status. */
+function newMessageDto(m: Message, names: Map<number, string>) {
+  const full = messageDto(m, names);
+  // A media message's text is its caption only (get_messages also gives a voice note's transcript).
+  const text = m.body === null ? null : full.text;
+  return {
+    id: full.id,
+    at: full.at,
+    from: full.from,
+    sender: full.sender,
+    text,
+    ...(text !== null && full.truncated ? { truncated: true } : {}),
+    quotedId: full.quotedId,
+    type: full.type,
+  };
+}
+
+const getNewMessages: ToolDef<typeof McpGetNewMessagesInput> = {
+  name: 'get_new_messages',
+  title: 'New chat messages',
+  description:
+    "Cheap check of one chat for new messages, for scheduled checks: the messages with a timestamp after `since` (epoch ms), oldest first, at most `limit` (the oldest ones after `since`). Store latestAt (epoch ms of the newest message returned, null when none) and pass it as the next `since`; hasMore true means more messages wait after this page, so call again with latestAt. Nothing new = {messages: [], latestAt: null, hasMore: false}. Only real messages: reactions, edits, delivery status, assignment and other chat changes never appear. A media message gives its type and its caption as text; read details with get_messages. includeTeam false = only the customer's messages." +
+    UNTRUSTED,
+  scope: 'inbox:read',
+  input: McpGetNewMessagesInput,
+  run(args, { inbox, principal }) {
+    const page = inbox.listNewMessages(
+      args.jid,
+      { since: args.since, limit: args.limit, includeTeam: args.includeTeam },
+      principal.user,
+    );
+    if (!page) throw new ToolError(`No chat found for ${args.jid}`);
+    const names = inbox.userNames();
+    const newest = page.messages[page.messages.length - 1];
+    return {
+      result: {
+        messages: page.messages.map((m) => newMessageDto(m, names)),
+        latestAt: newest ? newest.timestamp : null,
+        hasMore: page.hasMore,
+      },
+      count: page.messages.length,
+    };
+  },
+};
+
 const getStats: ToolDef<typeof McpGetStatsInput> = {
   name: 'get_stats',
   title: 'Inbox statistics',
@@ -331,6 +377,7 @@ export const INBOX_TOOLS: readonly ToolDef[] = [
   listChats,
   getChat,
   getMessages,
+  getNewMessages,
   getStats,
   getActivity,
 ] as ToolDef[];

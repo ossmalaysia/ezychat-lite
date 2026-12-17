@@ -198,6 +198,7 @@ describe('protocol and tools', () => {
       'get_chat',
       'get_message_file',
       'get_messages',
+      'get_new_messages',
       'get_stats',
       'list_ai_agents',
       'list_chats',

@@ -399,6 +399,18 @@ export const FakeReactionBody = z.object({
 export type FakeReactionBody = z.infer<typeof FakeReactionBody>;
 
 /**
+ * POST /api/dev/fake-presence (fake WA only): a contact the inbox follows starts or stops typing.
+ * Answers `delivered: false` when the inbox does not follow that chat (no open window shows it).
+ */
+export const FakePresenceBody = z.object({
+  /** The WhatsApp JID of the direct chat (not the chat key). */
+  chatJid: z.string().min(1).max(256),
+  state: z.enum(['composing', 'recording', 'paused', 'available', 'unavailable']),
+  inboxId: z.number().int().positive().optional(),
+});
+export type FakePresenceBody = z.infer<typeof FakePresenceBody>;
+
+/**
  * POST /api/dev/fake-edit and /api/dev/fake-revoke (fake WA only): the fake phone delivers an edit
  * (`body`) or a delete for everyone of a stored message, by its customer, a group member
  * (`senderJid`) or the linked phone (`fromMe`).

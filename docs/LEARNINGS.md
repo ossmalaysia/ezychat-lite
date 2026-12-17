@@ -997,6 +997,12 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 - Run `prettier --write` only on the files you changed (`git diff --name-only origin/main`), never on a folder glob:
   many files on `main` are not Prettier-clean, and a glob drags unrelated reformatting into the PR.
+- `powershell -Command "…"` exits 1 after any `-ErrorAction SilentlyContinue` error (a `Get-Service` of a service that
+  does not exist), even when the script did nothing wrong: end a command whose exit code is logged (NSIS `ExecToLog`)
+  with `; exit 0`, and dry-run it with a missing service name before shipping.
+- "I can't see feature X in version N": fetch the served `/` of that install, search its JS for X's text or field,
+  then read X's show condition in the code before suspecting the release (the "Can manage AI agents" tick shows only
+  for a Team member with whole inboxes).
 - PowerShell does not wait for a GUI-subsystem program (Electron, also with `ELECTRON_RUN_AS_NODE=1`) called with
   `&`, and leaves `$LASTEXITCODE` unset, so its output and exit code are lost: pipe the call (`& $exe … | Write-Output`)
   and test the generated script with the real Electron binary (`windows.test.ts`). A test that sets `$LASTEXITCODE`
@@ -1641,14 +1647,40 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## WhatsApp / Baileys
 
+- Work that grows with the contact or chat count and runs on every reconnect (alias recovery, name sync) goes in
+  parts with a turn of the event loop between them (`upsertContactAliasesInParts`), never as one transaction:
+  better-sqlite3 holds the whole server, and 4,900 pairs held it 6.8 s on a live install. Check it without a
+  person: restart a Dev Build that has a linked test number (the login stays) and ask `/api/health` every 200 ms for
+  90 s; the slowest answer shows a freeze (2026-12-15: 432 answers, slowest 10 ms).
+- WhatsApp sends a contact's typing (`presence.update`) only after `presenceSubscribe(jid)` AND while our own number is
+  `available`; and `available` stops push notifications on the owner's phone. So follow presence only while a person
+  needs it (a chat open in a visible window), drop back to `unavailable` soon after, re-follow after every new socket,
+  and test the follower with a fake that emits presence only for watched JIDs (Cloud found its proxy dropped the route:
+  check the whole path, not just the adapter).
 - `mapWAMessage` returns null for every message kind it has no branch for, and nothing logs it: contact cards
   (`contactMessage`, `contactsArrayMessage`) were dropped that way, so the card never showed and a reply quoting it
   pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
   needs a branch, a type in the shared `MessageType` and in the `messages.type` CHECK (a table rebuild: migration 048
   shows the column-for-column copy), a chat-list preview label and a bubble.
+- A customer's edit from a current WhatsApp phone arrives as `secretEncryptedMessage` with `secretEncType`
+  `message_edit` (confirmed on real WhatsApp, 2026-12-15), not as the `protocolMessage` MESSAGE_EDIT that
+  `baileys/protocol.ts` handles; Baileys does not decrypt it. `baileys/secret-edit.ts` does (confirmed on a real phone
+  the same day): HKDF-SHA256 of the original's `messageSecret` (salt 32 zero bytes, info = original id + original
+  sender + editor + "Message Edit"), then AES-256-GCM, the original taken from the raw message cache (WhatsApp allows
+  an edit for 15 minutes, so an edit right after a restart, whose original is not cached, stays unapplied and is
+  logged `wa secret edit not applied` with its reason).
 - A reconnect socket can hang with no `open`, no `close` and no error (seen after a 503 stream error: one number back in
   4 s, the other stuck at "connecting" 1 h 45 min until a relink). Never rely on Baileys alone to end a connect
   attempt: the adapter needs its own time limit that closes the attempt and schedules the next one.
+- Read a drop by its spread before blaming code: "error in sending keep alive" then 408 on every inbox in the same
+  second, all back together without a restart, is the host's network; a drop on one inbox (428, 500, a stream error)
+  is that connection. Read a rotated `server.N.log` by each line's `time`, never by its "last seen" clock time alone:
+  one file spans weeks. Group a warning by all its fields before proposing a new log field: `wa message dropped`
+  already carries `reason` and `detail` (the content kind). For an `event loop blocked` line, read every line between its
+  trigger (e.g. `wa connection open`) and the block: the step that logs its end just before the block is the cause.
+  A block has no trigger line when a job logs only at its end: its start is `time - maxMs`, and the job whose
+  `time - ms` matches it is the cause (phrase list, Dream mode). A 408 "Connection was lost" in the same second as a
+  block over ~10 s is our own freeze missing the keep-alive, not the network.
 - A chat is keyed by inbox and customer (`chatKey(inboxId, waJid)`, unique `(inbox_id, wa_jid)`), never by our own
   linked number: a different number linked into the same inbox writes into the old number's chat rows. Any feature
   that treats "this number's chats" as a set (hide, archive, reports per number) needs its own number stamp or new
@@ -2202,8 +2234,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `cantInspect` ZIP or a High file answers "locked", never "not supported".
 - `extractKnowledge` refuses > 10 MB, > 100 pages and > 100,000 characters and throws `NO_READABLE_TEXT` for a
   scan: a reader that wants "no text" as a result matches that constant, never the message wording.
-- A new MCP tool must be added to every exact tool-name list in the tests (`mcp.test.ts` and
-  `mcp-ai-setup.test.ts`): grep `server/test` for an existing tool name before pushing.
+- A new MCP tool must be added to every exact tool-name list in the tests (`mcp.test.ts`,
+  `mcp-ai-setup.test.ts` and `mcp-members.test.ts`): grep `server/test` for an existing tool name before pushing.
+- A "since this time" cursor over messages must never cut a page inside one timestamp: WhatsApp times have
+  one-second steps, so several messages share one, and a next `since` = the last time returned skips the rest
+  (`MessageService.listSince` stops the page before that time, or returns the whole time when it fills the page).
 - The server applies a token's scope change on the next call, but MCP clients cache `tools/list` until
   they refresh or reconnect: tell the owner to refresh the connection (same token) after a change.
 - An OAuth-connected MCP client keeps the token; the model never sees it, and its sandbox may not reach the host. A
