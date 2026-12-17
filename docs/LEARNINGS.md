@@ -1558,10 +1558,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   "Invalid file descriptor to ICU data received" = `icudtl.dat` missing next to the exe (seen after an Enterprise update):
   a broken install, not code; `dir "<install>"` against the installer's file list, then run the installer again.
 - Updates require trusted SHA-256 and size, private staging, restricted redirects and a rehash before
-  handoff; an unelevated broker records results and relaunches. The Windows helper's success check (installer exit 0
-  and `app.asar.unpacked\dist\package.json` = the version) passes a half-written install: an Enterprise 0.1.49 update
-  left `icudtl.dat` and 8 more runtime files out, deleted the rollback copy and started a looping service. Check the
-  runtime files too, and treat a service that does not stay up as a failed install (roll back). Evidence first: each attempt
+  handoff; an unelevated broker records results and relaunches. The Windows rollback (`Restore-OldApp`) empties the
+  install folder, then copies the old app back: one file still held by a process ("d3dcompiler_47.dll … being used by
+  another process") stops the copy and leaves neither version (an Enterprise 0.1.49 update: `icudtl.dat` and 8 more
+  runtime files missing, service in a crash loop). Never delete before every EzyChat process has exited and the copy
+  can complete. Evidence first: each attempt
   leaves `C:\ProgramData\<id>-updates\<nonce>\` with `state.json`, `helper-error.log` and `rollback-error.log`; list them by time.
 - Password generation requires Web Crypto. Redact credential fields from live logs (deep scrub of objects,
   arrays and Errors) and sanitise historical exports.
