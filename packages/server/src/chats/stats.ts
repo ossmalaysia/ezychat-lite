@@ -139,13 +139,13 @@ export function computeInboxStats(
       .all() as Array<{ userId: number | null; count: number }>
   ).map((r) => ({ userId: r.userId, count: r.count }));
 
-  // Newest non-system message per open chat, via the (chat_jid, timestamp, id) index.
+  // Newest message a person wrote (no system line, no hidden one-time code) per open chat, via the (chat_jid, timestamp, id) index.
   const waiting = db
     .prepare(
       `SELECT COUNT(*) AS n, MIN(last_at) AS oldest FROM (
-         SELECT (SELECT m.from_me FROM messages m WHERE m.chat_jid = c.jid AND m.type != 'system'
+         SELECT (SELECT m.from_me FROM messages m WHERE m.chat_jid = c.jid AND m.type NOT IN ('system', 'hidden_code')
                  ORDER BY m.timestamp DESC, m.id DESC LIMIT 1) AS last_from_me,
-                (SELECT m.timestamp FROM messages m WHERE m.chat_jid = c.jid AND m.type != 'system'
+                (SELECT m.timestamp FROM messages m WHERE m.chat_jid = c.jid AND m.type NOT IN ('system', 'hidden_code')
                  ORDER BY m.timestamp DESC, m.id DESC LIMIT 1) AS last_at
          FROM chats c WHERE c.status = 'open' AND ${inScope}
        ) WHERE last_from_me = 0`,
@@ -156,7 +156,7 @@ export function computeInboxStats(
     `SELECT COUNT(DISTINCT chat_jid) AS activeChats,
             COALESCE(SUM(from_me = 0), 0) AS inbound,
             COALESCE(SUM(from_me = 1), 0) AS outbound
-     FROM messages WHERE timestamp >= ? AND timestamp < ? AND type != 'system'${
+     FROM messages WHERE timestamp >= ? AND timestamp < ? AND type NOT IN ('system', 'hidden_code')${
        opts.inboxIds
          ? ` AND chat_jid IN (SELECT c.jid FROM chats c WHERE ${inScope})`
          : ` AND chat_jid NOT IN (${HIDDEN_CHAT_KEYS})`

@@ -310,7 +310,11 @@ export function createPushService(ctx: AppContext, deps: PushDeps = {}): PushSer
       // replaces the hand-off notice, same tag) says so, so the chat does not read as routine.
       const waiting = chat.type === 'dm' && chatWaitingAfterHandoff(ctx.db, chat.jid);
       await deliver('inbound', byLocale(targets), (locale) => {
-        const preview = chat.lastMessagePreview ?? message.body ?? t(locale, 'push.newMessage');
+        const preview =
+          (message.type === 'hidden_code' ? t(locale, 'push.hiddenCode') : null) ??
+          chat.lastMessagePreview ??
+          message.body ??
+          t(locale, 'push.newMessage');
         const name = chat.name || t(locale, 'push.unknownContact');
         return {
           title: (waiting ? t(locale, 'push.aiHandoffWaiting', { name }) : name).slice(0, 200),

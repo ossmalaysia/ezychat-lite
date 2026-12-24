@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import type { Chat } from '@ezychat/shared';
+import { HIDDEN_CODE_PREVIEW, type Chat } from '@ezychat/shared';
+import { activateLocale } from '../i18n';
 import { ChatListItem } from './ChatListItem';
 
 const lidChat: Chat = {
@@ -45,6 +46,28 @@ describe('ChatListItem identity', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('+60123456789')).toBeTruthy();
+  });
+});
+
+describe('ChatListItem preview of a hidden one-time code', () => {
+  it('is the app text, in the reader language', async () => {
+    await activateLocale('ms');
+    try {
+      render(
+        <MemoryRouter>
+          <ChatListItem
+            chat={{ ...lidChat, lastMessagePreview: HIDDEN_CODE_PREVIEW }}
+            active={false}
+            assigneeName={null}
+          />
+        </MemoryRouter>,
+      );
+      expect(
+        await screen.findByText('Buka WhatsApp pada telefon anda untuk melihat kod ini'),
+      ).toBeTruthy();
+    } finally {
+      await activateLocale('en');
+    }
   });
 });
 

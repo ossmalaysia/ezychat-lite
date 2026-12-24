@@ -255,6 +255,37 @@ describe('BaileysAdapter event handling', () => {
     ]);
   });
 
+  it('shows a code hidden from linked devices and a business template instead of dropping them', () => {
+    const a = new BaileysAdapter({ authDir: 'unused-auth-dir', historyDays: 0 });
+    const { msgs } = collect(a);
+    const dropped: unknown[] = [];
+    a.on('messageDropped', (info) => dropped.push(info));
+    a.handleUpsert(
+      [
+        dm('CODE', {
+          message: {
+            placeholderMessage: {
+              type: proto.Message.PlaceholderMessage.PlaceholderType.MASK_LINKED_DEVICES,
+            },
+          },
+        }),
+        dm('TPL', {
+          message: {
+            templateMessage: {
+              hydratedTemplate: { hydratedContentText: 'Your parcel arrives today' },
+            },
+          },
+        }),
+      ],
+      'notify',
+    );
+    expect(msgs.map(({ m }) => [m.id, m.type, m.body])).toEqual([
+      ['CODE', 'hidden_code', ''],
+      ['TPL', 'text', 'Your parcel arrives today'],
+    ]);
+    expect(dropped).toEqual([]);
+  });
+
   it('emits a live reaction as a reaction event, never as a message', () => {
     const a = new BaileysAdapter({ authDir: 'unused-auth-dir', historyDays: 0 });
     const { msgs } = collect(a);

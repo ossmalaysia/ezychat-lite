@@ -17,9 +17,14 @@ export const MessageType = z.enum([
   'document',
   'sticker',
   'contact',
+  /** A one-time code WhatsApp shows on the main phone only: no text, never a message to answer. */
+  'hidden_code',
   'system',
 ]);
 export type MessageType = z.infer<typeof MessageType>;
+
+/** The chat list preview of a `hidden_code` message (the web app shows it in the reader's language). */
+export const HIDDEN_CODE_PREVIEW = 'Open WhatsApp on your phone to see this code';
 
 export const MessageStatus = z.enum(['pending', 'sent', 'delivered', 'read', 'failed']);
 export type MessageStatus = z.infer<typeof MessageStatus>;

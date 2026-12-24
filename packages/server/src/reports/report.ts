@@ -12,7 +12,7 @@ import { inboxOfKey } from '../inboxes/keys.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Messages that reached (or came from) the customer: no system lines, no failed or unsent replies. */
-const COUNTED = `m.type != 'system' AND NOT (m.from_me = 1 AND m.status IN ('failed', 'pending'))`;
+const COUNTED = `m.type NOT IN ('system', 'hidden_code') AND NOT (m.from_me = 1 AND m.status IN ('failed', 'pending'))`;
 
 interface Options {
   /** The page asks for 7, 30 or 90; MCP `get_stats` for any 1–90. */

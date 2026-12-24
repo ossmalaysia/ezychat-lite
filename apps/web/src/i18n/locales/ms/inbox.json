@@ -337,6 +337,7 @@
     },
     "you": "Anda",
     "contact": "Kenalan",
+    "hiddenCode": "Buka WhatsApp pada telefon anda untuk melihat kod ini",
     "quotedMessage": "Mesej dipetik",
     "quoteJump": {
       "go": "Pergi ke mesej yang dipetik",
@@ -446,6 +447,7 @@
       "document": "dokumen",
       "sticker": "pelekat",
       "contact": "kenalan",
+      "hidden_code": "kod sekali guna",
       "system": "sistem"
     },
     "preview": "Pratonton imej",

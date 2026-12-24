@@ -337,6 +337,7 @@
     },
     "you": "你",
     "contact": "联系人",
+    "hiddenCode": "请在手机上打开 WhatsApp 查看此验证码",
     "quotedMessage": "引用的消息",
     "quoteJump": {
       "go": "跳转到引用的消息",
@@ -446,6 +447,7 @@
       "document": "文件",
       "sticker": "贴纸",
       "contact": "联系人",
+      "hidden_code": "一次性验证码",
       "system": "系统"
     },
     "preview": "图片预览",

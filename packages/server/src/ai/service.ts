@@ -2470,6 +2470,8 @@ export function createAiService(
   }
 
   const onInbound = ({ chat, message }: { chat: Chat; message: Message }) => {
+    // A one-time code is nothing to answer, and it never takes the place of a question that waits.
+    if (message.type === 'hidden_code') return;
     if (chat.type === 'group') {
       onGroupInbound(chat, message);
       return;

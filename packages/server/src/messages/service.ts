@@ -909,6 +909,7 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
     if (!q || q.chat_jid !== jid || q.id.startsWith('local-')) {
       throw errors.validation('The message you are replying to is not in this chat');
     }
+    if (q.type === 'hidden_code') throw errors.validation('This message cannot be replied to');
     return q.id;
   };
 
@@ -1059,7 +1060,8 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
   const doRedownload = async (id: string): Promise<Message> => {
     const r = repo.get(id);
     if (!r || r.deleted_at != null || r.hidden_at != null) throw errors.notFound('Message');
-    if (r.type === 'text' || r.type === 'system') throw errors.validation('Message has no media');
+    if (r.type === 'text' || r.type === 'hidden_code' || r.type === 'system')
+      throw errors.validation('Message has no media');
     let buf: Buffer | null = null;
     try {
       // the chat's own phone, asked with the WhatsApp id (no inbox suffix)
@@ -1800,7 +1802,7 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
     async sendReaction(messageId, emoji, userId) {
       const r = repo.get(messageId);
       if (!r) throw errors.notFound('Message');
-      if (r.id.startsWith('local-') || r.type === 'system')
+      if (r.id.startsWith('local-') || r.type === 'hidden_code' || r.type === 'system')
         throw errors.validation('This message cannot get a reaction');
       requireSendable(r.chat_jid);
       if (chatNumberMoved(r.chat_jid)) throw errors.conflict(MOVED_NUMBER_MESSAGE);
