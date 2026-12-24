@@ -1803,6 +1803,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   recycled number never resolves to its old owner; key any new chat by the LID, and trust anything found via a number (shown number, chat, About, photo) only while it still routes to the
   same LID, through one shared check rather than one fix per path. A re-pointed number's
   names, About and photo belong to the old owner: never copy them (guard centrally in `syncNames` via `movedAway`: never a source, never a destination), and key per-person caches by the LID (server caches and web query keys alike).
+- For customer authentication, take the phone from the chat's WhatsApp address or a single alias with trusted
+  WhatsApp provenance. Display and search fields can contain contact or history guesses, and a re-pointed
+  or ambiguous alias cannot establish identity.
 - Anything that re-keys or deletes a chat moves every `chat_jid`-keyed table (check `ON DELETE CASCADE`)
   and in-memory per-chat state in the same transaction. Never run `VACUUM`/backups inside
   `db.transaction`.

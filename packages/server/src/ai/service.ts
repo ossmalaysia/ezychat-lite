@@ -112,6 +112,7 @@ import { AI_OLDER_MESSAGES_PAGE, chatTools } from './agent/tools.js';
 import type { AgentToolInfo } from './agent/extension-tools.js';
 import { SAVE_FILE_TO_DRIVE } from '../connectors/google-drive/tools.js';
 import { agentLookupsAvailable, agentTurnTools } from './agent/turn-tools.js';
+import { agentToolsSender } from './agent/turn-sender.js';
 import { OAuthError } from './chatgpt-oauth.js';
 import { migrateAiKnowledge, sliceCodePoints } from './migrate.js';
 import { buildEditPrompt } from './edit-prompt.js';
@@ -1649,6 +1650,9 @@ export function createAiService(
             agent: 'sales',
             agentId: agent.id,
             chatJid: jid,
+            turn: 'live',
+            chatKind: 'group',
+            sender: null,
             signal: turnSignal,
             lookupsOnly: true,
           },
@@ -2037,7 +2041,8 @@ export function createAiService(
       agentForChat(ctx, jid)?.id === agent.id &&
       !!agentById(ctx.db, agent.id)?.enabled;
     try {
-      if (chats.get(jid)!.assignedTo === null) chats.patch(jid, { assignedTo: user.id }, user.id);
+      const chat = chats.get(jid)!;
+      if (chat.assignedTo === null) chats.patch(jid, { assignedTo: user.id }, user.id);
       if (!owned()) return;
       // WhatsApp Business API: past the reply window only a template may go out, which the AI
       // never sends; the team takes over (no model call, no message).
@@ -2116,6 +2121,7 @@ export function createAiService(
         if (!snap) return;
       }
       const { history, customer, batchStart, batch, olderBefore } = snap;
+      const sender = agentToolsSender(ctx, chat.waJid);
       const knowledge = relevantKnowledge(
         items.business,
         history
@@ -2167,7 +2173,16 @@ export function createAiService(
           ctx,
           log,
           // A live direct-chat reply: the only turn where extensions may offer tools that change data.
-          { agent: 'sales', agentId: agent.id, chatJid: jid, signal, lookupsOnly: false },
+          {
+            agent: 'sales',
+            agentId: agent.id,
+            chatJid: jid,
+            turn: 'live',
+            chatKind: 'direct',
+            sender,
+            signal,
+            lookupsOnly: false,
+          },
           {
             onFailure: () => {
               lookupFailed = true;
@@ -3181,7 +3196,16 @@ export function createAiService(
           ctx,
           log,
           // No chat: extensions offer look-ups only (the core keeps its own Try it rules).
-          { agent: 'sales', agentId: agent?.id, chatJid: null, signal, lookupsOnly: true },
+          {
+            agent: 'sales',
+            agentId: agent?.id,
+            chatJid: null,
+            turn: 'try',
+            chatKind: null,
+            sender: null,
+            signal,
+            lookupsOnly: true,
+          },
           { onFailure: () => lookupAbort.abort(), lookupsOnly: group },
         );
         const decision = await provider.generate(
@@ -3889,6 +3913,9 @@ export function createAiService(
                 agent: 'sales',
                 agentId: agent.id,
                 chatJid: preview ? null : chatJid,
+                turn: 'scheduled',
+                chatKind: preview ? null : group ? 'group' : 'direct',
+                sender: preview || group ? null : agentToolsSender(ctx, chat.waJid),
                 signal,
                 lookupsOnly: true,
               },
