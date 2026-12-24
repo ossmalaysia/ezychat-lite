@@ -92,7 +92,7 @@ export function computeInboxActivity(
   // Direct chats only (group chatter is not customer demand); failed and unsent team messages
   // never reached the customer. WhatsApp timestamps are whole seconds, so a quick reply can tie
   // with the customer message: ties keep the order messages were stored in (rowid), not the id.
-  const counted = `m.type != 'system' AND NOT (m.from_me = 1 AND m.status IN ('failed', 'pending'))`;
+  const counted = `m.type NOT IN ('system', 'hidden_code') AND NOT (m.from_me = 1 AND m.status IN ('failed', 'pending'))`;
   // Messages up to one gap before `from` decide whether the first customer message in the period
   // starts a conversation.
   const lookback = from - CONVERSATION_GAP_MS;

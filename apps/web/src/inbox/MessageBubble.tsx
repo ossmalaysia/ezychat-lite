@@ -13,6 +13,7 @@ import {
   Copy,
   FileText,
   Forward,
+  Lock,
   Loader2,
   Mic,
   Reply,
@@ -174,6 +175,7 @@ export function quotedPreview(q: Message, t: TFunction<'inbox'>): string {
   if (q.deletedAt != null) return t('message.change.deletedQuote');
   if (q.type === 'contact')
     return t('message.quote.contact', { name: contactNames(q.body) }).trim();
+  if (q.type === 'hidden_code') return t('message.hiddenCode');
   if (q.body) return truncate(plainWhatsApp(q.body), 140);
   switch (q.type) {
     case 'image':
@@ -256,7 +258,9 @@ export function MessageBubble({
   // Deleted for everyone: no reply, reaction or copy (WhatsApp shows only the placeholder).
   const deleted = m.deletedAt != null;
   // Pending and failed messages still have a local id that WhatsApp could not match.
-  const canReply = !!onReply && m.type !== 'system' && !m.id.startsWith('local-') && !deleted;
+  const hiddenCode = m.type === 'hidden_code' && !deleted;
+  const canReply =
+    !!onReply && m.type !== 'system' && !hiddenCode && !m.id.startsWith('local-') && !deleted;
   // Whoever may reply may react, with the linked number's one reaction.
   const canReact = canReply && !!onReact;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -277,7 +281,7 @@ export function MessageBubble({
 
   const out = m.fromMe;
   const contact = m.type === 'contact' && !deleted;
-  const hasMedia = m.type !== 'text' && !contact && !deleted;
+  const hasMedia = m.type !== 'text' && !contact && !hiddenCode && !deleted;
   // WhatsApp Safety: a flagged message shows why; its file is checked or locked before download.
   // A deleted message shows nothing of it (the server drops the finding too).
   const flagged = !deleted && showsSafety(m) ? m.safety : null;
@@ -526,6 +530,12 @@ export function MessageBubble({
           </div>
         )}
         {contact && <ContactCards message={m} />}
+        {hiddenCode && (
+          <p className="flex items-center gap-1.5 text-muted-foreground" data-testid="hidden-code">
+            <Lock className="size-4 shrink-0" aria-hidden="true" />
+            {t('message.hiddenCode')}
+          </p>
+        )}
         {m.type === 'audio' && !deleted && <VoiceTranscript message={m} />}
         {deleted && (
           <DeletedBody

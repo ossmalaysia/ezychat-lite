@@ -5,6 +5,8 @@ import { createTranslator, type Catalog, type Locale } from '@ezychat/shared';
 const en = {
   push: {
     newMessage: 'New message',
+    /** A one-time code that WhatsApp shows on the main phone only. */
+    hiddenCode: 'Open WhatsApp on your phone to see this code',
     unknownContact: 'Unknown contact',
     aiHandoff: { title: 'Chat handed over', body: '{{name}} needs a teammate.' },
     /** A new message in a chat the AI handed over that no person has answered yet. */
@@ -42,6 +44,7 @@ const en = {
 const ms: typeof en = {
   push: {
     newMessage: 'Mesej baharu',
+    hiddenCode: 'Buka WhatsApp pada telefon anda untuk melihat kod ini',
     unknownContact: 'Kenalan tidak dikenali',
     aiHandoff: { title: 'Sembang diserahkan', body: '{{name}} memerlukan bantuan ahli pasukan.' },
     aiHandoffWaiting: '{{name}} sedang menunggu ahli pasukan',
@@ -77,6 +80,7 @@ const ms: typeof en = {
 const zhCN: typeof en = {
   push: {
     newMessage: '新消息',
+    hiddenCode: '请在手机上打开 WhatsApp 查看此验证码',
     unknownContact: '未知联系人',
     aiHandoff: { title: '会话已转交', body: '{{name}}需要团队成员协助。' },
     aiHandoffWaiting: '{{name}}正在等待团队成员回复',

@@ -61,10 +61,11 @@ export function hasActions(r: MessageRights): boolean {
 
 /**
  * A message that may be forwarded (the server's rule): one WhatsApp has (not `local-`, not pending
- * or failed), not a system line, not deleted for everyone or hidden for the team.
+ * or failed), not a system line or a hidden one-time code, not deleted for everyone or hidden for the team.
  */
 export function forwardable(m: Message): boolean {
-  if (m.type === 'system' || m.deletedAt != null || m.hidden) return false;
+  if (m.type === 'system' || m.type === 'hidden_code' || m.deletedAt != null || m.hidden)
+    return false;
   if (m.id.startsWith('local-')) return false;
   return !(m.fromMe && (m.status === 'pending' || m.status === 'failed'));
 }

@@ -1633,6 +1633,12 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   pointed at nothing. When "WhatsApp shows X, EzyChat shows nothing", check the mapper's branches first. A new kind
   needs a branch, a type in the shared `MessageType` and in the `messages.type` CHECK (a table rebuild: migration 048
   shows the column-for-column copy), a chat-list preview label and a bubble.
+- WhatsApp hides one-time codes from linked devices: they get a `placeholderMessage` (`MASK_LINKED_DEVICES`) without the
+  code, or nothing at all. Show where the code is (`hidden_code`); never look for the code and never suggest a new link.
+- A message type without text keeps an empty string as its `body`, not null: readers (Cloud's bridge) drop a message that
+  has neither text nor media. Only the flow test found it, because the unit tests stopped at the mapping.
+- A new message type needs a decision in each place that treats `system` as special: AI turn start, group listening,
+  statistics and Reports SQL, quote, reaction, forward, download, MCP, push text and the bubble. Search for `'system'`.
 - A customer's edit from a current WhatsApp phone arrives as `secretEncryptedMessage` with `secretEncType`
   `message_edit` (confirmed on real WhatsApp, 2026-12-15), not as the `protocolMessage` MESSAGE_EDIT that
   `baileys/protocol.ts` handles; Baileys does not decrypt it. `baileys/secret-edit.ts` does (confirmed on a real phone

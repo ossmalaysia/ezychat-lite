@@ -151,7 +151,7 @@ export function messageDto(m: Message, names: Map<number, string>) {
     ...(truncated ? { truncated: true } : {}),
     ...(m.body === null && raw !== null ? { isVoiceTranscript: true } : {}),
     media:
-      m.type === 'text' || m.type === 'system'
+      m.type === 'text' || m.type === 'hidden_code' || m.type === 'system'
         ? null
         : { mime: m.mediaMime, name: m.mediaName, status: m.mediaStatus },
     quotedId: m.quotedId,

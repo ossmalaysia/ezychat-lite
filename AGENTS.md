@@ -738,6 +738,12 @@ existing direct chats via `AliasStore.route`. About (`getAbout`) and member phot
 on request; `POST …/members/:member/chat` creates an empty direct chat (audited) and never sends. Dev:
 `POST /api/dev/fake-group` (fake WA only) builds a group with generated members.
 
+**Hidden codes and business templates.** WhatsApp shows one-time codes on the main phone only; a linked device gets a
+`placeholderMessage` (`MASK_LINKED_DEVICES`), mapped to message type `hidden_code` (migration 052, empty `body`, never the
+code). It counts as unread and notifies, but starts no AI turn, joins no group listening queue, is left out of statistics
+and Reports, and offers no reply, reaction or forward. A `templateMessage` (`baileys/template.ts`) becomes an ordinary text
+or media message (header, body, footer, link and call buttons), so the AI may answer it like any other message.
+
 **Contract.** zod schemas in `packages/shared` define every REST body/response and socket payload.
 Change the schema first; server and web both import it.
 

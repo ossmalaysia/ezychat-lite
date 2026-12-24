@@ -340,6 +340,7 @@
     },
     "you": "You",
     "contact": "Contact",
+    "hiddenCode": "Open WhatsApp on your phone to see this code",
     "quotedMessage": "Quoted message",
     "quoteJump": {
       "go": "Go to the quoted message",
@@ -449,6 +450,7 @@
       "document": "document",
       "sticker": "sticker",
       "contact": "contact",
+      "hidden_code": "one-time code",
       "system": "system"
     },
     "preview": "Image preview",

@@ -5,6 +5,8 @@ export const AI_VOICE_WAIT_MS = 30_000;
 export const VOICE_NOTE_PREFIX = '[voice note]';
 /** The AI could not listen to this voice note (engine off, failed, too long, unsupported). */
 export const VOICE_NOTE_UNTRANSCRIBED = '[voice note — not transcribed]';
+/** A one-time code that only the phone shows: a fact for the model, never something to answer. */
+export const HIDDEN_CODE_LINE = '[one-time code, shown on the phone only]';
 const LINE_CHARACTERS = 2000;
 
 /** A customer voice note with a usable transcript. */
@@ -39,5 +41,6 @@ function messageLine(message: Message): string {
     return isTranscribed(message)
       ? `${VOICE_NOTE_PREFIX} ${message.transcript!.trim().slice(0, LINE_CHARACTERS)}`
       : VOICE_NOTE_UNTRANSCRIBED;
+  if (message.type === 'hidden_code') return HIDDEN_CODE_LINE;
   return message.body?.slice(0, LINE_CHARACTERS) ?? `[${message.type} message]`;
 }

@@ -1,3 +1,4 @@
+import { proto } from 'baileys';
 import { describe, expect, it } from 'vitest';
 import {
   forwardingScoreOf,
@@ -561,5 +562,122 @@ describe('contact cards', () => {
     });
     expect(parseVcard('', '')).toBeNull();
     expect(parseVcard('FN:A\r\n B\r\nTEL:+601\r\n 23')).toEqual({ name: 'AB', phones: ['+60123'] });
+  });
+});
+
+describe('business templates (WhatsApp Business API senders)', () => {
+  const template = (over: Record<string, unknown>, context?: Record<string, unknown>) =>
+    // Through the wire format, as Baileys hands it over.
+    proto.Message.decode(
+      proto.Message.encode({ templateMessage: { ...over, contextInfo: context } }).finish(),
+    );
+  const media = {
+    url: 'https://mmg.whatsapp.net/file',
+    directPath: '/file',
+    mediaKey: Uint8Array.from([1, 2, 3]),
+    fileLength: 2048,
+    mimetype: 'image/jpeg',
+  };
+
+  it('shows header, body, footer and the buttons that lead somewhere as one text', () => {
+    const message = template({
+      hydratedTemplate: {
+        hydratedTitleText: 'Order update',
+        hydratedContentText: 'Your order *1042* is on the way.',
+        hydratedFooterText: 'Kedai Demo',
+        hydratedButtons: [
+          { index: 0, urlButton: { displayText: 'Track', url: 'https://shop.example/t/1042' } },
+          { index: 1, callButton: { displayText: 'Call us', phoneNumber: '+60312345678' } },
+          { index: 2, quickReplyButton: { displayText: 'Stop', id: 'stop' } },
+        ],
+      },
+    });
+    expect(mapWAMessage(base({ message }))).toMatchObject({
+      type: 'text',
+      body: 'Order update\n\nYour order *1042* is on the way.\n\nKedai Demo\n\nTrack: https://shop.example/t/1042\nCall us: +60312345678',
+      media: null,
+    });
+  });
+
+  it('keeps a header photo with the text as its caption, and it can be downloaded later', () => {
+    const message = template({
+      hydratedFourRowTemplate: { imageMessage: media, hydratedContentText: 'New arrivals' },
+    });
+    const mapped = mapWAMessage(base({ message }));
+    expect(mapped).toMatchObject({
+      type: 'image',
+      body: 'New arrivals',
+      media: { mime: 'image/jpeg' },
+    });
+    expect(JSON.parse(mapped!.media!.ref!)).toMatchObject({
+      type: 'imageMessage',
+      directPath: '/file',
+    });
+  });
+
+  it.each([
+    ['videoMessage', 'video'],
+    ['documentMessage', 'document'],
+  ])('keeps a header %s', (field, type) => {
+    const message = template({
+      hydratedTemplate: { [field]: media, hydratedContentText: 'See this' },
+    });
+    expect(mapWAMessage(base({ message }))).toMatchObject({ type, body: 'See this' });
+  });
+
+  it('reads the interactive form and the quoted message ID', () => {
+    const message = template(
+      {
+        interactiveMessageTemplate: {
+          header: { title: 'Hi' },
+          body: { text: 'Rate us' },
+          footer: { text: 'Demo' },
+        },
+      },
+      { stanzaId: 'Q1' },
+    );
+    expect(mapWAMessage(base({ message }))).toMatchObject({
+      type: 'text',
+      body: 'Hi\n\nRate us\n\nDemo',
+      quotedId: 'Q1',
+    });
+  });
+
+  it("leaves out WhatsApp's own copy-code link and stays silent about an empty template", () => {
+    const message = template({
+      hydratedTemplate: {
+        hydratedContentText: '123456 is your code.',
+        hydratedButtons: [
+          {
+            index: 0,
+            urlButton: {
+              displayText: 'Copy code',
+              url: 'https://www.whatsapp.com/otp/code/?code=otp123456',
+            },
+          },
+        ],
+      },
+    });
+    expect(mapWAMessage(base({ message }))?.body).toBe('123456 is your code.');
+    expect(mapWAMessage(base({ message: template({ hydratedTemplate: {} }) }))).toBeNull();
+  });
+});
+
+describe('one-time codes hidden from linked devices', () => {
+  const message = proto.Message.decode(
+    proto.Message.encode({
+      placeholderMessage: {
+        type: proto.Message.PlaceholderMessage.PlaceholderType.MASK_LINKED_DEVICES,
+      },
+    }).finish(),
+  );
+  it('becomes a hidden code without text, never one of our own', () => {
+    expect(mapWAMessage(base({ message }))).toMatchObject({
+      type: 'hidden_code',
+      body: '',
+      media: null,
+    });
+    const own = { remoteJid: '60123456789@s.whatsapp.net', fromMe: true, id: 'ME' };
+    expect(mapWAMessage(base({ key: own, message }))).toBeNull();
   });
 });

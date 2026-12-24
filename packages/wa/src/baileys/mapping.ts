@@ -5,6 +5,7 @@ import { downloadBoundedMessage } from './bounded-download.js';
 import { normalizeContactJid } from './contact-aliases.js';
 import { contactCards, contactCardText } from './contact-card.js';
 import { encodeMediaRef } from './media-ref.js';
+import { templateContent } from './template.js';
 
 export type JidKind = 'dm' | 'group' | 'other';
 
@@ -144,7 +145,9 @@ export function mapWAMessage(
   if (!key || !chatJid || !id) return null;
   if (jidType(chatJid) === 'other') return null;
 
-  const content = normalizeMessageContent(msg.message);
+  const received = normalizeMessageContent(msg.message);
+  const template = received?.templateMessage ? templateContent(received.templateMessage) : null;
+  const content = template ?? received;
   if (!content) return null;
 
   const fromMe = !!key.fromMe;
@@ -211,6 +214,10 @@ export function mapWAMessage(
     type = 'contact';
     body = contactCardText(contactCards(content) ?? []);
     ctx = content.contactMessage ?? content.contactsArrayMessage;
+  } else if (content.placeholderMessage && !fromMe) {
+    // WhatsApp shows one-time codes on the main phone only; linked devices get this stand-in, without the code.
+    type = 'hidden_code';
+    body = '';
   } else {
     // reactionMessage, protocolMessage, senderKeyDistributionMessage, polls, calls, etc.
     return null;
@@ -218,7 +225,8 @@ export function mapWAMessage(
 
   const quotedId = ctx?.contextInfo?.stanzaId ?? null;
   const forwardingScore = forwardingScoreOf(ctx?.contextInfo);
-  const raw = msg as WAMessage;
+  // A template's file is downloaded like any other file, so the download sees the ordinary message too.
+  const raw = (template ? { ...msg, message: template } : msg) as WAMessage;
 
   // The same person's other address (PN for a LID chat or the reverse); only for direct chats.
   // remoteJidAlt is on Baileys' WAMessageKey, not on proto.IMessageKey.

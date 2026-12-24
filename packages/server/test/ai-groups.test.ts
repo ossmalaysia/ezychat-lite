@@ -795,6 +795,36 @@ const sentTo = (jid: string) => t.wa.sent.filter((s) => s.chatJid === jid);
 const dm = () => getChats(t.ctx).get(DM)!;
 
 describe('Answer direct chats', { timeout: 30_000 }, () => {
+  it('a one-time code that only the phone shows is never answered and never replaces a question', async () => {
+    await setUp({ groups: false });
+    const code = () =>
+      getMessages(t.ctx).ingest(
+        {
+          id: `code-${++seq}`,
+          chatJid: DM,
+          senderJid: DM,
+          senderName: 'Mei',
+          fromMe: false,
+          type: 'hidden_code',
+          body: '',
+          quotedId: null,
+          timestamp: Date.now(),
+          media: null,
+        },
+        'live',
+      );
+    await code();
+    await settleDirect();
+    expect(prompts).toHaveLength(0);
+    expect(t.wa.sent).toHaveLength(0);
+    await direct(DM, 'What time do you open?');
+    await code();
+    await settleDirect();
+    expect(prompts).toHaveLength(1);
+    expect(t.wa.sent.map((s) => s.text)).toEqual(['We open at 8am, Farah.']);
+    expect(JSON.stringify(prompts[0])).toContain('[one-time code, shown on the phone only]');
+  });
+
   it('is on for every agent by default and answers direct chats as before', async () => {
     await setUp();
     expect(agentById(t.ctx.db, agentId)!.answerDirect).toBe(true);

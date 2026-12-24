@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Languages, TimerOff, UserRound, Users } from 'lucide-react';
-import type { Chat, Inbox } from '@ezychat/shared';
+import { HIDDEN_CODE_PREVIEW, type Chat, type Inbox } from '@ezychat/shared';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { formatListTime } from '../lib/format';
@@ -119,9 +119,11 @@ export function ChatListItem({
             )}
             {translatedPreview
               ? plainWhatsApp(translatedPreview)
-              : chat.lastMessagePreview
-                ? plainWhatsApp(chat.lastMessagePreview)
-                : ' '}
+              : chat.lastMessagePreview === HIDDEN_CODE_PREVIEW
+                ? t('message.hiddenCode')
+                : chat.lastMessagePreview
+                  ? plainWhatsApp(chat.lastMessagePreview)
+                  : ' '}
           </p>
           {assigneeName && (
             <Badge

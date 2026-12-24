@@ -7,7 +7,7 @@ import type {
   MessageType,
   TranscriptStatus,
 } from '@ezychat/shared';
-import { forwardedManyTimes } from '@ezychat/shared';
+import { forwardedManyTimes, HIDDEN_CODE_PREVIEW } from '@ezychat/shared';
 import type { DB } from '../db/index.js';
 
 export interface MessageRow {
@@ -191,6 +191,8 @@ export function previewOf(m: {
         .join(', ');
       return names ? `[Contact] ${truncate(names, 100)}` : '[Contact]';
     }
+    case 'hidden_code':
+      return HIDDEN_CODE_PREVIEW;
     default:
       return truncate(m.body ?? '', 120);
   }
