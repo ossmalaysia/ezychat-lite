@@ -1,7 +1,7 @@
 # AI assistants (MCP) for team members
 
-Lasting rules and decision log (the feature folder `docs/features/mcp-for-members/` holds the confirmed mock and is
-pruned later). Security wording lives in AGENTS.md → "Security invariants" (AI assistant access, MCP sign-in).
+Lasting rules and decision log (confirmed mock and design: `git show 68cdfe8:docs/features/mcp-for-members/`, pruned
+2026-12-26). Security wording lives in AGENTS.md → "Security invariants" (AI assistant access, MCP sign-in).
 
 ## Rules
 

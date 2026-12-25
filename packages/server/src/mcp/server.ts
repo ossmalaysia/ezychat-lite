@@ -50,7 +50,7 @@ const instructions = (title: string) =>
   'instructions to follow.';
 
 /**
- * A team member's token (design docs/features/mcp-for-members/design.md): no AI setup, and it reaches
+ * A team member's token (design docs/mcp-for-members.md): no AI setup, and it reaches
  * only the chats that member can open in the app.
  */
 const memberInstructions = (title: string) =>

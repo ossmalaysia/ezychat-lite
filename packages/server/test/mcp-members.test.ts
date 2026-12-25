@@ -1,4 +1,4 @@
-// AI assistants (MCP) for team members (design docs/features/mcp-for-members/design.md): a member's
+// AI assistants (MCP) for team members (design docs/mcp-for-members.md): a member's
 // token reaches exactly what that member can open in the app, rechecked live on every call, never AI
 // setup, and stops when the admin switch goes off, the member is disabled or changes role.
 import { createHash } from 'node:crypto';

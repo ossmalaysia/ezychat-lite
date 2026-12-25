@@ -205,6 +205,8 @@ into AGENTS.md.
   object"): clone the folder from `main`, record the folder's last commit there (`git log -1 -- <folder>`) as the
   baseline revision, and say in `design.md` why it differs. In a cloud container the repo's `@playwright/test` may want a
   browser that is not installed: run mock shot scripts with `PW_CHROMIUM=/opt/pw-browsers/chromium-*/chrome-linux*/chrome`.
+- A mock seed that sends as the AI user gets its message cancelled (`canSend` lets an AI message out only during its own turn): send as the
+  admin, then set `sent_by_user_id`. Any wait for a WhatsApp id must stop on `status = 'failed'`, or each cancelled reply costs its full timeout.
 - In a mock's stand-in routes, `requireAdmin` / `requireUser` are factories: write `preHandler: requireAdmin(ctx)`. Passing
   the bare function makes Fastify wait for a `done` that never comes, so the request hangs with no error (Playwright
   shows only a timeout). Curl the stand-in route once before running a shot script.

@@ -677,6 +677,14 @@ in memory, counted before WhatsApp is asked: `new_chat_daily_limit` per linked-p
 audit `settings.new_chat_daily_limit`; shared with MCP, which keeps its 20 per token on top) and 5 an hour per user.
 Audit `chat.new_number` {inboxId, chatJid, userId, via, tokenId?}; logs ids only.
 
+**Polls** (rules and decision log `docs/polls.md`: read it before changing polls). WhatsApp polls, message `type='poll'`,
+shared `polls.ts`, migration 053 (`message_polls`, `message_poll_votes`, `ai_agents.send_polls`); `messages/polls.ts` holds
+their queries. Everyone sends through `messages.sendPoll`: `POST /api/chats/:jid/polls`, the agent tool `create_poll`
+(`ai/polls.ts`; only with the agent's Polls switch, off by default; it collects, the polls go out after the reply),
+scheduled tasks, MCP `create_poll` / `get_poll_results`, Ask Ezy `propose_poll`. Only with `WaCapabilities.polls` (never the
+Business API, 409 `polls_unsupported`). Votes (socket `message:poll`) never notify, count as unread or start an AI turn.
+Logs: ids and counts only. Dev: `POST /api/dev/fake-poll-vote`.
+
 **Forward** (design `docs/features/forward-message/design.md`, mock `docs/features/forward-message/mock`).
 `messages/forward.ts`, `POST /api/messages/:id/forward` {to (1–5 existing chat keys), clientRequestId, sendAs} sends one
 stored message to existing chats or groups the user may open (never a new number), as the user, through the normal

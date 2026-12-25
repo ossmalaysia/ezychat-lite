@@ -1,5 +1,5 @@
-// AI assistants for team members (docs/features/mcp-for-members/design.md, confirmed mock
-// docs/features/mcp-for-members/mock): "Your account → My AI assistants". A member never creates an
+// AI assistants for team members (docs/mcp-for-members.md, confirmed mock
+// git 68cdfe8 docs/features/mcp-for-members/mock): "Your account → My AI assistants". A member never creates an
 // access token (those stay admins' master tokens): Claude or ChatGPT connects through its own sign-in,
 // and this card lists the member's connected apps with Permissions and Disconnect.
 import { useState } from 'react';

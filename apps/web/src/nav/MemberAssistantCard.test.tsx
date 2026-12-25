@@ -1,4 +1,4 @@
-// AI assistants for team members (docs/features/mcp-for-members): "Your account → My AI assistants".
+// AI assistants for team members (docs/mcp-for-members.md): "Your account → My AI assistants".
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
