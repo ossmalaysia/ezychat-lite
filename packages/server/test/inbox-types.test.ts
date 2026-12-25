@@ -188,6 +188,7 @@ describe('adapter factory by inbox type', () => {
       needsPublicUrl: false,
       // a linked phone tags group members; an extension type that does not say so cannot
       mentions: true,
+      polls: true,
       // a linked phone edits and deletes (an extension type reports what it can)
       editMessage: true,
       deleteForEveryone: true,
