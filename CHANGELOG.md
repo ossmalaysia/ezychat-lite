@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.104] - 2026-12-18
+
 ### Fixed
 
 - A verification code (OTP) that WhatsApp shows on your phone only now leaves a line in the chat: "Open WhatsApp on your phone to see this code". WhatsApp never sends the code itself to linked apps, so EzyChat cannot show it. The AI agent does not answer these.
