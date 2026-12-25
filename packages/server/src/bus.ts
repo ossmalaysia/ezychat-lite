@@ -5,6 +5,7 @@ import type {
   ChatEvent,
   InboxStatusPayload,
   Message,
+  MessagePollPayload,
   MessageReactionsPayload,
   Note,
   ServerToClientEvents,
@@ -21,6 +22,8 @@ export interface BusEvents {
   'message:updated': [Message];
   /** A stored message's reactions changed (never a notification). */
   'message:reactions': [MessageReactionsPayload];
+  /** A stored poll's votes changed (never a notification). */
+  'message:poll': [MessagePollPayload];
   /** Voice model download/install state (admins only). */
   'voice:status': [VoiceStatus];
   /** Invalidate background work when the shared AI connection changes or becomes unavailable. */

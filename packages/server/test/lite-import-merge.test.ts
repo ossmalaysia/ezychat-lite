@@ -963,6 +963,10 @@ describe('mergeLiteInbox refusals and rollback', () => {
     db.exec('DROP TABLE ai_group_listen_queue;');
     // and 051 (Can manage AI agents)
     db.exec('ALTER TABLE users DROP COLUMN can_manage_ai;');
+    // and 053 (WhatsApp polls)
+    db.exec(
+      'DROP TABLE message_poll_votes; DROP TABLE message_polls; ALTER TABLE ai_agents DROP COLUMN send_polls;',
+    );
     db.pragma('user_version = 27');
     db.close();
     const { result } = await merge(t.dir, lite.dir);

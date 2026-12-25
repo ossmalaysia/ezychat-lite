@@ -9,6 +9,7 @@ import {
   type TunnelStatus,
   type WaStatus,
 } from './models.js';
+import type { MessagePollPayload } from './polls.js';
 import type { InboxStatusPayload } from './inboxes.js';
 import type { VoiceStatus } from './voice.js';
 import type { GroupChangedPayload } from './groups.js';
@@ -65,6 +66,8 @@ export interface ServerToClientEvents {
   'message:status': (p: MessageStatusPayload) => void;
   /** A message's reactions changed (sent only to users who may open the chat's inbox). */
   'message:reactions': (p: MessageReactionsPayload) => void;
+  /** A poll's votes changed (as `message:reactions`; never a notification). */
+  'message:poll': (p: MessagePollPayload) => void;
   /** An existing message changed (e.g. its voice note transcript arrived). */
   'message:updated': (m: Message) => void;
   /** Voice model download/install state (admins only). */

@@ -1,3 +1,5 @@
+import type { PollInput } from '@ezychat/shared';
+import { inboxOfKey } from '../inboxes/keys.js';
 import { randomUUID } from 'node:crypto';
 import { AI_TASK_DEFAULTS } from '@ezychat/shared';
 import type {
@@ -112,6 +114,14 @@ import { AI_OLDER_MESSAGES_PAGE, chatTools } from './agent/tools.js';
 import type { AgentToolInfo } from './agent/extension-tools.js';
 import { SAVE_FILE_TO_DRIVE } from '../connectors/google-drive/tools.js';
 import { agentLookupsAvailable, agentTurnTools } from './agent/turn-tools.js';
+import {
+  NO_TURN_POLLS,
+  agentSendsPolls,
+  inboxTakesPolls,
+  pollWords,
+  turnPolls,
+  withPollDrafts,
+} from './polls.js';
 import { OAuthError } from './chatgpt-oauth.js';
 import { migrateAiKnowledge, sliceCodePoints } from './migrate.js';
 import { buildEditPrompt } from './edit-prompt.js';
@@ -210,7 +220,11 @@ import {
  * The chat as the model sees it: who spoke (AI, a teammate, the customer) and what was said. Every
  * AI agent's message is `AI` (an inbox may have been answered by another agent before).
  */
-const conversation = (history: Message[], aiUserIds: ReadonlySet<number>): AiConversationTurn[] =>
+const conversation = (
+  history: Message[],
+  aiUserIds: ReadonlySet<number>,
+  group = false,
+): AiConversationTurn[] =>
   // A message deleted for everyone is gone for the customer too: the model never sees it.
   history
     .filter((message) => message.deletedAt == null)
@@ -220,7 +234,7 @@ const conversation = (history: Message[], aiUserIds: ReadonlySet<number>): AiCon
           ? 'AI'
           : 'human'
         : 'customer',
-      text: conversationLine(message),
+      text: conversationLine(message, group),
       ...(message.reactions?.length
         ? {
             reactions: message.reactions.map((r) => ({
@@ -353,6 +367,8 @@ export interface AiService {
   saveAgent(agentId: number, body: AiAgentBody, actor: Actor): AiAgentStatus;
   /** The agent's "Ask if the question is answered" switch (audited, takes effect on the next reply). */
   setResolutionCheck(agentId: number, enabled: boolean, actor: Actor): AiAgentStatus;
+  /** The agent's "Polls" switch: it may send WhatsApp polls (audited, takes effect on the next reply). */
+  setAgentPolls(agentId: number, enabled: boolean, actor: Actor): AiAgentStatus;
   /** Releases its chats first; 409 `last_agent` in Lite. */
   deleteAgent(agentId: number, actor: Actor): void;
   /** Binds the agent to an inbox (null = none) and releases the chats it owned. */
@@ -534,6 +550,8 @@ export interface AiService {
       preview: boolean;
       /** An unsaved agent (preview only): its name, preset and instructions; no business context, no look-ups. */
       draft?: { name: string; preset: AiAgentPreset; instructions: string | null };
+      /** Preview only: the Polls switch as the proposal would leave it (Ask Ezy). */
+      pollsOn?: boolean;
     },
     signal: AbortSignal,
   ): Promise<ScheduledTurnResult>;
@@ -543,7 +561,10 @@ export interface AiService {
 /** What a scheduled turn decided: send `text`, skip with a reason, or fail with a reason. */
 export interface ScheduledTurnResult {
   outcome: 'send' | 'skip' | 'fail';
+  /** null with `send`: the polls say it all. */
   text: string | null;
+  /** Polls to send after the text (outcome `send` only). */
+  polls?: PollInput[];
   reason: ScheduledRunReason | null;
   /** The look-ups it used (the "AI used …" chat lines; titles only in a preview). */
   lookups: AgentToolInfo[];
@@ -1371,13 +1392,31 @@ export function createAiService(
     log.info({ jid, agentId, ack, after }, 'AI resolved the chat after thanks');
   }
 
-  async function sendReply(
+  const sendReply = (
     jid: string,
     userId: number,
     customerId: string,
     text: string,
     signal: AbortSignal,
+  ) =>
+    sendAndWait(signal, (clientId) =>
+      messages.sendText(jid, { text, clientId, quotedId: customerId }, userId),
+    );
+  /** The polls of a turn, after its text (if any). Each waits until WhatsApp took it. */
+  async function sendPolls(
+    jid: string,
+    userId: number,
+    customerId: string,
+    polls: readonly PollInput[],
+    signal: AbortSignal,
   ) {
+    for (const poll of polls)
+      await sendAndWait(signal, (clientId) =>
+        messages.sendPoll(jid, { ...poll, clientId, quotedId: customerId }, userId),
+      );
+  }
+  /** One message of an AI turn: resolves when WhatsApp took it, throws when it did not. */
+  async function sendAndWait(signal: AbortSignal, send: (clientId: string) => unknown) {
     signal.throwIfAborted();
     const clientId = `ai-${randomUUID()}`;
     await new Promise<void>((resolve, reject) => {
@@ -1412,7 +1451,7 @@ export function createAiService(
       ctx.bus.on('message:status', onStatus);
       signal.addEventListener('abort', onAbort, { once: true });
       try {
-        messages.sendText(jid, { text, clientId, quotedId: customerId }, userId);
+        send(clientId);
       } catch (error) {
         cleanup();
         reject(error);
@@ -1518,7 +1557,7 @@ export function createAiService(
    */
   const groupConversation = (history: Message[], aiUsers: ReadonlySet<number>) =>
     history.flatMap((message): AiConversationTurn[] =>
-      conversation([message], aiUsers).map((turn) => ({
+      conversation([message], aiUsers, true).map((turn) => ({
         speaker: turn.speaker,
         ...(turn.speaker === 'customer' ? { name: memberName(ctx, message) ?? 'Member' } : {}),
         text: groupText(turn.text),
@@ -1618,6 +1657,8 @@ export function createAiService(
     const toolCalls: string[] = [];
     let lookups: AgentToolInfo[] = [];
     let lookupFailed = false;
+    /** Polls the agent asked for: they go out after its answer. */
+    let polls: PollInput[] = [];
     const started = Date.now();
     // One read of the row per turn: the call and its log line name the same model and level.
     const replyCall = taskCall('agentReplies', current);
@@ -1667,6 +1708,9 @@ export function createAiService(
             record: recordContext(batch, files, true),
           },
         );
+        const making = agentSendsPolls(ctx, agent)
+          ? turnPolls({ live: true, onCall: (name) => toolCalls.push(name) })
+          : NO_TURN_POLLS;
         try {
           decision = AiDecision.parse(
             await provider.generate(
@@ -1699,6 +1743,7 @@ export function createAiService(
                     onCall: (name) => toolCalls.push(name),
                   }),
                   ...extension.tools,
+                  ...making.tools,
                 },
                 onTiming: (timing) =>
                   log.info({ event: 'ai_turn', source: 'group', ...timing }, 'AI turn timing'),
@@ -1706,6 +1751,7 @@ export function createAiService(
               turnSignal,
             ),
           );
+          polls = making.polls();
         } finally {
           lookups = extension.used();
           await extension.dispose();
@@ -1752,12 +1798,17 @@ export function createAiService(
     // In a group every reply is an answer: there is no resolution question and nothing to close.
     if (decision.action !== 'handoff' && decision.action !== 'no_reply' && !decision.reply.trim())
       decision = { action: 'no_reply', reply: '', handoffReason: null };
-    if (decision.action !== 'handoff' && decision.action !== 'no_reply') {
-      if (findLeak(decision.reply, internalTexts)) {
-        log.warn({ jid, agentId: agent.id, reason: 'confidential_leak' }, 'AI reply withheld');
-        decision = handover('confidential_leak');
-      }
+    if (
+      (decision.action !== 'handoff' &&
+        decision.action !== 'no_reply' &&
+        findLeak(decision.reply, internalTexts)) ||
+      findLeak(pollWords(polls), internalTexts)
+    ) {
+      log.warn({ jid, agentId: agent.id, reason: 'confidential_leak' }, 'AI reply withheld');
+      decision = handover('confidential_leak');
     }
+    // The team takes over: no poll goes out in the agent's name.
+    if (decision.action === 'handoff') polls = [];
     log.info(
       {
         jid,
@@ -1769,24 +1820,30 @@ export function createAiService(
         action: decision.action,
         handoffReason: decision.handoffReason ?? null,
         toolCalls,
+        polls: polls.length,
         ...replyLog(replyCall),
         ms: Date.now() - started,
       },
       'AI decision',
     );
-    if (decision.action === 'no_reply') return 'done';
+    if (decision.action === 'no_reply' && !polls.length) return 'done';
     const handedOver = decision.action === 'handoff';
     if (lookups.length) chats.addAiToolUsed(jid, agent.userId, lookups);
     const sending = `${jid}\n${ask.id}`;
     groupSends.add(sending);
+    let answered = false;
     try {
-      await sendReply(
-        jid,
-        agent.userId,
-        ask.id,
-        handedOver ? GROUP_HANDOVER_REPLY : decision.reply,
-        signal,
-      );
+      if (decision.action !== 'no_reply') {
+        await sendReply(
+          jid,
+          agent.userId,
+          ask.id,
+          handedOver ? GROUP_HANDOVER_REPLY : decision.reply,
+          signal,
+        );
+        answered = true;
+      }
+      await sendPolls(jid, agent.userId, ask.id, polls, signal);
     } catch (error) {
       if (!signal.aborted)
         log.warn(
@@ -1799,7 +1856,8 @@ export function createAiService(
         );
       if (signal.aborted) return 'aborted';
       // Listening: an answer WhatsApp did not take is tried again (window closed: never).
-      return listen && !ask.finalTry && !isWindowClosed(error) ? 'retry' : 'done';
+      // Its text already went out: never a second one because a poll after it failed.
+      return listen && !ask.finalTry && !answered && !isWindowClosed(error) ? 'retry' : 'done';
     } finally {
       groupSends.delete(sending);
     }
@@ -2139,6 +2197,8 @@ export function createAiService(
       /** Successful extension look-ups ("AI looked up …" lines) and whether one failed. */
       let lookups: AgentToolInfo[] = [];
       let lookupFailed = false;
+      /** Polls of the decision that stands: they go out after its reply, never with a hand-over. */
+      let polls: PollInput[] = [];
       const started = Date.now();
       // One read of the row per turn: the call and its log line name the same model and level.
       const replyCall = taskCall('agentReplies', current);
@@ -2178,8 +2238,11 @@ export function createAiService(
             record: recordContext(batch, given, false),
           },
         );
+        const making = agentSendsPolls(ctx, agent)
+          ? turnPolls({ live: true, onCall: (name) => toolCalls.push(name) })
+          : NO_TURN_POLLS;
         try {
-          return AiDecision.parse(
+          const made = AiDecision.parse(
             await provider.generate(
               replyCall.settings,
               aiApiKey(ctx.settings),
@@ -2204,6 +2267,7 @@ export function createAiService(
                     onCall: (name) => toolCalls.push(name),
                   }),
                   ...extension.tools,
+                  ...making.tools,
                 },
                 onTiming: (timing) =>
                   log.info({ event: 'ai_turn', source: 'live', ...timing }, 'AI turn timing'),
@@ -2211,6 +2275,8 @@ export function createAiService(
               signal,
             ),
           );
+          polls = making.polls();
+          return made;
         } finally {
           lookups = extension.used();
           await extension.dispose();
@@ -2222,13 +2288,15 @@ export function createAiService(
         const voice = customer.type === 'audio';
         const document = customer.type === 'document';
         if (
-          (customer.type === 'text' || customer.type === 'image' || voice || document) &&
+          ['text', 'image', 'audio', 'document', 'poll'].includes(customer.type) &&
           knowledge.trim()
         )
           files = await batchFiles(batch, agent.id, controller.signal);
         if (!owned()) return;
         const pdfGiven = document && files.pdfs.length > 0;
-        const readable = customer.type === 'text' || customer.type === 'image' || voice || pdfGiven;
+        const poll = customer.type === 'poll';
+        const readable =
+          customer.type === 'text' || customer.type === 'image' || voice || pdfGiven || poll;
         const understood =
           !!customer.body?.trim() ||
           (customer.type === 'image' && files.images.length > 0) ||
@@ -2353,6 +2421,7 @@ export function createAiService(
       let secondTry = false;
       if (proposed === 'resolve' && awaiting && decision.action === 'ask_resolution') {
         secondTry = true;
+        const first = polls;
         try {
           const again = await decide(
             conversation(history, aiUsers),
@@ -2362,13 +2431,18 @@ export function createAiService(
           );
           if (!owned()) return;
           if (again.action !== 'resolve') decision = guard(again);
+          else polls = first;
         } catch {
           if (controller.signal.aborted) return;
+          polls = first;
           // Keep the guard's question: the first decision stands.
         }
       }
       // A reply that quotes an Internal item is never sent: the team takes over (no text logged).
-      if (decision.action !== 'no_reply' && findLeak(decision.reply, internalTexts)) {
+      if (
+        (decision.action !== 'no_reply' && findLeak(decision.reply, internalTexts)) ||
+        findLeak(pollWords(polls), internalTexts)
+      ) {
         log.warn({ jid, agentId: agent.id, reason: 'confidential_leak' }, 'AI reply withheld');
         decision = {
           action: 'handoff' as const,
@@ -2376,6 +2450,7 @@ export function createAiService(
           handoffReason: 'confidential_leak',
         };
       }
+      if (decision.action === 'handoff') polls = [];
       // One line per decision (no message text) so a chat's AI behaviour can be traced from the log.
       log.info(
         {
@@ -2387,6 +2462,7 @@ export function createAiService(
           asked,
           ...promptFilesLog(files),
           toolCalls,
+          polls: polls.length,
           voiceNotes: voiceNotes.length,
           ...replyLog(replyCall),
           ms: Date.now() - started,
@@ -2395,7 +2471,7 @@ export function createAiService(
       );
       // Nothing to say (e.g. a bare "ok" / "thanks"): the AI keeps the chat and sends nothing; the
       // batch counts as handled so it is not answered again.
-      if (decision.action === 'no_reply') {
+      if (decision.action === 'no_reply' && !polls.length) {
         // A plain "thanks" after the AI resolved the chat, or after its own answer, closes it with a 👍
         // whatever the resolution switch (owner rule). The 👍 goes out first: the send guard lets an AI
         // reply out only while the message is unanswered.
@@ -2437,7 +2513,9 @@ export function createAiService(
         decision.action !== 'ask_resolution' ? 0 : objectsToResolution(batchText) ? 1 : asked + 1;
       // "AI looked up …" lines sit just above the reply they informed (title and source only).
       if (lookups.length) chats.addAiToolUsed(jid, user.id, lookups);
-      await sendReply(jid, user.id, customerId, decision.reply, controller.signal);
+      if (decision.action !== 'no_reply')
+        await sendReply(jid, user.id, customerId, decision.reply, controller.signal);
+      await sendPolls(jid, user.id, customerId, polls, controller.signal);
       if (!owned()) return;
       ctx.db
         .prepare(
@@ -2592,6 +2670,8 @@ export function createAiService(
     preset: agent.preset,
     inboxId: agent.inboxId,
     resolutionCheck: agent.resolutionCheck,
+    sendPolls: agent.sendPolls,
+    pollsAvailable: inboxTakesPolls(ctx, agent.inboxId),
     answerDirect: answersDirect(ctx, agent),
     groupCount: (
       ctx.db
@@ -2832,6 +2912,21 @@ export function createAiService(
             userId: actor.userId,
             ip: actor.ip,
             action: 'ai.resolution_check_update',
+            meta: { agentId: agent.id, enabled, ...mcpAudit(actor) },
+          });
+        })();
+      return service.agentStatus(agent.id);
+    },
+    setAgentPolls(agentId, enabled, actor) {
+      const agent = agentById(ctx.db, agentId);
+      if (!agent) throw agentHttpError('agent_not_found');
+      if (enabled !== agent.sendPolls)
+        ctx.db.transaction(() => {
+          agentCall(() => updateAgentTexts(ctx.db, agent.id, { sendPolls: enabled }));
+          audit(ctx.db, {
+            userId: actor.userId,
+            ip: actor.ip,
+            action: 'ai.agent_polls_update',
             meta: { agentId: agent.id, enabled, ...mcpAudit(actor) },
           });
         })();
@@ -3184,6 +3279,7 @@ export function createAiService(
           { agent: 'sales', agentId: agent?.id, chatJid: null, signal, lookupsOnly: true },
           { onFailure: () => lookupAbort.abort(), lookupsOnly: group },
         );
+        const making = agentSendsPolls(ctx, agent) ? turnPolls({ live: false }) : NO_TURN_POLLS;
         const decision = await provider.generate(
           { ...replyCall.settings, ...body.knowledge },
           aiApiKey(ctx.settings),
@@ -3219,6 +3315,7 @@ export function createAiService(
             tools: {
               ...chatTools({ knowledge: items.business }),
               ...extension.tools,
+              ...making.tools,
             },
             onTiming: (timing) =>
               log.info({ event: 'ai_turn', source: 'try', ...timing }, 'AI turn timing'),
@@ -3233,7 +3330,11 @@ export function createAiService(
               resolutionCheck: agent?.resolutionCheck ?? false,
             });
         // Same leak check as live replies: Try it shows the hand-over, never the quoted item.
-        if (guarded.action !== 'no_reply' && findLeak(guarded.reply, internalTexts)) {
+        const polls = guarded.action === 'handoff' ? [] : making.polls();
+        if (
+          (guarded.action !== 'no_reply' && findLeak(guarded.reply, internalTexts)) ||
+          findLeak(pollWords(polls), internalTexts)
+        ) {
           log.warn({ event: 'ai_try_leak', agentId: agent?.id ?? null }, 'AI reply withheld');
           return {
             ok: true,
@@ -3247,8 +3348,9 @@ export function createAiService(
         }
         return {
           ok: true,
-          reply: guarded.reply,
-          action: guarded.action,
+          reply: withPollDrafts(guarded.reply, polls),
+          // A poll alone is an answer: the page shows it instead of "no reply".
+          action: guarded.action === 'no_reply' && polls.length ? 'answer' : guarded.action,
           handoffReason: guarded.handoffReason ?? null,
           model,
           error: null,
@@ -3839,7 +3941,7 @@ export function createAiService(
         );
       }
     },
-    async scheduledTurn({ agentId, chatJid, task, preview, draft }, outer) {
+    async scheduledTurn({ agentId, chatJid, task, preview, draft, pollsOn }, outer) {
       // A draft (Ask Ezy's unsaved new agent) only previews: preset texts, no business context, no look-ups.
       if (draft && !preview)
         return { outcome: 'skip', text: null, reason: 'agent_off', lookups: [] };
@@ -3879,6 +3981,7 @@ export function createAiService(
       let extension: Awaited<ReturnType<typeof agentTurnTools>> | null = null;
       let decision: AiDecision;
       let lookups: AgentToolInfo[];
+      let making = NO_TURN_POLLS;
       try {
         extension = agent
           ? await agentTurnTools(
@@ -3906,6 +4009,12 @@ export function createAiService(
               },
             )
           : null;
+        // An unsaved proposal that turns the Polls switch on previews with it on.
+        if (
+          agentSendsPolls(ctx, agent) ||
+          (preview && pollsOn && inboxTakesPolls(ctx, inboxOfKey(chatJid)))
+        )
+          making = turnPolls({ live: !preview, onCall: (name) => toolCalls.push(name) });
         // No file came in: nothing to save to Drive.
         const tools: Record<string, unknown> = { ...extension?.tools };
         delete tools[SAVE_FILE_TO_DRIVE];
@@ -3940,6 +4049,7 @@ export function createAiService(
               tools: {
                 ...chatTools({ knowledge: items.business, onCall: (name) => toolCalls.push(name) }),
                 ...(tools as NonNullable<typeof extension>['tools']),
+                ...making.tools,
               },
               onTiming: (timing) =>
                 log.info({ event: 'ai_turn', source: 'scheduled', ...timing }, 'AI turn timing'),
@@ -3978,15 +4088,16 @@ export function createAiService(
           : (extension?.used() ?? []);
         await extension?.dispose();
       }
-      const reply = decision.reply.trim();
+      const reply = decision.action === 'no_reply' ? '' : decision.reply.trim();
+      const polls = making.polls();
       let result: ScheduledTurnResult;
       if (decision.action === 'handoff')
         result = { outcome: 'skip', text: null, reason: 'needs_team', lookups };
-      else if (decision.action === 'no_reply' || !reply)
+      else if (!reply && !polls.length)
         result = { outcome: 'skip', text: null, reason: 'nothing_to_say', lookups };
-      else if (findLeak(reply, internalTexts))
+      else if (findLeak(reply, internalTexts) || findLeak(pollWords(polls), internalTexts))
         result = { outcome: 'skip', text: null, reason: 'confidential_leak', lookups };
-      else result = { outcome: 'send', text: reply, reason: null, lookups };
+      else result = { outcome: 'send', text: reply || null, polls, reason: null, lookups };
       // Ids, counts and names of tools only: never the instruction or the message.
       log.info(
         {
@@ -3998,6 +4109,7 @@ export function createAiService(
           outcome: result.outcome,
           reason: result.reason,
           toolCalls,
+          polls: polls.length,
           ...replyLog(replyCall),
           ms: Date.now() - started,
         },

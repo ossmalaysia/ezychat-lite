@@ -14,20 +14,23 @@ import {
   type AskEzyChangeStatus,
   type AskEzyTaskBefore,
   type Chat,
+  type PollInput,
   type ScheduledDayRule,
   type User,
 } from '@ezychat/shared';
 import type { AppContext } from '../context.js';
+import { audit } from '../db/audit.js';
 import { HttpError } from '../http/errors.js';
 import { agentById, listAgents, type AgentRow } from '../ai/agents.js';
 import { AI_TIMEZONE_SETTING, resolveAiTimeZone } from '../ai/prompt.js';
+import { inboxTakesPolls, withPollDrafts } from '../ai/polls.js';
 import { inboxHasGroups } from '../ai/direct.js';
 import { groupAgentOf, setAgentDirect, setAgentGroupChats, setAgentGroups } from '../ai/groups.js';
 import { canOpenChat } from '../inboxes/access.js';
 import { replyWindowOpen } from '../inboxes/reply-window.js';
 import { ScheduledRepo, type TaskRow } from '../scheduled/repo.js';
 import { toTime } from '../scheduled/time.js';
-import { getChats } from '../wa-bridge/index.js';
+import { getChats, getMessages } from '../wa-bridge/index.js';
 import { CHANGE_TTL_MS, CHANGES_PER_USER, ProposeError } from './changes.js';
 
 /**
@@ -68,6 +71,8 @@ export interface AgentProposal extends Base {
   inboxName: string;
   instructions: string | null;
   note: string | null;
+  /** It may send WhatsApp polls: Apply turns its Polls switch on. */
+  polls?: boolean;
   /** The created agent (applied). */
   agentId?: number;
   /** The agent's setup right after Apply: Undo refuses once the admin changed anything of it. */
@@ -94,6 +99,10 @@ export interface TaskProposal extends Base {
     original: Partial<TaskSpec>;
     before: AskEzyTaskBefore;
   } | null;
+  /** The task sends WhatsApp polls: Apply turns the agent's Polls switch on. */
+  polls?: boolean;
+  /** Apply found that switch off, so Undo turns it off again. */
+  pollsTurnedOn?: boolean;
   taskId?: number;
   /** Apply created the agent `dependsOn` in the same request (Undo removes both). */
   createdAgent?: boolean;
@@ -119,12 +128,24 @@ export interface GroupAgentProposal extends Base {
   items: Array<{ name: string; text: string }>;
   /** "Reads every message". */
   listen: boolean;
+  /** It may send WhatsApp polls in the group. */
+  polls?: boolean;
   agentId?: number;
   /** The agent's setup right after Apply: Undo refuses once the admin changed anything of it. */
   snapshot?: string;
 }
 
-export type SetupProposal = AgentProposal | TaskProposal | GroupAgentProposal;
+/** A WhatsApp poll for one chat (docs/polls.md): the person reads the card and presses Send poll. */
+export interface PollProposal extends Base {
+  kind: 'poll';
+  chatJid: string;
+  chat: ChatInfo;
+  inboxName: string;
+  poll: PollInput;
+  messageId?: string;
+}
+
+export type SetupProposal = AgentProposal | TaskProposal | GroupAgentProposal | PollProposal;
 
 export interface ProposeGroupAgentInput {
   /** An earlier card of this admin to change (a rename, "Reads every message"): its values fill what is left out. */
@@ -136,6 +157,7 @@ export interface ProposeGroupAgentInput {
   handoffRules?: string;
   items?: Array<{ name: string; text: string }>;
   listen?: boolean;
+  polls?: boolean;
 }
 
 /** Spacing never decides whether a text is the admin's own (a pasted text is re-wrapped on the way). */
@@ -148,6 +170,7 @@ export interface ProposeAgentInput {
   instructions?: string;
   /** What it sends, to whom and when: the server writes the agent's role text from it. */
   purpose: string;
+  polls?: boolean;
 }
 
 /** Names that say nothing about the agent ("New AI agent", "Assistant 2"): Ezy names it from its purpose. */
@@ -189,6 +212,7 @@ export interface ProposeTaskInput {
   dayRule: ScheduledDayRule;
   days?: number[];
   instruction: string;
+  polls?: boolean;
 }
 
 export interface ProposeTaskEditInput {
@@ -199,7 +223,13 @@ export interface ProposeTaskEditInput {
   days?: number[];
   chatJid?: string;
   instruction?: string;
+  polls?: boolean;
 }
+
+/** People may have voted: a sent poll cannot be taken back. */
+const pollSent = () => new HttpError(409, 'poll_sent', 'The poll is already sent');
+const NO_POLLS =
+  'polls_unavailable: this chat is on a WhatsApp Business API number, and WhatsApp has no polls there. Nothing was proposed. Say so, and offer to ask the question as a text message.';
 
 /** The last 4 digits of a direct chat's number (shown to tell two same-named chats apart). */
 export function chatEnding(chat: Pick<Chat, 'type' | 'phone' | 'waJid'>): string | null {
@@ -295,7 +325,7 @@ export function createSetupStore(
         action,
         ok,
         ...(code ? { code } : {}),
-        agentId: p.agentId ?? null,
+        ...(p.kind === 'poll' ? {} : { agentId: p.agentId ?? null }),
         ...(p.kind === 'task' ? { taskId: p.taskId ?? p.edit?.taskId ?? null } : {}),
         // Ids and sizes only: never the name, the texts or the group.
         ...(p.kind === 'group_agent'
@@ -388,7 +418,7 @@ export function createSetupStore(
   const preview = async (
     user: User,
     agent: { agentId: number } | { draft: AgentProposal },
-    chat: { jid: string; taskName: string; instruction: string },
+    chat: { jid: string; taskName: string; instruction: string; polls: boolean },
     signal?: AbortSignal,
   ): Promise<{ text: string | null; timedOut: boolean }> => {
     const none = { text: null, timedOut: false };
@@ -417,6 +447,7 @@ export function createSetupStore(
             chatJid: chat.jid,
             task: { name: chat.taskName, instruction: chat.instruction },
             preview: true,
+            ...(chat.polls ? { pollsOn: true } : {}),
             ...('draft' in agent
               ? {
                   draft: {
@@ -431,7 +462,8 @@ export function createSetupStore(
         ),
       ]);
       if (!turn) return { text: null, timedOut };
-      return { text: turn.outcome === 'send' && turn.text ? turn.text : null, timedOut: false };
+      const text = withPollDrafts(turn.text ?? '', turn.polls ?? []);
+      return { text: turn.outcome === 'send' && text ? text : null, timedOut: false };
     } catch {
       return { text: null, timedOut };
     } finally {
@@ -486,6 +518,8 @@ export function createSetupStore(
       .filter((name) => !name.startsWith('ai_scheduled') && !name.startsWith('reply_phrase'));
   const fingerprint = (agentId: number) => {
     const status = ai().agentStatus(agentId);
+    // What the number can do is no change of the agent.
+    const { pollsAvailable: _pollsAvailable, ...agent } = status.agent;
     const rows = agentTables().map((table) => [
       table,
       (
@@ -495,7 +529,7 @@ export function createSetupStore(
       ).n,
     ]);
     return JSON.stringify({
-      agent: status.agent,
+      agent,
       instructions: status.settings.instructions,
       handoffRules: status.settings.handoffRules,
       documents: status.documents.map((d) => [d.id, d.name]),
@@ -530,6 +564,7 @@ export function createSetupStore(
       );
       // It sends scheduled messages only: it never answers direct chats.
       if (status.agent.answerDirect) setAgentDirect(ctx, status.agent.id, false, who);
+      if (p.polls) ai().setAgentPolls(status.agent.id, true, who);
       p.agentId = status.agent.id;
       p.status = 'applied';
       p.snapshot = fingerprint(p.agentId);
@@ -659,6 +694,7 @@ export function createSetupStore(
         // It works only in its group: never in direct chats.
         if (status.agent.answerDirect) setAgentDirect(ctx, id, false, who);
         setAgentGroups(ctx, id, true, who);
+        if (p.polls) ai().setAgentPolls(id, true, who);
         setAgentGroupChats(ctx, id, { jids: [p.chatJid], enabled: true, listen: p.listen }, who);
         return id;
       })();
@@ -717,6 +753,7 @@ export function createSetupStore(
       if (dep.status === 'discarded')
         throw new HttpError(409, 'agent_discarded', 'Apply the new agent first');
       const created = dep.status !== 'applied';
+      if (p.polls && created) dep.polls = true;
       // The new agent first: when it is refused (agent_limit), nothing is created.
       p.agentId = applyAgent(dep, user, ip);
       p.createdAgent = created;
@@ -751,6 +788,10 @@ export function createSetupStore(
         };
       throw error;
     }
+    if (p.polls && agentById(ctx.db, agentId)?.sendPolls === false) {
+      ai().setAgentPolls(agentId, true, actor(user, ip, 'polls'));
+      p.pollsTurnedOn = true;
+    }
     p.status = 'applied';
     p.appliedAt = repo.get(p.taskId)?.updatedAt;
     logApply(p, 'apply', true);
@@ -772,6 +813,11 @@ export function createSetupStore(
         throw new HttpError(409, 'setup_changed', 'The task changed after it was saved');
       scheduled().remove(agentId, saved.id, who);
     }
+    if (p.pollsTurnedOn) {
+      if (agentById(ctx.db, agentId)?.sendPolls)
+        ai().setAgentPolls(agentId, false, actor(user, ip, 'undo polls'));
+      p.pollsTurnedOn = false;
+    }
     p.status = 'proposed';
     if (!p.edit) p.taskId = undefined;
     logApply(p, 'undo', true);
@@ -790,6 +836,46 @@ export function createSetupStore(
       }
     }
     return { status: p.status, related, ...(p.agentId ? { agentId: p.agentId } : {}) };
+  };
+
+  /** Whether the proposal is for polls; refused on a number without them. */
+  const wantsPolls = (polls: boolean | undefined, inboxId: number | null): boolean => {
+    if (polls && !inboxTakesPolls(ctx, inboxId)) throw new ProposeError(NO_POLLS);
+    return polls === true;
+  };
+
+  /**
+   * Send poll: through the inbox's own send, as the person who asked (their access and the chat's state of now).
+   * The proposal is the client id, so a second press never sends a second poll.
+   */
+  const sendPollProposal = (p: PollProposal, user: User, ip: string | null): AskEzyChangeResult => {
+    const chat = chats.get(p.chatJid);
+    if (!chat || !canOpenChat(ctx, user, { jid: chat.jid, inbox_id: chat.inboxId }))
+      throw new HttpError(404, 'change_not_found', 'This suggestion expired. Ask Ezy again.');
+    if (p.status === 'discarded')
+      throw new HttpError(404, 'change_not_found', 'This card was dismissed. Ask Ezy again.');
+    if (p.status !== 'applied') {
+      try {
+        const sent = getMessages(ctx).sendPoll(
+          p.chatJid,
+          { ...p.poll, clientId: `ask-ezy-${p.id}` },
+          user.id,
+        );
+        p.messageId = sent.id;
+      } catch (error) {
+        logApply(p, 'apply', false, error instanceof HttpError ? error.code : 'error');
+        throw error;
+      }
+      p.status = 'applied';
+      audit(ctx.db, {
+        userId: user.id,
+        ip,
+        action: 'ask_ezy.poll_sent',
+        meta: { chatJid: p.chatJid, messageId: p.messageId, options: p.poll.options.length },
+      });
+      logApply(p, 'apply', true);
+    }
+    return { status: 'applied', related: [] };
   };
 
   const taskProposal = (
@@ -850,6 +936,7 @@ export function createSetupStore(
         throw new ProposeError(
           `No WhatsApp number ${inboxId}. Numbers: ${active.map((i) => `${i.id} (${i.name})`).join(', ')}`,
         );
+      const polls = wantsPolls(input.polls, inboxId);
       return keep(user, {
         kind: 'agent',
         id: randomUUID(),
@@ -862,6 +949,7 @@ export function createSetupStore(
         inboxId,
         inboxName: inboxName(inboxId),
         instructions,
+        ...(polls ? { polls } : {}),
         note: purpose.slice(0, 300),
       });
     },
@@ -1011,6 +1099,7 @@ export function createSetupStore(
         throw new ProposeError(
           `An agent can have at most ${AI_CONTEXT_ITEMS} Business context items. Nothing was proposed.`,
         );
+      const polls = wantsPolls(input.polls ?? base?.polls, inboxId);
       // A newer card replaces the open ones before it (one group agent is set up at a time).
       for (const x of proposals.values())
         if (x.kind === 'group_agent' && x.userId === user.id && x.status === 'proposed')
@@ -1031,6 +1120,7 @@ export function createSetupStore(
         items,
         // Owner 2026-12-04: "Reads every message" starts on; the admin changes it with one tap.
         listen: input.listen ?? base?.listen ?? true,
+        ...(polls ? { polls } : {}),
       });
       logApply(p, 'propose', true);
       return p;
@@ -1038,6 +1128,32 @@ export function createSetupStore(
 
     /** The numbers a group agent can work on (the setup prompt lists them, so Ezy asks only among these). */
     groupNumbers,
+
+    /** Records a poll for one chat; nothing is sent until the person presses Send poll. */
+    proposePoll(
+      user: User,
+      input: PollInput & { chatJid: string },
+      seen: ReadonlySet<string>,
+    ): PollProposal {
+      const { chatJid: jid, ...poll } = input;
+      const chat = seen.has(jid) ? chats.get(jid) : null;
+      if (!chat || !canOpenChat(ctx, user, { jid: chat.jid, inbox_id: chat.inboxId }))
+        throw new ProposeError(
+          'Use a chat id that list_chats returned in this answer: look the chat up first',
+        );
+      wantsPolls(true, chat.inboxId);
+      return keep<PollProposal>(user, {
+        kind: 'poll',
+        id: randomUUID(),
+        userId: user.id,
+        status: 'proposed',
+        createdAt: now(),
+        chatJid: chat.jid,
+        chat: infoOf(chat),
+        inboxName: inboxName(chat.inboxId),
+        poll,
+      });
+    },
 
     /** Records a new scheduled task (with a preview: nothing sent) for the admin's Apply. */
     async proposeTask(
@@ -1065,6 +1181,7 @@ export function createSetupStore(
           `scheduled_task_limit: this agent has ${SCHEDULED_TASKS_MAX} scheduled tasks, the most it can have`,
         );
       const { enabled: _enabled, ...spec } = body.data;
+      const polls = wantsPolls(input.polls, agent.inboxId);
       return taskProposal(user, {
         agentId: agent.agentId,
         dependsOn: agent.dependsOn,
@@ -1074,9 +1191,10 @@ export function createSetupStore(
         ...(await previewFields(
           user,
           agent.draft ? { draft: agent.draft } : { agentId: agent.agentId! },
-          { jid: chat.jid, taskName: spec.name, instruction: spec.instruction },
+          { jid: chat.jid, taskName: spec.name, instruction: spec.instruction, polls },
           signal,
         )),
+        ...(polls ? { polls } : {}),
         edit: null,
       });
     },
@@ -1135,6 +1253,7 @@ export function createSetupStore(
           ? { chatName: infoOf(oldChat).name, chatEnding: chatEnding(oldChat) }
           : {}),
       };
+      const polls = wantsPolls(input.polls, agent.inboxId);
       const changesText = patch.instruction !== undefined || patch.chatJid !== undefined;
       return taskProposal(user, {
         agentId: agent.id,
@@ -1146,10 +1265,11 @@ export function createSetupStore(
           ? await previewFields(
               user,
               { agentId: agent.id },
-              { jid: next.chatJid, taskName: next.name, instruction: next.instruction },
+              { jid: next.chatJid, taskName: next.name, instruction: next.instruction, polls },
               signal,
             )
           : { preview: null }),
+        ...(polls ? { polls } : {}),
         edit: { taskId: task.id, updatedAt: task.updatedAt, patch, original, before },
       });
     },
@@ -1197,6 +1317,7 @@ export function createSetupStore(
       const p = own(id, user);
       if (p.kind === 'task') return applyTask(p, user, ip);
       if (p.kind === 'group_agent') return applyGroupAgent(p, user, ip);
+      if (p.kind === 'poll') return sendPollProposal(p, user, ip);
       // A new agent is created only with its scheduled task ("Apply both" applies the task).
       if (p.status !== 'applied' || !p.agentId)
         throw new HttpError(
@@ -1215,6 +1336,7 @@ export function createSetupStore(
 
     discard(id: string, user: User): AskEzyChangeResult {
       const p = own(id, user);
+      if (p.kind === 'poll' && p.status === 'applied') throw pollSent();
       if (p.status === 'applied')
         throw new HttpError(409, 'change_applied', 'Undo the change first');
       p.status = 'discarded';
@@ -1229,6 +1351,7 @@ export function createSetupStore(
         return { status: 'proposed', related: [] };
       }
       if (p.status !== 'applied') return { status: p.status, related: [] };
+      if (p.kind === 'poll') throw pollSent();
       if (p.kind === 'task') return undoTask(p, user, ip);
       if (p.kind === 'group_agent') return undoGroupAgent(p, user, ip);
       return { status: 'proposed', related: undoAgent(p, user, ip) };

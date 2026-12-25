@@ -468,8 +468,7 @@ export class ChatRepo {
   getContact(jid: string): ContactRow | null {
     return (
       (this.db.prepare('SELECT * FROM contacts WHERE jid = ?').get(jid) as
-        | ContactRow
-        | undefined) ?? null
+        ContactRow | undefined) ?? null
     );
   }
 

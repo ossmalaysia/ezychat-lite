@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AI_HANDOFF_RULES_CHARACTERS, AI_INSTRUCTIONS_CHARACTERS } from './ai.js';
 import { SendReactionBody } from './api.js';
 import { ChatStatus } from './enums.js';
+import { PollInput } from './polls.js';
 
 // AI assistant (MCP) access: admin-created personal access tokens and the read-only tool inputs.
 
@@ -290,6 +291,32 @@ export const McpSendMessageInput = z.strictObject({
     .describe('Message id from get_messages to reply to (must be in the same chat)'),
 });
 export type McpSendMessageInput = z.infer<typeof McpSendMessageInput>;
+
+/** create_poll (scope `inbox:send`): a WhatsApp poll into an existing chat, as the token owner. */
+export const McpCreatePollInput = z.strictObject({
+  jid: McpSendMessageInput.shape.jid,
+  question: PollInput.shape.question.describe('The question'),
+  options: PollInput.shape.options.describe('2 to 12 answers, each different'),
+  multiple: z
+    .boolean()
+    .default(false)
+    .describe('true: a person may choose several answers (default false: one)'),
+  requestId: McpSendMessageInput.shape.requestId,
+});
+export type McpCreatePollInput = z.infer<typeof McpCreatePollInput>;
+
+/** get_poll_results (scope `inbox:read`): the votes of a chat's polls, newest poll first. */
+export const McpGetPollResultsInput = z.strictObject({
+  jid: McpGetMessagesInput.shape.jid,
+  messageId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('One poll only: its message id (a message of type poll from get_messages)'),
+  limit: z.number().int().min(1).max(20).default(5).describe('Polls to return'),
+});
+export type McpGetPollResultsInput = z.infer<typeof McpGetPollResultsInput>;
 
 /**
  * react_to_message (scope `inbox:send`): one emoji reaction on one message, as the token owner, through

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DreamChangeDetail, DreamHistory, DreamSettingsBody, DREAM_DEFAULT_SETTINGS } from './dream.js';
+import {
+  DreamChangeDetail,
+  DreamHistory,
+  DreamSettingsBody,
+  DREAM_DEFAULT_SETTINGS,
+} from './dream.js';
 
 describe('dream mode contract', () => {
   it('accepts a nightly time from 00:00 to 23:59 only', () => {
@@ -60,7 +65,12 @@ describe('dream mode contract', () => {
         },
       ],
     };
-    const history = { settings: DREAM_DEFAULT_SETTINGS, runs: [run], nextBefore: null, aiReady: true };
+    const history = {
+      settings: DREAM_DEFAULT_SETTINGS,
+      runs: [run],
+      nextBefore: null,
+      aiReady: true,
+    };
     expect(DreamHistory.safeParse(history).success).toBe(false);
   });
 });

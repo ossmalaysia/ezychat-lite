@@ -93,6 +93,8 @@ export const AGENT_TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 export const CORE_AGENT_TOOL_NAMES: readonly string[] = [
   'search_business_context',
   'get_older_messages',
+  // WhatsApp polls (ai/polls.ts)
+  'create_poll',
   // Google Calendar connector (connectors/google-calendar/tools.ts)
   'check_free_times',
   'book_appointment',

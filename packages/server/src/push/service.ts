@@ -312,6 +312,9 @@ export function createPushService(ctx: AppContext, deps: PushDeps = {}): PushSer
       await deliver('inbound', byLocale(targets), (locale) => {
         const preview =
           (message.type === 'hidden_code' ? t(locale, 'push.hiddenCode') : null) ??
+          (message.type === 'poll' && message.body
+            ? t(locale, 'push.poll', { question: message.body })
+            : null) ??
           chat.lastMessagePreview ??
           message.body ??
           t(locale, 'push.newMessage');

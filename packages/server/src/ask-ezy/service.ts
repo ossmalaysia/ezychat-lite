@@ -17,7 +17,7 @@ import {
 } from '@ezychat/shared';
 import type { AppContext } from '../context.js';
 import { audit } from '../db/audit.js';
-import { HttpError } from '../http/errors.js';
+import { errors, HttpError } from '../http/errors.js';
 import { createInboxReadPort } from '../mcp/inbox.js';
 import { createAiSetupPort } from '../mcp/ai-setup.js';
 import { AgentTurnFailure, errorNameOf } from '../ai/agent/models.js';
@@ -130,6 +130,7 @@ export function createAskEzyService(
       raw.type === 'group_agent_proposal'
     )
       return setupBlock(user, raw.type, data);
+    if (raw.type === 'poll_proposal') return pollBlock(user, data);
     if (raw.type === 'question') {
       // Lenient on length: keep the first choices and short labels rather than drop the question.
       if (Array.isArray(data.choices))
@@ -179,6 +180,24 @@ export function createAskEzyService(
     return b;
   }
 
+  /** The card of a poll, for the person who asked while they may open its chat. */
+  function pollBlock(user: User, data: Record<string, unknown>): AskEzyBlock | null {
+    const p = typeof data.id === 'string' ? setup.get(data.id, user) : null;
+    if (p?.kind !== 'poll' || !inbox.getChat(p.chatJid, user)) return null;
+    const parsed = AskEzyBlock.safeParse({
+      type: 'poll_proposal',
+      id: p.id,
+      status: p.status,
+      jid: p.chatJid,
+      chatName: p.chat.name === null ? null : clip(p.chat.name, 200),
+      chatEnding: p.chat.ending,
+      chatType: p.chat.type,
+      inboxName: clip(p.inboxName, 200),
+      ...p.poll,
+    });
+    return parsed.success ? parsed.data : null;
+  }
+
   /** A new-agent, group-agent or scheduled-task card, filled from the held proposal (the model gives only its id). */
   function setupBlock(
     user: User,
@@ -208,6 +227,7 @@ export function createAskEzyService(
         // WhatsApp is not asked for the members here (only the chat list is read).
         groupMembers: null,
         listen: p.listen,
+        ...(p.polls ? { polls: true } : {}),
         ...(p.agentId ? { agentId: p.agentId } : {}),
         removable: setup.agentsRemovable(),
       });
@@ -222,6 +242,7 @@ export function createAskEzyService(
         preset: p.preset,
         inboxName: clip(p.inboxName, 200),
         note: p.note,
+        ...(p.polls ? { polls: true } : {}),
         status: p.status,
         ...(p.agentId ? { agentId: p.agentId } : {}),
         removable: setup.agentsRemovable(),
@@ -246,6 +267,7 @@ export function createAskEzyService(
       timeZone: p.timeZone,
       preview: p.preview === null ? null : clip(p.preview, 4000),
       ...(p.previewTimedOut ? { previewTimedOut: true } : {}),
+      ...(p.polls ? { polls: true } : {}),
       before: p.edit ? p.edit.before : null,
       ...(p.taskId ? { taskId: p.taskId } : p.edit ? { taskId: p.edit.taskId } : {}),
       status: p.status,
@@ -298,7 +320,9 @@ export function createAskEzyService(
     setup,
 
     act(id, action, user, ip) {
-      // A new agent or scheduled task, else a change to the AI setup.
+      // Setup is for admins; the poll card is for everyone who got it.
+      if (user.role !== 'admin' && setup.get(id, user)?.kind !== 'poll') throw errors.forbidden();
+      // A new agent, scheduled task or poll, else a change to the AI setup.
       const store = setup.has(id, user) ? setup : null;
       if (action === 'apply')
         return store ? store.apply(id, user, ip) : changes.apply(id, user, ip);

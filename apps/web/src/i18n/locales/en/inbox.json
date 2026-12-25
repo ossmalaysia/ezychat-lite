@@ -451,6 +451,7 @@
       "sticker": "sticker",
       "contact": "contact",
       "hidden_code": "one-time code",
+      "poll": "poll",
       "system": "system"
     },
     "preview": "Image preview",

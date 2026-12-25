@@ -5,6 +5,7 @@ import {
   SCHEDULED_RUNS_KEPT,
   SCHEDULED_RUNS_SHOWN,
   SCHEDULED_TASKS_MAX,
+  type PollInput,
   type ScheduledPausedReason,
   type ScheduledPreviewBody,
   type ScheduledPreviewResponse,
@@ -18,6 +19,7 @@ import {
 } from '@ezychat/shared';
 import type { AppContext } from '../context.js';
 import { agentById, type AgentRow } from '../ai/agents.js';
+import { withPollDrafts } from '../ai/polls.js';
 import { AI_TIMEZONE_SETTING, resolveAiTimeZone } from '../ai/prompt.js';
 import { audit } from '../db/audit.js';
 import { isChatHidden } from '../chats/hidden-sql.js';
@@ -191,9 +193,13 @@ export function createScheduledService(
     days: task.days,
   });
 
-  /** Sends the text as the agent with the task's mark and waits until WhatsApp took it. */
-  const send = async (agent: AgentRow, task: TaskRow, runId: number, text: string) => {
-    const clientId = `sched-${runId}`;
+  /** Sends one message as the agent with the task's mark and waits until WhatsApp took it. */
+  const send = async (
+    agent: AgentRow,
+    task: TaskRow,
+    clientId: string,
+    content: { text: string } | { poll: PollInput },
+  ) => {
     await new Promise<void>((resolve, reject) => {
       const cleanup = () => {
         clearTimeout(timeout);
@@ -216,9 +222,11 @@ export function createScheduledService(
       timeout.unref?.();
       ctx.bus.on('message:status', onStatus);
       try {
-        const message = messages.sendText(task.chatJid, { text, clientId }, agent.userId, {
-          scheduledTaskId: task.id,
-        });
+        const mark = { scheduledTaskId: task.id };
+        const message =
+          'poll' in content
+            ? messages.sendPoll(task.chatJid, { ...content.poll, clientId }, agent.userId, mark)
+            : messages.sendText(task.chatJid, { text: content.text, clientId }, agent.userId, mark);
         if (['sent', 'delivered', 'read'].includes(message.status)) {
           cleanup();
           resolve();
@@ -278,7 +286,8 @@ export function createScheduledService(
         abort.signal,
       );
       if (turn.outcome === 'fail') return finish('failed', turn.reason ?? 'ai_unavailable');
-      if (turn.outcome === 'skip' || !turn.text)
+      const polls = turn.polls ?? [];
+      if (turn.outcome === 'skip' || (!turn.text && !polls.length))
         return finish('skipped', turn.reason ?? 'nothing_to_say');
       // The world may have moved during the turn (agent turned off, task deleted or edited).
       const current = repo.get(task.id);
@@ -288,7 +297,19 @@ export function createScheduledService(
       const agent = agentById(ctx.db, task.agentId)!;
       if (turn.lookups.length) chats.addAiToolUsed(task.chatJid, agent.userId, turn.lookups);
       try {
-        const messageId = await send(agent, current, runId, turn.text);
+        const [first, ...rest] = [
+          ...(turn.text ? [{ text: turn.text }] : []),
+          ...polls.map((poll) => ({ poll })),
+        ];
+        const messageId = await send(agent, current, `sched-${runId}`, first!);
+        // The run's message went out; a poll after it that WhatsApp did not take shows as failed in the chat.
+        for (const [i, content] of rest.entries())
+          await send(agent, current, `sched-${runId}-poll${i + 1}`, content).catch(() =>
+            log.warn(
+              { event: 'scheduled_poll_failed', taskId: task.id, runId },
+              'Scheduled poll not sent',
+            ),
+          );
         return finish('sent', null, messageId);
       } catch (error) {
         const code = error instanceof HttpError ? error.code : null;
@@ -470,8 +491,9 @@ export function createScheduledService(
         AbortSignal.any([abort.signal, AbortSignal.timeout(120_000)]),
       );
       const lookups = turn.lookups.map((l) => ({ title: l.title, sourceLabel: l.sourceLabel }));
-      return turn.outcome === 'send' && turn.text
-        ? { result: 'sent', text: turn.text, reason: null, lookups }
+      const text = withPollDrafts(turn.text ?? '', turn.polls ?? []);
+      return turn.outcome === 'send' && text
+        ? { result: 'sent', text, reason: null, lookups }
         : {
             result: 'skipped',
             text: null,

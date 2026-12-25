@@ -8,6 +8,7 @@ import {
   AI_HANDOFF_RULES_CHARACTERS,
   AI_INSTRUCTIONS_CHARACTERS,
   AskEzyChangeTarget,
+  PollInput,
   ScheduledDayRule,
   type AskEzyTest,
   type User,
@@ -72,6 +73,19 @@ const chatJid = z
     'The chat id (jid) a list_chats look-up returned in this answer, never one you made up',
   );
 
+const agentPolls = z
+  .boolean()
+  .optional()
+  .describe(
+    'true when its job includes WhatsApp polls or votes: it may then send polls in its chats (linked numbers only).',
+  );
+const taskPolls = z
+  .boolean()
+  .optional()
+  .describe(
+    'true when the instruction asks for a WhatsApp poll or a vote: Apply also turns on the Polls switch of the agent. The chat must be on a linked number (WhatsApp Business API has no polls).',
+  );
+
 export const ProposeAgentInput = z.strictObject({
   name: z
     .string()
@@ -102,6 +116,7 @@ export const ProposeAgentInput = z.strictObject({
     .describe(
       'What it sends, to whom and when, one sentence in the person\'s language (e.g. "Sends Jee Fong a warm good-morning greeting every day at 9am"); its instructions are written from it',
     ),
+  polls: agentPolls,
 });
 
 /**
@@ -170,6 +185,7 @@ export const ProposeGroupAgentInput = z.strictObject({
     .describe(
       '"Reads every message": true (default) = it sees every member message; false = it answers only when tagged or quoted',
     ),
+  polls: agentPolls,
 });
 
 export const ProposeTaskInput = z.strictObject({
@@ -191,6 +207,7 @@ export const ProposeTaskInput = z.strictObject({
     .min(1)
     .max(1000)
     .describe('What the agent writes each time, in plain words'),
+  polls: taskPolls,
 });
 
 export const ProposeTaskEditInput = z.strictObject({
@@ -201,6 +218,18 @@ export const ProposeTaskEditInput = z.strictObject({
   days: days.optional(),
   chatJid: chatJid.optional(),
   instruction: ProposeTaskInput.shape.instruction.optional(),
+  polls: taskPolls,
+});
+
+/** A poll for one chat, sent by the person with Send poll. */
+export const ProposePollInput = z.strictObject({
+  chatJid,
+  question: PollInput.shape.question,
+  options: PollInput.shape.options.describe('The answers, each different.'),
+  multiple: z
+    .boolean()
+    .default(false)
+    .describe('true: a person may choose several answers. Default false.'),
 });
 
 const ListTasksInput = z.strictObject({
@@ -441,10 +470,22 @@ export function askEzyTools(deps: AskEzyToolDeps): ToolSet {
         }),
     });
   }
+  // For everyone who can open the chat; a setup turn proposes agents and tasks instead.
+  if (deps.mode !== 'setup')
+    tools.propose_poll = tool({
+      description:
+        'Shows the person a card with a WhatsApp poll for ONE existing chat or group. Nothing is sent until the person presses Send poll on the card; it then goes out in their name. Look the chat up with list_chats first. Not for a poll an AI agent should send by itself or at set times: that is a scheduled task or an agent. Linked WhatsApp numbers only. Returns proposalId: add a block {type: \'poll_proposal\', json: \'{"id":"<proposalId>"}\'}.',
+      inputSchema: ProposePollInput,
+      execute: (args) =>
+        run('propose_poll', () => {
+          const p = deps.setup.proposePoll(deps.user, ProposePollInput.parse(args), seen);
+          return { result: { proposalId: p.id, sent: false }, count: 1 };
+        }),
+    });
   if (isAdmin && deps.mode !== 'setup')
     tools.start_setup = tool({
       description:
-        'Call this (and nothing else) when the admin wants to create a new AI agent (also one for a WhatsApp group, or a change to a group agent card you showed), or create, move or change a scheduled task (a message an agent sends at set times), e.g. "a new agent that greets Jee Fong at 9am", "set up an AI agent for the Resellers group" or "move the morning greeting to 8:30". A setup assistant then takes over this question. Not for improving how an existing agent answers chats (its instructions, hand-off rules or business context): use propose_ai_setup_change for that.',
+        'Call this (and nothing else) when the admin wants to create a new AI agent (also one for a WhatsApp group, or a change to a group agent card you showed), or create, move or change a scheduled task (a message or a poll an agent sends at set times), e.g. "a new agent that greets Jee Fong at 9am", "set up an AI agent for the Resellers group" or "move the morning greeting to 8:30". A setup assistant then takes over this question. Not for improving how an existing agent answers chats (its instructions, hand-off rules or business context): use propose_ai_setup_change for that.',
       inputSchema: z.strictObject({}),
       execute: () =>
         run('start_setup', () => {

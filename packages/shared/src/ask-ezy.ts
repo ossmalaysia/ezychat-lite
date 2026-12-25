@@ -5,6 +5,7 @@ import {
   AI_INSTRUCTIONS_CHARACTERS,
   AiAgentPreset,
 } from './ai.js';
+import { PollInput } from './polls.js';
 import { ScheduledDayRule } from './scheduled-tasks.js';
 
 /**
@@ -144,6 +145,8 @@ export const AskEzyBlock = z.discriminatedUnion('type', [
     /** What it will do, in the person's language. */
     note: text(300).nullable(),
     status: AskEzyChangeStatus,
+    /** It may send WhatsApp polls: Apply also turns on its Polls switch. */
+    polls: z.boolean().optional(),
     /** The created agent (applied). */
     agentId: z.number().int().positive().optional(),
     /** Undo can remove the created agent (false in an edition with one agent: it stays, switched off). */
@@ -166,6 +169,8 @@ export const AskEzyBlock = z.discriminatedUnion('type', [
     preview: z.string().max(4000).nullable(),
     /** The preview took too long and was left out (the task works the same). */
     previewTimedOut: z.boolean().optional(),
+    /** It may send WhatsApp polls: Apply also turns on its Polls switch. */
+    polls: z.boolean().optional(),
     /** An edit: the saved values of the fields it changes. */
     before: AskEzyTaskBefore.nullable(),
     /** The task (an edit, or applied). */
@@ -208,10 +213,29 @@ export const AskEzyBlock = z.discriminatedUnion('type', [
     groupMembers: z.number().int().min(0).nullable().default(null),
     /** "Reads every message". */
     listen: z.boolean(),
+    /** It may send WhatsApp polls: Apply also turns on its Polls switch. */
+    polls: z.boolean().optional(),
     /** The created agent (applied). */
     agentId: z.number().int().positive().optional(),
     /** false where the edition keeps its only agent (no Undo). */
     removable: z.boolean().optional(),
+  }),
+  /**
+   * A WhatsApp poll Ezy prepared for one chat (everyone who may open it, docs/polls.md). Send poll sends it in
+   * the person's name; a sent poll has no Undo, because people may have voted.
+   */
+  z.object({
+    type: z.literal('poll_proposal'),
+    id: z.string().min(1).max(64),
+    status: AskEzyChangeStatus,
+    jid: z.string().min(1).max(200),
+    chatName: AskEzyTaskFields.chatName,
+    chatEnding: AskEzyTaskFields.chatEnding,
+    chatType: AskEzyTaskFields.chatType,
+    inboxName: short,
+    question: PollInput.shape.question,
+    options: PollInput.shape.options,
+    multiple: z.boolean(),
   }),
   z.object({
     type: z.literal('stats'),

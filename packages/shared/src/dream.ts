@@ -27,7 +27,11 @@ export const DreamSettings = z.object({
 });
 export type DreamSettings = z.infer<typeof DreamSettings>;
 
-export const DREAM_DEFAULT_SETTINGS: DreamSettings = { enabled: false, runTime: '02:00', autoApply: false };
+export const DREAM_DEFAULT_SETTINGS: DreamSettings = {
+  enabled: false,
+  runTime: '02:00',
+  autoApply: false,
+};
 
 export const DreamSettingsBody = DreamSettings.partial();
 export type DreamSettingsBody = z.infer<typeof DreamSettingsBody>;
@@ -35,7 +39,14 @@ export type DreamSettingsBody = z.infer<typeof DreamSettingsBody>;
 export const DreamTarget = z.enum(['context_text', 'instructions', 'handoff_rules']);
 export type DreamTarget = z.infer<typeof DreamTarget>;
 
-export const DreamChangeStatus = z.enum(['waiting', 'applied', 'dismissed', 'undone', 'stale', 'expired']);
+export const DreamChangeStatus = z.enum([
+  'waiting',
+  'applied',
+  'dismissed',
+  'undone',
+  'stale',
+  'expired',
+]);
 export type DreamChangeStatus = z.infer<typeof DreamChangeStatus>;
 
 export const DreamRunStatus = z.enum(['running', 'done', 'skipped', 'missed', 'failed']);

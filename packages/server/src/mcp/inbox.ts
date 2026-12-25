@@ -95,6 +95,12 @@ export interface InboxReadPort {
     q: { since: number; limit: number; includeTeam: boolean },
     reader: Reader,
   ): { messages: Message[]; hasMore: boolean } | null;
+  /** A chat's polls, newest first (one by `messageId`), and whether it is a group; null = no chat. */
+  listPolls(
+    jid: string,
+    q: { messageId?: string; limit: number },
+    reader: Reader,
+  ): { group: boolean; polls: Message[] } | null;
   /** `byInbox` when no inbox is chosen and the reader has more than one active inbox. */
   stats(
     days: number,
@@ -261,6 +267,10 @@ export function createInboxReadPort(ctx: AppContext): InboxReadPort {
     listNewMessages(jid, q, reader) {
       const chat = oneChat(ctx, jid, reader);
       return chat ? messages.listSince(chat.jid, q) : null;
+    },
+    listPolls(jid, q, reader) {
+      const chat = oneChat(ctx, jid, reader);
+      return chat ? { group: chat.type === 'group', polls: messages.listPolls(chat.jid, q) } : null;
     },
     stats(days, reader, inboxId) {
       const { inboxIds, breakdown } = cover(reader, inboxId);

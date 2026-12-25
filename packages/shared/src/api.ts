@@ -399,6 +399,22 @@ export const FakeReactionBody = z.object({
 export type FakeReactionBody = z.infer<typeof FakeReactionBody>;
 
 /**
+ * POST /api/dev/fake-poll-vote (fake WA only): someone votes in a stored poll, changes the vote or takes
+ * it back (`options` []). The voter defaults to the chat partner of a direct chat.
+ */
+export const FakePollVoteBody = z.object({
+  messageId: z.string().min(1).max(256),
+  /** The chosen answers, by their text. */
+  options: z.array(z.string().min(1).max(100)).max(12),
+  /** Group voter; required in a group unless `fromMe`. */
+  senderJid: z.string().max(256).optional(),
+  senderName: z.string().max(200).optional(),
+  /** The linked number itself voted (its phone). */
+  fromMe: z.boolean().optional(),
+});
+export type FakePollVoteBody = z.infer<typeof FakePollVoteBody>;
+
+/**
  * POST /api/dev/fake-presence (fake WA only): a contact the inbox follows starts or stops typing.
  * Answers `delivered: false` when the inbox does not follow that chat (no open window shows it).
  */

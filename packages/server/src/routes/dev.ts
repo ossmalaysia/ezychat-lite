@@ -7,6 +7,7 @@ import {
   FakeIncomingBody,
   FakeLinkBody,
   FakeMessageChangeBody,
+  FakePollVoteBody,
   FakePresenceBody,
   FakeReactionBody,
   type Message,
@@ -164,6 +165,28 @@ export default async function devRoutes(app: FastifyInstance, ctx: AppContext) {
       ...(body.senderName ? { senderName: body.senderName } : {}),
     });
     return { messageId: body.messageId, chatJid: message.chat_jid, timestamp: reaction.timestamp };
+  });
+
+  /** POST /api/dev/fake-poll-vote: the fake phone of the poll's inbox delivers one person's vote. */
+  app.post('/dev/fake-poll-vote', { preHandler: requireUser(ctx) }, async (req) => {
+    const body = parse(FakePollVoteBody, req.body ?? {});
+    const message = ctx.db
+      .prepare("SELECT chat_jid, wa_remote_jid FROM messages WHERE id = ? AND type = 'poll'")
+      .get(body.messageId) as { chat_jid: string; wa_remote_jid: string | null } | undefined;
+    if (!message) throw errors.notFound('Message');
+    const wa = fakeOf(inboxOfKey(body.messageId));
+    const chatJid = message.wa_remote_jid ?? parseChatKey(message.chat_jid).waJid;
+    if (chatJid.endsWith('@g.us') && !body.fromMe && !body.senderJid)
+      throw errors.validation('A group vote needs senderJid');
+    const vote = wa.simulatePollVote({
+      chatJid,
+      targetId: waMessageId(body.messageId),
+      options: body.options,
+      fromMe: body.fromMe ?? false,
+      ...(body.senderJid ? { senderJid: body.senderJid } : {}),
+      ...(body.senderName ? { senderName: body.senderName } : {}),
+    });
+    return { messageId: body.messageId, chatJid: message.chat_jid, timestamp: vote.timestamp };
   });
 
   /** POST /api/dev/fake-presence: a followed contact of the inbox starts or stops typing. */

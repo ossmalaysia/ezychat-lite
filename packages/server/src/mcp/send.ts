@@ -7,6 +7,7 @@ import {
   normalizeNewChatPhone,
   type Message,
   type MessageReaction,
+  type PollInput,
 } from '@ezychat/shared';
 import { WaUnavailableError } from '@ezychat/wa';
 import type { AppContext } from '../context.js';
@@ -64,6 +65,11 @@ export interface InboxSendPort {
   sendText(
     principal: ApiPrincipal,
     input: { jid: string; text: string; requestId: string; quotedMessageId?: string },
+  ): SendResult;
+  /** A WhatsApp poll into an existing chat of a number that has polls. */
+  sendPoll(
+    principal: ApiPrincipal,
+    input: PollInput & { jid: string; requestId: string },
   ): SendResult;
   sendToNewNumber(
     principal: ApiPrincipal,
@@ -301,6 +307,10 @@ function sendFailure(err: unknown): unknown {
   // WhatsApp's per-number media limits, with Forward's codes.
   if (err instanceof HttpError && err.status === 413)
     return new SendError(`${err.code}: ${err.message}.`);
+  if (err instanceof HttpError && err.code === 'polls_unsupported')
+    return new SendError(
+      'This is a WhatsApp Business API number, and WhatsApp has no polls there. Ask the question as a text message instead.',
+    );
   // Expected checks of the message service (moved number, quote not in this chat, ...).
   if (err instanceof HttpError && err.status < 500) return new SendError(err.message);
   return err;
@@ -544,6 +554,45 @@ export function createInboxSendPort(
   return {
     sendText(principal, input) {
       return send(principal, targetChat(principal, input.jid), input);
+    },
+
+    sendPoll(principal, { jid, requestId, question, options, multiple }) {
+      const chatJid = targetChat(principal, jid);
+      const clientId = sendClientId(principal.tokenId, requestId);
+      // A retried requestId returns the stored poll: nothing is sent or counted again.
+      const before = messages.byClientId(clientId);
+      if (before) {
+        const same =
+          before.chatJid === chatJid &&
+          before.type === 'poll' &&
+          before.body === question &&
+          before.poll?.options.map((o) => o.name).join('\n') === options.join('\n');
+        if (!same)
+          throw new SendError(
+            'This requestId was already used for a different message; use a new requestId.',
+          );
+        return result(before, true);
+      }
+      countSend(principal);
+      let msg: Message;
+      try {
+        msg = messages.sendPoll(
+          chatJid,
+          { question, options, multiple, clientId },
+          principal.user.id,
+          { viaTokenId: principal.tokenId },
+        );
+      } catch (err) {
+        throw sendFailure(err);
+      }
+      audit(ctx.db, {
+        userId: principal.user.id,
+        action: 'mcp.send',
+        ip: null,
+        // Never the question or the answers.
+        meta: { tokenId: principal.tokenId, chatJid, messageId: msg.id, type: msg.type },
+      });
+      return result(msg, false);
     },
 
     async sendImage(principal, input) {

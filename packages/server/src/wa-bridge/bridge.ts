@@ -10,6 +10,7 @@ import {
   type WaMessageEdit,
   type WaMessageRevoke,
   type WaMessageStatusUpdate,
+  type WaPollVote,
   type WaReaction,
 } from '@ezychat/wa';
 import type { AppContext } from '../context.js';
@@ -325,6 +326,14 @@ export function attachWaBridge(
         log.error({ err, id: r.targetId }, 'reaction not stored');
       }
     }, meta?.source === 'history');
+  const onPollVote = (v: WaPollVote, meta: { source: 'live' | 'history' }) =>
+    gate(() => {
+      try {
+        messages.applyPollVote(v, meta?.source ?? 'live', inboxId);
+      } catch (err) {
+        log.error({ err, id: v.targetId }, 'poll vote not stored');
+      }
+    }, meta?.source === 'history');
   const onEdited = (e: WaMessageEdit, meta: { source: 'live' | 'history' }) =>
     gate(() => {
       try {
@@ -416,6 +425,7 @@ export function attachWaBridge(
   if (primary) ctx.services.waStatus = wa.status;
   wa.on('message', onMessage);
   wa.on('reaction', onReaction);
+  wa.on('pollVote', onPollVote);
   wa.on('messageEdited', onEdited);
   wa.on('messageDeleted', onDeleted);
   wa.on('messageStatus', onStatusUpdate);
@@ -433,6 +443,7 @@ export function attachWaBridge(
     cancelTimers();
     wa.off('message', onMessage);
     wa.off('reaction', onReaction);
+    wa.off('pollVote', onPollVote);
     wa.off('messageEdited', onEdited);
     wa.off('messageDeleted', onDeleted);
     wa.off('messageStatus', onStatusUpdate);

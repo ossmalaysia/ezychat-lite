@@ -42,3 +42,4 @@ export * from './new-chat.js';
 export * from './app-updates.js';
 export * from './forward.js';
 export * from './live-translate.js';
+export * from './polls.js';

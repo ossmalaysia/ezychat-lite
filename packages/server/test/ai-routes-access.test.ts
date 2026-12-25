@@ -40,6 +40,7 @@ const ROUTES = [
   { method: 'PUT', url: '/api/ai/agents/1/groups' },
   { method: 'PUT', url: '/api/ai/agents/1/group-chats' },
   { method: 'PUT', url: '/api/ai/agents/1/direct' },
+  { method: 'PUT', url: '/api/ai/agents/1/polls' },
   { method: 'GET', url: '/api/ai/agents/1/scheduled-tasks' },
   { method: 'POST', url: '/api/ai/agents/1/scheduled-tasks' },
   { method: 'POST', url: '/api/ai/agents/1/scheduled-tasks/preview' },

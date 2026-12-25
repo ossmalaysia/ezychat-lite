@@ -1,4 +1,5 @@
 import { dropTranslateRows, renameTranslateRows } from '../live-translate/repo.js';
+import { dropPollRows, renamePollRows } from './polls.js';
 import type {
   MediaStatus,
   Message,
@@ -191,6 +192,8 @@ export function previewOf(m: {
         .join(', ');
       return names ? `[Contact] ${truncate(names, 100)}` : '[Contact]';
     }
+    case 'poll':
+      return label('[Poll]');
     case 'hidden_code':
       return HIDDEN_CODE_PREVIEW;
     default:
@@ -324,11 +327,13 @@ export class MessageRepo {
     this.db.prepare('UPDATE messages SET id = ? WHERE id = ?').run(newId, oldId);
     // Live translate's typed record and cache follow the message (no foreign key).
     renameTranslateRows(this.db, oldId, newId);
+    renamePollRows(this.db, oldId, newId);
   }
 
   delete(id: string): void {
     this.db.prepare('DELETE FROM messages WHERE id = ?').run(id);
     dropTranslateRows(this.db, id);
+    dropPollRows(this.db, id);
     this.dropMediaRef(id);
     this.dropMediaThumb(id);
   }
