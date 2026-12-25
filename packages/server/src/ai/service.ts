@@ -1,7 +1,6 @@
-import type { PollInput } from '@ezychat/shared';
 import { inboxOfKey } from '../inboxes/keys.js';
 import { randomUUID } from 'node:crypto';
-import { AI_TASK_DEFAULTS } from '@ezychat/shared';
+import { AI_TASK_DEFAULTS, type PollInput } from '@ezychat/shared';
 import type {
   AiTaskGroup,
   AiTaskModelsBody,

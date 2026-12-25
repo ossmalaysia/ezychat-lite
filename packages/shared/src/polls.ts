@@ -73,9 +73,10 @@ export function pollResult(question: string, poll: MessagePoll, group: boolean):
     options: poll.options.map((option) => ({
       answer: option.name,
       votes: option.voters.length,
-      voters: option.voters.map((v) =>
-        v.fromMe ? 'team' : group ? v.name?.trim() || 'a group member' : 'customer',
-      ),
+      voters: option.voters.map((v) => {
+        if (v.fromMe) return 'team';
+        return group ? v.name?.trim() || 'a group member' : 'customer';
+      }),
     })),
   };
 }
@@ -96,4 +97,4 @@ export function pollText(question: string, poll: MessagePoll, group: boolean): s
 
 /** A poll as plain text, where nothing is sent (Try it, a scheduled preview). */
 export const pollDraft = (poll: PollInput): string =>
-  `📊 ${poll.question}\n${poll.options.map((option) => `• ${option}`).join('\n')}`;
+  [`📊 ${poll.question}`, ...poll.options.map((option) => `• ${option}`)].join('\n');

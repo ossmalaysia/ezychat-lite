@@ -69,4 +69,4 @@ export const pollWords = (polls: readonly PollInput[]): string =>
 
 /** A draft answer with its polls as text (Try it, a scheduled preview). */
 export const withPollDrafts = (text: string, polls: readonly PollInput[]): string =>
-  [text.trim(), ...polls.map(pollDraft)].filter(Boolean).join('\n\n');
+  [text.trim(), ...polls.map((poll) => pollDraft(poll))].filter(Boolean).join('\n\n');
