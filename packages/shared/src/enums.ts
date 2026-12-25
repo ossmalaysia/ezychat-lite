@@ -17,6 +17,8 @@ export const MessageType = z.enum([
   'document',
   'sticker',
   'contact',
+  /** A WhatsApp poll: the text is the question; answers and votes are kept beside it (`Message.poll`). */
+  'poll',
   /** A one-time code WhatsApp shows on the main phone only: no text, never a message to answer. */
   'hidden_code',
   'system',

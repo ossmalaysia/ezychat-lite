@@ -397,6 +397,17 @@ describe('BaileysAdapter event handling', () => {
     await expect(a.sendText('1@s.whatsapp.net', 'hi')).rejects.toBe(other);
   });
 
+  it('sends a poll as WhatsApp does: one answer or any number', async () => {
+    const { a, calls } = openAdapterRecording('POLL');
+    const poll = { question: 'Sabtu?', options: ['Hadir', 'Tak'] };
+    expect((await a.sendPoll('1203@g.us', { ...poll, multiple: false })).id).toBe('POLL1');
+    await a.sendPoll('1203@g.us', { ...poll, multiple: true });
+    expect(calls.map((c) => c.content)).toEqual([
+      { poll: { name: 'Sabtu?', values: ['Hadir', 'Tak'], selectableCount: 1 } },
+      { poll: { name: 'Sabtu?', values: ['Hadir', 'Tak'], selectableCount: 0 } },
+    ]);
+  });
+
   it('sends tagged members as WhatsApp mentions and plain text without them', async () => {
     const { a, calls } = openAdapterRecording('T');
     await a.sendText('1203@g.us', 'Hi @900111', { mentions: ['900111@lid'] });

@@ -2,6 +2,7 @@ import { downloadMediaMessage, normalizeMessageContent, type proto, type WAMessa
 import type { MessageType } from '@ezychat/shared';
 import type { WaIncomingMessage, WaMediaDownloadOptions, WaReaction } from '../types.js';
 import { downloadBoundedMessage } from './bounded-download.js';
+import { mapPoll, pollContent } from './poll.js';
 import { normalizeContactJid } from './contact-aliases.js';
 import { contactCards, contactCardText } from './contact-card.js';
 import { encodeMediaRef } from './media-ref.js';
@@ -16,7 +17,7 @@ export function jidType(jid: string): JidKind {
   return 'other';
 }
 
-type LongLike = { toNumber(): number } | { low: number; high: number };
+export type LongLike = { toNumber(): number } | { low: number; high: number };
 
 /** Convert a protobuf timestamp (number | Long | null) in seconds to epoch ms. */
 export function toMs(ts: number | LongLike | null | undefined, fallback = Date.now()): number {
@@ -28,7 +29,7 @@ export function toMs(ts: number | LongLike | null | undefined, fallback = Date.n
 }
 
 /** A protobuf millisecond timestamp (number | Long | null) as epoch ms, or `fallback`. */
-function msToNumber(ts: number | LongLike | null | undefined, fallback: number): number {
+export function msToNumber(ts: number | LongLike | null | undefined, fallback: number): number {
   if (ts == null) return fallback;
   if (typeof ts === 'number') return ts;
   if ('toNumber' in ts && typeof ts.toNumber === 'function') return ts.toNumber();
@@ -37,7 +38,7 @@ function msToNumber(ts: number | LongLike | null | undefined, fallback: number):
 }
 
 /** Who reacted, from the reaction's own message key (group participant, DM partner or us). */
-function reactor(
+export function reactor(
   key: proto.IMessageKey,
   chatJid: string,
 ): Pick<WaReaction, 'senderJid' | 'senderJidAlt' | 'fromMe'> {
@@ -162,6 +163,7 @@ export function mapWAMessage(
   let body: string | null = null;
   let ctx: ContextCarrier | null | undefined;
   let media: MappedMedia | null = null;
+  const poll = mapPoll(msg);
 
   if (content.conversation != null) {
     type = 'text';
@@ -214,12 +216,16 @@ export function mapWAMessage(
     type = 'contact';
     body = contactCardText(contactCards(content) ?? []);
     ctx = content.contactMessage ?? content.contactsArrayMessage;
+  } else if (poll) {
+    type = 'poll';
+    body = pollContent(content)?.name ?? '';
+    ctx = pollContent(content);
   } else if (content.placeholderMessage && !fromMe) {
     // WhatsApp shows one-time codes on the main phone only; linked devices get this stand-in, without the code.
     type = 'hidden_code';
     body = '';
   } else {
-    // reactionMessage, protocolMessage, senderKeyDistributionMessage, polls, calls, etc.
+    // reactionMessage, protocolMessage, senderKeyDistributionMessage, poll votes, calls, etc.
     return null;
   }
 
@@ -253,6 +259,7 @@ export function mapWAMessage(
     ],
     quotedId,
     ...(forwardingScore ? { forwardingScore } : {}),
+    ...(poll && type === 'poll' ? { poll } : {}),
     timestamp,
     media: media ? mediaOf(media, raw, download, downloadBounded) : null,
   };

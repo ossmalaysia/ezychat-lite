@@ -14,3 +14,4 @@ export {
   REMOVED_MARK,
 } from './baileys/auth-store.js';
 export { contactAliasPair, normalizeContactJid } from './baileys/contact-aliases.js';
+export { pollOptionHash } from './baileys/poll.js';
