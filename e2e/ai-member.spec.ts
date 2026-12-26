@@ -30,9 +30,18 @@ test('admin sets up the AI connection inline and builds an AI agent page on desk
       .getByLabel('OpenAI API key', { exact: true })
       .fill('test-key-not-a-real-provider-credential');
     await page.getByRole('button', { name: 'Advanced: choose a model' }).click();
-    await page.getByLabel('Model (optional)', { exact: true }).fill('gpt-4.1-mini');
+    await page.getByLabel('Model (optional)', { exact: true }).fill('');
+    await expect(page.getByText('Leave blank to use gpt-6.1-terra.')).toBeVisible();
     await page.getByRole('button', { name: 'Save AI connection', exact: true }).click();
     await expect(page.getByText('OpenAI API key is saved.', { exact: false })).toBeVisible();
+    // An empty model runs on the default, and the AI models rows offer only OpenAI's current models.
+    const models = page.getByTestId('ai-models-settings');
+    await expect(models).toContainText('main model gpt-6.1-terra · fast model gpt-6-luna');
+    await models.getByTestId('ai-models-background').getByRole('combobox').click();
+    for (const id of ['gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.3-astra'])
+      await expect(page.getByRole('option', { name: new RegExp(`^${id}`) })).toBeVisible();
+    await expect(page.getByRole('option', { name: /gpt-(4|5)/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     // The saved key is never shown again: the field becomes a 'saved' note with Replace.
     await expect(page.getByLabel('OpenAI API key', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Replace key' })).toBeVisible();

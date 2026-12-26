@@ -824,7 +824,7 @@
     "openLogin": "Buka log masuk",
     "invalidLink": "Pautan log masuk tidak sah. Batalkan log masuk dan cuba lagi.",
     "model": "Model (pilihan)",
-    "apiModelHint": "Biarkan kosong untuk menggunakan gpt-4.1-mini.",
+    "apiModelHint": "Biarkan kosong untuk menggunakan gpt-6.1-terra.",
     "instructions": "Arahan AI",
     "instructionsHint": "Diisi dengan arahan yang disyorkan; ubah suai mengikut gaya anda, atau kekalkan seperti sedia ada.",
     "saveConnection": "Simpan sambungan AI",

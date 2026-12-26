@@ -245,7 +245,7 @@ describe('provider rewrite (network mocked)', () => {
           id: 'resp_1',
           object: 'response',
           created_at: 1,
-          model: 'gpt-4.1-mini',
+          model: 'gpt-6.1-terra',
           status: 'completed',
           output: [
             {
@@ -264,7 +264,7 @@ describe('provider rewrite (network mocked)', () => {
     try {
       expect(
         await rewriteOpenAi(settings, 'sk-test', prompt, new AbortController().signal),
-      ).toEqual({ text: '- Refunds.', model: 'gpt-4.1-mini' });
+      ).toEqual({ text: '- Refunds.', model: 'gpt-6.1-terra' });
       expect(fetcher).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();

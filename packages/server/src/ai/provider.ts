@@ -11,12 +11,11 @@ import { draftModelSettings, runDraft } from './agent/draft.js';
 import { runRewrite } from './agent/rewrite.js';
 import { AGENT_TURN_TIMEOUT_MS, runAgentTurn } from './agent/turn.js';
 import { runAssist } from './agent/assist.js';
+import { OPENAI_DEFAULT_MODEL } from './openai-models.js';
 import { promptCacheKey } from './prompt.js';
 import type { AiAssistCall, AiDraftOptions, AiPrompt, AiRewritePrompt } from './provider-types.js';
 
-export const OPENAI_DEFAULT_MODEL = 'gpt-4.1-mini';
-
-/** A task row's reasoning effort reaches only an OpenAI reasoning model (gpt-5…, o-series). */
+/** A task row's reasoning effort reaches only an OpenAI reasoning model (gpt-5 and later, o-series). */
 const effortFor = (modelId: string, effort: AiPrompt['reasoningEffort']) =>
   aiModelHasThinking('api', modelId) ? effort : undefined;
 
@@ -25,7 +24,7 @@ const effortFor = (modelId: string, effort: AiPrompt['reasoningEffort']) =>
  * the -pro models); the chat variants (gpt-5-chat-latest) do not reason.
  */
 export const openAiModelReasons = (modelId: string) =>
-  /^(gpt-5|o[1-9])/.test(modelId) && !/-chat/.test(modelId);
+  /^(gpt-([5-9]|\d\d)|o[1-9])/.test(modelId) && !/-chat/.test(modelId);
 
 export function extractCustomerOpenAi(
   settings: AiSettings,
@@ -33,8 +32,13 @@ export function extractCustomerOpenAi(
   prompt: AiRewritePrompt,
   signal: AbortSignal,
 ): Promise<EnrichmentExtraction> {
-  return withOpenAiKey(settings, apiKey, prompt.cacheId, signal, async (model, _id, bounded) =>
-    runCustomerExtraction({ model, prompt, signal: bounded }),
+  return withOpenAiKey(settings, apiKey, prompt.cacheId, signal, async (model, id, bounded) =>
+    runCustomerExtraction({
+      model,
+      prompt,
+      signal: bounded,
+      reasons: openAiModelReasons(id),
+    }),
   );
 }
 

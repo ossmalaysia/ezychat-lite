@@ -4,7 +4,7 @@
 
 1. Open **Admin → Settings → AI → Configure AI connection**. Choose ChatGPT sign-in, an
    OpenAI API key or a Claude API key and save the shared connection. An empty API model uses
-   `gpt-4.1-mini`; ChatGPT uses `gpt-5.4` and also supports `gpt-5.3-codex`. Claude offers three
+   `gpt-6.1-terra`; ChatGPT uses `gpt-5.4` and also supports `gpt-5.3-codex`. Claude offers three
    fixed models: Claude Sonnet 5.5 (`claude-sonnet-5-5`, the default), Claude Opus 5.5 and
    Claude Haiku 5.5. A Claude key comes from console.anthropic.com (it starts with `sk-ant-`); it
    is checked with `GET https://api.anthropic.com/v1/models` before it is saved, stored

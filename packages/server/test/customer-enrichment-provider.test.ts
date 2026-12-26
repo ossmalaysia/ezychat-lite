@@ -48,7 +48,7 @@ it('uses API-key mode with the same Responses safeguards', async () => {
           id: 'resp_1',
           object: 'response',
           created_at: 1,
-          model: 'gpt-4.1-mini',
+          model: 'gpt-6.1-terra',
           status: 'completed',
           output: [
             {
@@ -73,6 +73,11 @@ it('uses API-key mode with the same Responses safeguards', async () => {
     ),
   ).toEqual({ fields: [] });
   expect(fetcher).toHaveBeenCalledTimes(1);
+  // The default model reasons before it answers: 4,000 answer tokens plus the headroom.
+  const sent = JSON.parse(
+    String((fetcher.mock.calls[0] as unknown as [unknown, RequestInit])[1].body),
+  );
+  expect(sent).toMatchObject({ model: 'gpt-6.1-terra', max_output_tokens: 12_000 });
   const call = fetcher.mock.calls[0] as unknown as [unknown, RequestInit];
   const body = JSON.parse(String(call[1].body));
   expect(body.store).toBe(false);
