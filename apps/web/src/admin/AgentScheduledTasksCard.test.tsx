@@ -229,7 +229,8 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string, 
   await user.click(await screen.findByRole('menuitem', { name: item }));
 }
 
-describe('Agent page → Scheduled tasks', () => {
+// Renders the whole dialog and types several fields: past Vitest's 5 s on a busy CI runner.
+describe('Agent page → Scheduled tasks', { timeout: 20_000 }, () => {
   it('lists each task with its schedule, chat, next run and last result', async () => {
     stubServer();
     renderCard();

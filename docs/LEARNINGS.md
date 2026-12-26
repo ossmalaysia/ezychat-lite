@@ -1224,7 +1224,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `reportOnFailure` so a timeout never hides the coverage numbers. A gate must fail closed: a filtered run
   (`--project`) wrote an empty report and the changed-lines check passed; it now refuses an empty report
   and a changed source file missing from it. Prove every gate with a run that must fail.
-- `windows-latest` runs web tests about 5 times slower than this PC, and `npm test` keeps Vitest's 5 s limit:
+- `windows-latest` runs web tests about 5 times slower than this PC (a busy `macos-latest` too), and `npm test` keeps Vitest's 5 s limit:
   a test of 1 s or more locally can time out there. A test that renders a whole dialog and types several
   fields gets `describe(name, { timeout: 20_000 }, …)` when it is written; `userEvent.setup({ delay: null })`
   halves the time but alone did not keep a 1 s test under 5 s.
