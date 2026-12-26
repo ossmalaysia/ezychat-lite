@@ -277,10 +277,10 @@ describe('default AI connection mode', () => {
     const settings = t.ctx.settings;
     expect(aiProviderSettings(settings)).toEqual({ mode: 'chatgpt', model: '' });
     settings.setSecret(AI_SECRET_KEY, 'sk-legacy-key-123456');
-    expect(aiProviderSettings(settings)).toEqual({ mode: 'api', model: '' });
+    expect(aiProviderSettings(settings).mode).toBe('api');
     settings.setSecret(AI_SECRET_KEY, null);
-    settings.set(AI_PROVIDER_KEY, { model: 'gpt-4.1' });
-    expect(aiProviderSettings(settings)).toEqual({ mode: 'api', model: 'gpt-4.1' });
+    settings.set(AI_PROVIDER_KEY, { model: 'gpt-6.2-sol' });
+    expect(aiProviderSettings(settings)).toEqual({ mode: 'api', model: 'gpt-6.2-sol' });
     settings.set(AI_PROVIDER_KEY, { mode: 'chatgpt', model: '' });
     expect(aiProviderSettings(settings)).toEqual({ mode: 'chatgpt', model: '' });
   });

@@ -518,3 +518,27 @@ Hard stops: 1. critical change without a real WhatsApp test; 2. migration moves 
 Migration: packages/server/src/db/migrations/053_polls.sql — moves-data
 
 Decision: **risk:human**
+
+## 2026-12-26 · PR #499 · `6396675` · risk:human (50)
+
+**NOT READY: checks pending (missing: SonarCloud Code Analysis, Test (ubuntu-latest), Test (windows-latest), Test (macos-latest)); score 50 < 70: the owner tests and approves · risk:human (50)**
+
+Tier **core**, set by: packages/server/src/ai/agent/draft.ts, packages/server/src/ai/agent/extract-customer.ts, packages/server/src/ai/openai-models.ts, packages/server/src/ai/provider.ts, packages/server/src/ai/service.ts, packages/server/src/ai/settings-keys.ts, packages/server/src/ai/task-models.ts, packages/shared/src/ai-models.ts
+
+| Item | Points | Proof |
+| --- | --- | --- |
+| Start | 50 | |
+| Tier: core | -15 | ✓ |
+| Size: 172 code lines | -10 | ✓ |
+| Changed-lines coverage pending (CI running) | 0 | ✗ missing |
+| e2e covers the change | +10 | ✓ |
+| Desktop link check | 0 | ✗ missing |
+| Dev Build check | +10 | ✓ |
+| Screen review | +5 | ✓ |
+| Real-part test (not needed) | 0 | ✓ |
+| Review comments: 0 open of 0 | 0 | ✓ |
+| **Score** | **50** | |
+
+Hard stops: 4. checks pending (missing: SonarCloud Code Analysis, Test (ubuntu-latest), Test (windows-latest), Test (macos-latest))
+
+Decision: **risk:human**

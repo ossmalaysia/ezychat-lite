@@ -1224,7 +1224,7 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `reportOnFailure` so a timeout never hides the coverage numbers. A gate must fail closed: a filtered run
   (`--project`) wrote an empty report and the changed-lines check passed; it now refuses an empty report
   and a changed source file missing from it. Prove every gate with a run that must fail.
-- `windows-latest` runs web tests about 5 times slower than this PC, and `npm test` keeps Vitest's 5 s limit:
+- `windows-latest` runs web tests about 5 times slower than this PC (a busy `macos-latest` too), and `npm test` keeps Vitest's 5 s limit:
   a test of 1 s or more locally can time out there. A test that renders a whole dialog and types several
   fields gets `describe(name, { timeout: 20_000 }, …)` when it is written; `userEvent.setup({ delay: null })`
   halves the time but alone did not keep a 1 s test under 5 s.
@@ -1844,6 +1844,11 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 
 ## AI sales agent
 
+- A provider's model names expire: keep them, their shutdown dates and replacements in one file (`ai/openai-models.ts`), map
+  a saved name when it is read, and never compare a family by one version (`/^gpt-5/` gave every GPT-6 model no reasoning
+  level and no token headroom, so its answers would have been cut off). A new default must not change what an already saved
+  empty field means. Test such a dated switch with the clock on both sides, and run the AI tests once with a later date: a
+  test that saves a real model name starts to fail on its shutdown day.
 - A scripted model that runs tools itself (a simulation of a real turn) must end the call when the turn's `signal` aborts,
   as the AI SDK does: a failed look-up aborts the signal, and a mock that ignores it sends an answer the real app never sends.
 - AI work that must not be lost (every message of a listening group) is saved in the database and removed only after

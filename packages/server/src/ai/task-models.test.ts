@@ -178,7 +178,7 @@ describe('readTaskModels', () => {
         store({
           ai_task_models: {
             chatgpt: { writing: 'x', translate: { choice: 'main' } },
-            api: { writing: { choice: 'ft:gpt-4.1-mini:acme::abc' } },
+            api: { writing: { choice: 'ft:gpt-6-luna:acme::abc' } },
             claude: 'broken',
             future: { writing: { choice: 'main' } },
           },
@@ -186,7 +186,7 @@ describe('readTaskModels', () => {
       ),
     ).toEqual({
       chatgpt: { translate: { choice: 'main' } },
-      api: { writing: { choice: 'ft:gpt-4.1-mini:acme::abc' } },
+      api: { writing: { choice: 'ft:gpt-6-luna:acme::abc' } },
     });
     expect(readTaskModels(store())).toEqual({});
     expect(readTaskModels(store({ ai_task_models: 'x' }))).toEqual({});
@@ -233,6 +233,17 @@ describe('migrateTaskModels', () => {
       ),
     ).toEqual({ chatgpt: { writing: { choice: 'gpt-7-live' } } });
   });
+  it('keeps an OpenAI model the app offered before', () => {
+    expect(
+      run(
+        {
+          ai_reply_suggestions_model: 'gpt-5.5',
+          ai_inbox_provider: { mode: 'api', model: '' },
+        },
+        { models: ['gpt-6.1-terra'] },
+      ),
+    ).toEqual({ api: { writing: { choice: 'gpt-5.5' } } });
+  });
   it('keeps the defaults for Fast, nothing or an unreadable value', () => {
     expect(run({ ai_reply_suggestions_model: 'fast' })).toEqual({});
     expect(run({})).toEqual({});
@@ -250,6 +261,12 @@ describe('shared model facts', () => {
     expect(aiModelHasThinking('chatgpt', 'anything')).toBe(true);
     expect(aiModelHasThinking('api', 'o4-mini')).toBe(true);
     expect(aiModelHasThinking('api', 'gpt-4.1')).toBe(false);
+    for (const id of ['gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.3-astra'])
+      expect(aiModelHasThinking('api', id), id).toBe(true);
+    expect(aiModelTier('api', 'gpt-6.1-terra')).toBe('balanced');
+    expect(aiModelTier('api', 'gpt-6-luna')).toBe('fast');
+    expect(aiModelTier('api', 'gpt-6.2-sol')).toBe('smart');
+    expect(aiModelTier('api', 'gpt-6.3-astra')).toBe('smart');
     expect(aiModelHasThinking('claude', 'claude-opus-5-5')).toBe(false);
     expect(aiModelTier('chatgpt', 'gpt-6.1-sol')).toBe('smart');
     expect(aiModelTier('chatgpt', 'gpt-6-astra')).toBe('balanced');
@@ -258,6 +275,11 @@ describe('shared model facts', () => {
     expect(aiModelTier('api', 'gpt-9-unknown')).toBeNull();
     expect(defaultTaskThinking('agentReplies', 'fast')).toBe('low');
     expect(defaultTaskThinking('translate', 'main')).toBe('low');
-    expect(defaultTaskThinking('translate', 'fast', 'api')).toBe('medium');
+    // An OpenAI key: Fast and the GPT-6 models answer quick jobs at Faster; the main or an older model at its own level.
+    expect(defaultTaskThinking('translate', 'fast', 'api')).toBe('low');
+    expect(defaultTaskThinking('writing', 'gpt-6.2-sol', 'api')).toBe('low');
+    expect(defaultTaskThinking('writing', 'gpt-5.5', 'api')).toBe('medium');
+    expect(defaultTaskThinking('writing', 'main', 'api')).toBe('medium');
+    expect(defaultTaskThinking('agentReplies', 'gpt-6.2-sol', 'api')).toBe('medium');
   });
 });
