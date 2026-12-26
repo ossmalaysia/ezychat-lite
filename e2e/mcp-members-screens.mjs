@@ -1,4 +1,4 @@
-// Screenshots of AI assistants for team members in the real app (docs/features/mcp-for-members), for the screen
+// Screenshots of AI assistants for team members in the real app (docs/mcp-for-members.md), for the screen
 // review against the confirmed mock: the admin switch and its turn-off dialog, members' connected apps in
 // Settings → Integrations, a member's My AI assistants and Permissions, and the app sign-in page as a member.
 // Run against a fresh Dev Build: `npx tsx --conditions=ezychat-source packages/server/src/cli.ts --data <tmp>

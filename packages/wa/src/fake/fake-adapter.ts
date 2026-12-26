@@ -19,6 +19,8 @@ import {
   type WaMessageEdit,
   type WaMessageRevoke,
   type WaMessageTarget,
+  type WaPollSend,
+  type WaPollVote,
   type WaReaction,
   type WaReactionTarget,
   type WaSendFile,
@@ -26,6 +28,7 @@ import {
   type WaTemplate,
   type WaTemplateSend,
 } from '../types.js';
+import { pollOptionHash } from '../baileys/poll.js';
 
 const FAKE_ME = { jid: '60000000000@s.whatsapp.net', name: 'Fake' } as const;
 
@@ -67,6 +70,8 @@ export class FakeWaAdapter extends EventEmitter implements WaAdapter {
   readonly aboutCalls: string[] = [];
 
   readonly sent: FakeSentRecord[] = [];
+  /** Every poll sent (`sendPoll`). */
+  readonly polls: Array<{ chatJid: string; poll: WaPollSend; id: string }> = [];
   readonly reactions: Array<{ chatJid: string; target: WaReactionTarget; emoji: string }> = [];
   /** Every edit, delete for everyone and delete for me sent (`editText`, `deleteFor…`). */
   readonly changes: Array<
@@ -243,6 +248,13 @@ export class FakeWaAdapter extends EventEmitter implements WaAdapter {
     });
     this.media.set(id, buffer);
     return this.afterSend(chatJid, id);
+  }
+
+  async sendPoll(chatJid: string, poll: WaPollSend, opts?: WaSendOptions): Promise<SendResult> {
+    this.beforeSend();
+    const id = opts?.messageId ?? `${this.idPrefix}-OUT-${FAKE_RUN}-${++this.outCounter}`;
+    this.polls.push({ chatJid, poll: { ...poll, options: [...poll.options] }, id });
+    return { ...this.afterSend(chatJid, id), pollRef: `fake-${id}` };
   }
 
   /** Like WhatsApp, the linked number's own reaction comes back as a `reaction` event first. */
@@ -591,6 +603,7 @@ export class FakeWaAdapter extends EventEmitter implements WaAdapter {
       ...(p.mentionedJids !== undefined ? { mentionedJids: [...p.mentionedJids] } : {}),
       quotedId: p.quotedId ?? null,
       ...(p.forwardingScore ? { forwardingScore: p.forwardingScore } : {}),
+      ...(p.poll ? { poll: p.poll } : {}),
       timestamp: p.timestamp ?? Date.now(),
       media: p.media
         ? {
@@ -607,6 +620,26 @@ export class FakeWaAdapter extends EventEmitter implements WaAdapter {
     };
     this.emitTyped('message', msg, { source: 'live' });
     return msg;
+  }
+
+  /** Emit a vote with these answers (live unless `source` says history); none takes the vote back. */
+  simulatePollVote(
+    p: Partial<WaPollVote> & { chatJid: string; targetId: string; options: string[] },
+    source: 'live' | 'history' = 'live',
+  ): WaPollVote {
+    const { options, ...given } = p;
+    const vote: WaPollVote = {
+      chatJidAlt: null,
+      senderJid: p.fromMe || p.chatJid.endsWith('@g.us') ? null : p.chatJid,
+      senderJidAlt: null,
+      senderName: null,
+      fromMe: false,
+      hashes: options.map(pollOptionHash),
+      timestamp: Date.now(),
+      ...given,
+    };
+    this.emitTyped('pollVote', vote, { source });
+    return vote;
   }
 
   /**

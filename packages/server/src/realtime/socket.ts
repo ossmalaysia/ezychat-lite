@@ -6,6 +6,7 @@ import type {
   ClientToServerEvents,
   InboxStatusPayload,
   Message,
+  MessagePollPayload,
   MessageReactionsPayload,
   MessageStatusPayload,
   Note,
@@ -272,6 +273,8 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
   const onMessageUpdated = (m: Message) => toVisibleChat(m.chatJid)?.emit('message:updated', m);
   const onMessageReactions = (p: MessageReactionsPayload) =>
     toVisibleChat(p.chatJid)?.emit('message:reactions', p);
+  const onMessagePoll = (p: MessagePollPayload) =>
+    toVisibleChat(p.chatJid)?.emit('message:poll', p);
   const onVoice = (s: VoiceStatus) => io.to('admins').emit('voice:status', s);
   const onChatUpdated = (c: Chat) => toVisibleChat(c.jid)?.emit('chat:updated', c);
   const onChatEvent = (e: ChatEvent) => toVisibleChat(e.chatJid)?.emit('chat:event', e);
@@ -347,6 +350,7 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
   bus.on('message:status', onMessageStatus);
   bus.on('message:updated', onMessageUpdated);
   bus.on('message:reactions', onMessageReactions);
+  bus.on('message:poll', onMessagePoll);
   bus.on('voice:status', onVoice);
   bus.on('chat:updated', onChatUpdated);
   bus.on('chat:event', onChatEvent);
@@ -376,6 +380,7 @@ export function attachRealtime(server: HttpServer, ctx: AppContext): RealtimeSer
       bus.off('message:status', onMessageStatus);
       bus.off('message:updated', onMessageUpdated);
       bus.off('message:reactions', onMessageReactions);
+      bus.off('message:poll', onMessagePoll);
       bus.off('voice:status', onVoice);
       bus.off('chat:updated', onChatUpdated);
       bus.off('chat:event', onChatEvent);

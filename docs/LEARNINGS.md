@@ -205,6 +205,8 @@ into AGENTS.md.
   object"): clone the folder from `main`, record the folder's last commit there (`git log -1 -- <folder>`) as the
   baseline revision, and say in `design.md` why it differs. In a cloud container the repo's `@playwright/test` may want a
   browser that is not installed: run mock shot scripts with `PW_CHROMIUM=/opt/pw-browsers/chromium-*/chrome-linux*/chrome`.
+- A mock seed that sends as the AI user gets its message cancelled (`canSend` lets an AI message out only during its own turn): send as the
+  admin, then set `sent_by_user_id`. Any wait for a WhatsApp id must stop on `status = 'failed'`, or each cancelled reply costs its full timeout.
 - In a mock's stand-in routes, `requireAdmin` / `requireUser` are factories: write `preHandler: requireAdmin(ctx)`. Passing
   the bare function makes Fastify wait for a `done` that never comes, so the request hangs with no error (Playwright
   shows only a timeout). Curl the stand-in route once before running a shot script.
@@ -457,6 +459,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 - Every response shape that two parallel agents share goes in `packages/shared` before they start: a zod schema
   written only on the web side hid a server/web mismatch (`tools` as a count vs a list of names).
 - The Stop hook commits on every stop while subagents write: snapshot commits during parallel work carry `[skip ci]` so CI and its failure notices don't fire on half-written code; SonarCloud still runs on them, so read its issue list only on the integrated head.
+- Killing the `npx tsx …` wrapper leaves the Dev Build server running: the next check then talks to the old process with
+  old data and old code, and fails for no real reason. Stop it by its full command line, and see the port refuse before
+  the next run.
 
 ## Git, GitHub and CI
 
@@ -1833,6 +1838,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A file's identity on disk needs `statSync(path, { bigint: true })`: an NTFS file id is 64-bit, and as a plain number
   two files made together round to the same `ino` (same size and millisecond too: the media cache re-used one upload
   for another file, and its test failed on Windows only now and then). Use `ctimeNs`, not `ctimeMs`.
+- Per-person rows (votes, reactions) can hold one person twice, by phone number and by LID, until WhatsApp names the pair:
+  resolve the alias when you count, not only when you store, and keep the newest row. Move the stored time on for an equal
+  newer event too, or a late event from in between wins.
 
 ## AI sales agent
 
@@ -2784,6 +2792,8 @@ helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot i
 
 - Playwright blocks service workers for every spec (`serviceWorkers: 'block'` in `playwright.config.ts`). A spec that needs the real worker (the share target, push) sets `test.use({ serviceWorkers: 'allow' })`; otherwise `navigator.serviceWorker.ready` never resolves and the test times out.
 - A page effect that removes its own query (`?share=`) with `navigate(..., { replace: true })` re-runs with the query gone: an async read started there must not be cancelled by that effect's cleanup. Guard it with an unmount ref that the effect sets back to true (StrictMode runs the cleanup once).
+- React events of a dialog opened inside a chat bubble still bubble to the bubble (portals follow the React tree), so a
+  touch in it starts the bubble's swipe or long press: stop `pointerdown` around the dialog.
 
 ## Internationalization
 

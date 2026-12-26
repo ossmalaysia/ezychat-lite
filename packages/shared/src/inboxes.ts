@@ -55,6 +55,8 @@ export const InboxCapabilitiesSchema = z.object({
     .optional(),
   /** Sent copies carry WhatsApp's "Forwarded" mark (linked phone). Absent = no. */
   forwardedMark: z.boolean().optional(),
+  /** Sends WhatsApp polls and reads their votes (linked phone). Absent = no. */
+  polls: z.boolean().optional(),
 });
 export type InboxCapabilities = z.infer<typeof InboxCapabilitiesSchema>;
 export const DEFAULT_INBOX_CAPABILITIES: InboxCapabilities = {
@@ -68,6 +70,7 @@ export const DEFAULT_INBOX_CAPABILITIES: InboxCapabilities = {
   editMessage: true,
   deleteForEveryone: true,
   deleteForMe: true,
+  polls: true,
 };
 
 /** One linked WhatsApp number (an inbox). Inbox 1 is the number linked before multi-inbox. */

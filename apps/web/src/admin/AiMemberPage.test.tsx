@@ -360,6 +360,7 @@ describe('AI agent page', () => {
       'Connectors',
       'Dream mode',
       'Closing chats',
+      'Polls',
       'Groups',
       'Scheduled tasks',
       'Try it',

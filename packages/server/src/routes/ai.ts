@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import { z } from 'zod';
 import {
   AiAgentBody,
+  AiAgentPollsBody,
   AiCallbackBody,
   AiConnectionBody,
   AiContextPatchBody,
@@ -41,6 +42,7 @@ const MEMBER_ROUTES: ReadonlySet<string> = new Set([
   'GET /ai/agents/:agentId',
   'PUT /ai/agents/:agentId',
   'PUT /ai/agents/:agentId/resolution-check',
+  'PUT /ai/agents/:agentId/polls',
   'POST /ai/agents/:agentId/documents',
   'POST /ai/agents/:agentId/documents/text',
   'GET /ai/agents/:agentId/documents/:id',
@@ -184,6 +186,9 @@ export default async function aiRoutes(app: FastifyInstance, ctx: AppContext) {
   });
   app.put('/ai/agents/:agentId/resolution-check', async (req) =>
     ai.setResolutionCheck(agentId(req), parse(AiResolutionCheckBody, req.body).enabled, actor(req)),
+  );
+  app.put('/ai/agents/:agentId/polls', async (req) =>
+    ai.setAgentPolls(agentId(req), parse(AiAgentPollsBody, req.body).enabled, actor(req)),
   );
   app.delete('/ai/agents/:agentId', async (req) => {
     ai.deleteAgent(agentId(req), actor(req));

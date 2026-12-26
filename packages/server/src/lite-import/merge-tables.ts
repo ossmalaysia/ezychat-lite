@@ -28,6 +28,8 @@ export const TABLE_PLAN: Readonly<Record<string, { merged: true } | { skip: stri
   chats: { merged: true },
   messages: { merged: true },
   message_reactions: { merged: true },
+  message_polls: { merged: true },
+  message_poll_votes: { merged: true },
   media_refs: { merged: true },
   media_thumbs: { merged: true },
   message_edits: { merged: true },
@@ -580,7 +582,8 @@ export function mergeTables(input: MergeInput): MergeOutcome {
       if (id) addReaction({ ...r, message_id: id, sent_by_user_id: maps.user(r.sent_by_user_id) });
     }
     // Files not downloaded yet stay downloadable in the new inbox, and images keep their preview.
-    for (const table of ['media_refs', 'media_thumbs']) {
+    // Polls keep their answers, their votes and what opens later votes.
+    for (const table of ['media_refs', 'media_thumbs', 'message_polls', 'message_poll_votes']) {
       const add = inserter(target, table);
       for (const row of rows(lite, `SELECT * FROM ${table}`)) {
         const id = maps.message(row.message_id as string);

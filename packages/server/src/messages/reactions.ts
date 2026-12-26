@@ -149,14 +149,20 @@ interface KnownName {
   profile_name: string | null;
 }
 
+/** A stored reaction or poll vote: who made it and in which chat WhatsApp delivered it. */
+export interface PersonRow {
+  chat_wa_jid: string;
+  sender_jid: string | null;
+  sender_name: string | null;
+}
+
 /**
- * Attaches reactions to presented messages with one batched query (plus one name query), never one
- * per message. A reaction shows only on a message of the chat it was delivered in. Reactors are
- * named from the team's customer profile, the saved contact, the direct chat or the WhatsApp name
- * delivered with the reaction; never inferred, and never from a number re-pointed to someone else.
+ * Rows of people per message → only those delivered in the message's own chat, each with the person's
+ * name (one name query for all). People are named from the team's customer profile, the saved contact,
+ * the direct chat or the WhatsApp name delivered with the row; never inferred, and never from a number
+ * re-pointed to someone else.
  */
-export function createReactionPresenter(ctx: AppContext) {
-  const repo = new ReactionRepo(ctx.db);
+export function createPeopleNamer(ctx: AppContext) {
   const names = ctx.db.prepare(`
     SELECT ids.value AS jid, c.saved_name, c.push_name, ch.name AS chat_name, p.name AS profile_name
     FROM json_each(?) ids
@@ -166,7 +172,7 @@ export function createReactionPresenter(ctx: AppContext) {
     WHERE c.jid IS NOT NULL OR ch.jid IS NOT NULL OR p.chat_jid IS NOT NULL
   `);
 
-  /** The reaction was delivered in the message's own chat (either address of a direct chat). */
+  /** The row was delivered in the message's own chat (either address of a direct chat). */
   const sameChat = (aliases: AliasStore, chatWaJid: string, messageChatKey: string): boolean => {
     const { inboxId, waJid } = parseChatKey(messageChatKey);
     if (chatWaJid === waJid) return true;
@@ -177,16 +183,15 @@ export function createReactionPresenter(ctx: AppContext) {
     );
   };
 
-  /** Each message's rows → its reactions; one name query for all of them. */
-  const present = (
-    groups: Array<{ rows: ReactionRow[]; chatKey: string }>,
-  ): MessageReaction[][] => {
+  return <T extends PersonRow>(
+    groups: Array<{ rows: T[]; chatKey: string }>,
+  ): Array<Array<{ row: T; name: string | null }>> => {
     const aliases = getAliases(ctx);
     const visibleGroups = groups.map(({ rows, chatKey: key }) => ({
       inboxId: inboxOfKey(key),
       rows: rows.filter((r) => sameChat(aliases, r.chat_wa_jid, key)),
     }));
-    // Every address of every reactor, in its inbox's chat keys too (profiles live on chat keys).
+    // Every address of every person, in its inbox's chat keys too (profiles live on chat keys).
     const lookupKey = (inboxId: number, jid: string) => `${inboxId}|${jid}`;
     const lookups = new Map<string, string[]>();
     for (const { inboxId, rows } of visibleGroups)
@@ -208,7 +213,7 @@ export function createReactionPresenter(ctx: AppContext) {
       const plain = id.split('#')[0]!;
       return trimmed && trimmed !== plain && trimmed !== jidUser(plain) ? trimmed : null;
     };
-    const nameOf = (r: ReactionRow, inboxId: number): string | null => {
+    const nameOf = (r: T, inboxId: number): string | null => {
       if (!r.sender_jid) return null;
       const records = (lookups.get(lookupKey(inboxId, r.sender_jid)) ?? []).flatMap((id) =>
         known.get(id) ? [known.get(id)!] : [],
@@ -225,16 +230,31 @@ export function createReactionPresenter(ctx: AppContext) {
       );
     };
     return visibleGroups.map(({ inboxId, rows }) =>
-      rows.map((r) => ({
+      rows.map((row) => ({ row, name: nameOf(row, inboxId) })),
+    );
+  };
+}
+
+/**
+ * Attaches reactions to presented messages with one batched query (plus one name query), never one
+ * per message. A reaction shows only on a message of the chat it was delivered in.
+ */
+export function createReactionPresenter(ctx: AppContext) {
+  const repo = new ReactionRepo(ctx.db);
+  const people = createPeopleNamer(ctx);
+
+  /** Each message's rows → its reactions; one name query for all of them. */
+  const present = (groups: Array<{ rows: ReactionRow[]; chatKey: string }>): MessageReaction[][] =>
+    people(groups).map((rows) =>
+      rows.map(({ row: r, name }) => ({
         emoji: r.emoji,
         senderJid: r.sender_jid,
-        senderName: nameOf(r, inboxId),
+        senderName: name,
         fromMe: r.from_me === 1,
         at: r.reacted_at,
         sentByUserId: r.from_me === 1 ? r.sent_by_user_id : null,
       })),
     );
-  };
 
   return {
     repo,

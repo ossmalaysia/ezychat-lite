@@ -18,6 +18,9 @@
 // "Amount:" calls add_sheet_row on the tab Claims and repeats what it said; a claim without an amount
 // asks for it; anything else gets no_reply. Check: e2e/devbuild-claims-check.mjs.
 // Scheduled tasks: see mockDecision (SKIP, LEAK); check: e2e/devbuild-scheduled-check.mjs.
+// Polls: "POLL <question> | <answer> | <answer>" calls create_poll and sends no text of its own; VOTES repeats the
+// polls of the conversation; Ask Ezy "Ask <chat>: <question> | <answer> | <answer>" → propose_poll. Check:
+// e2e/devbuild-polls-check.mjs.
 // Live translate: each item comes back unchanged, detected as Malay; check: e2e/devbuild-translate-check.mjs.
 // Dream mode: DREAMQ / MARK-DREAM (see mockDecision) and the lesson and merge calls (mockDraft); check:
 // e2e/devbuild-dream-check.mjs.
@@ -163,6 +166,24 @@ async function mockDecision(prompt: AiPrompt, signal: AbortSignal): Promise<AiDe
     }
     if (policy) return { reply: `What is the claim amount for ${policy}?`, action: 'answer' };
     return { reply: '', action: 'no_reply' };
+  }
+  // Polls (create_poll is offered only with the agent's Polls switch on).
+  const pollAsk = /^POLL (.+)$/.exec(last.trim())?.[1];
+  if (pollAsk) {
+    const [question, ...options] = pollAsk.split('|').map((part) => part.trim());
+    const output = await runTool(
+      prompt,
+      'create_poll',
+      { question, options, multiple: false },
+      signal,
+    );
+    return output === null
+      ? { reply: 'poll=not-offered', action: 'answer' }
+      : { reply: '', action: 'no_reply' };
+  }
+  if (last.trim() === 'VOTES') {
+    const polls = input.conversation.filter((turn) => turn.text.includes('Coming'));
+    return { reply: `votes: ${polls.at(-1)?.text ?? 'none'}`, action: 'answer' };
   }
   if (last.includes('BOOK')) {
     const output = await runTool(prompt, 'check_free_times', {}, signal);
@@ -420,6 +441,23 @@ async function mockAssist(call: AiAssistCall) {
     answer(t, [{ type: 'question', json: JSON.stringify({ text: t, choices }) }]);
   const jeeFongs = async () =>
     ((await runAssistTool(call, 'list_chats', { query: 'Jee Fong' })).chats as FoundChat[]) ?? [];
+  // A poll for now is no setup: the normal turn shows its card.
+  const pollFor = /^Ask (.+?): (.+)$/i.exec(text.trim());
+  if (pollFor) {
+    const listed = await runAssistTool(call, 'list_chats', { query: pollFor[1] });
+    const chat = ((listed.chats as FoundChat[]) ?? [])[0];
+    if (!chat) return answer('chat=not-found');
+    const [pollQuestion, ...options] = pollFor[2]!.split('|').map((part) => part.trim());
+    const made = await runAssistTool(call, 'propose_poll', {
+      chatJid: chat.jid,
+      question: pollQuestion,
+      options,
+    });
+    if (!made.proposalId) return answer(`poll=${String(made.error ?? 'failed')}`);
+    return answer('Here is the poll. Press Send poll when it looks right.', [
+      { type: 'poll_proposal', json: JSON.stringify({ id: made.proposalId }) },
+    ]);
+  }
   // Like a real model on the fast turn: a setup request hands over to the main-model setup turn.
   if (!call.main && call.tools.start_setup) {
     await runAssistTool(call, 'start_setup', {});

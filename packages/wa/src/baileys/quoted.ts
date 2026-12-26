@@ -8,6 +8,7 @@ const MEDIA_LABEL: Record<string, string> = {
   audio: '🎤 Voice message',
   document: '📄 Document',
   sticker: 'Sticker',
+  poll: '📊 Poll',
 };
 
 /**

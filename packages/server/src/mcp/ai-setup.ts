@@ -44,6 +44,8 @@ export interface AiAgentSetup {
   connection: string;
   instructions: string;
   handoffRules: string;
+  /** It may send WhatsApp polls. */
+  polls: boolean;
   businessContext: Array<{
     id: number;
     name: string;
@@ -204,6 +206,7 @@ export function createAiSetupPort(ctx: AppContext): AiSetupPort {
         connection: ai().status().connection.state,
         instructions: settings.instructions,
         handoffRules: settings.handoffRules ?? '',
+        polls: agent?.sendPolls === true,
         businessContext: documents.map((d) => ({
           id: d.id,
           name: d.name,

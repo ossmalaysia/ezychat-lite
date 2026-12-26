@@ -31,7 +31,7 @@ function useProblem(isAdmin: boolean) {
  * /oauth/authorize: an AI assistant app (claude.ai, ChatGPT, …) sent the signed-in person here to
  * approve its connection to the inbox, always for themselves. Approve sends the browser back to the
  * app with a one-time code; the server never redirects an unchecked request (bad requests stay on this
- * page). A team member (while the admin lets members connect, docs/features/mcp-for-members) sees what
+ * page). A team member (while the admin lets members connect, docs/mcp-for-members.md) sees what
  * the assistant reaches as them and may tick "Let it send" (off by default); admins keep their page.
  */
 export function OAuthConsentPage() {

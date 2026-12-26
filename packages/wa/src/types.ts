@@ -39,6 +39,8 @@ export interface WaIncomingMessage {
    * 0 = not forwarded. From `FORWARD_MANY_TIMES_SCORE` WhatsApp shows "Forwarded many times".
    */
   forwardingScore?: number;
+  /** `type: 'poll'` only: the answers, in order; `body` is the question. */
+  poll?: WaPoll;
   /** epoch ms */
   timestamp: number;
   media: null | {
@@ -55,6 +57,42 @@ export interface WaIncomingMessage {
     /** WhatsApp's small JPEG preview of an image, when the message has one. */
     thumbnail?: Buffer;
   };
+}
+
+/** A WhatsApp poll's answers. A vote names an answer by `hash` (hex SHA-256 of its text), as WhatsApp sends it. */
+export interface WaPoll {
+  options: { name: string; hash: string }[];
+  /** How many answers one person may choose; 0 = any number. */
+  selectable: number;
+  /** What opens the votes after a restart: opaque, stored by the server and given back by `loadPollRef`. */
+  ref?: string;
+}
+
+/** A poll to send: the question and its answers. */
+export interface WaPollSend {
+  question: string;
+  options: string[];
+  /** A person may choose several answers; false = exactly one. */
+  multiple: boolean;
+}
+
+/** One person's current choice in a poll. A new vote replaces that person's earlier one; no `hashes` = taken back. */
+export interface WaPollVote {
+  /** WhatsApp id of the poll. */
+  targetId: string;
+  /** The chat of both the vote and the poll (as WhatsApp delivered it). */
+  chatJid: string;
+  chatJidAlt?: string | null;
+  /** Who voted: the group participant or the DM partner; null when `fromMe`. */
+  senderJid: string | null;
+  senderJidAlt?: string | null;
+  senderName: string | null;
+  /** Voted from the linked number (its phone or another linked device). */
+  fromMe: boolean;
+  /** The chosen answers (`WaPoll.options[].hash`). */
+  hashes: string[];
+  /** epoch ms */
+  timestamp: number;
 }
 
 /**
@@ -264,6 +302,8 @@ export interface WaAdapterEvents {
   message: [WaIncomingMessage, { source: 'live' | 'history' }];
   /** Someone reacted to a message, changed their reaction or removed it (live or history). */
   reaction: [WaReaction, { source: 'live' | 'history' }];
+  /** Someone voted in a poll, changed their vote or took it back (live or history). */
+  pollVote: [WaPollVote, { source: 'live' | 'history' }];
   /** A message was edited (live or history); never an echo of an edit this adapter sent. */
   messageEdited: [WaMessageEdit, { source: 'live' | 'history' }];
   /** A message was deleted for everyone (live or history); never an echo of this adapter's own. */
@@ -378,6 +418,8 @@ export type WaMessageTarget = WaReactionTarget;
 export interface SendResult {
   id: string;
   timestamp: number;
+  /** `sendPoll` only: what opens its votes after a restart (`WaPoll.ref`). */
+  pollRef?: string;
 }
 
 export interface WaSendFile {
@@ -444,6 +486,8 @@ export interface WaCapabilities {
   mediaLimits?: WaMediaLimits;
   /** Sent copies can carry WhatsApp's "Forwarded" mark (`WaSendOptions.forwarded`). Absent: no. */
   forwardedMark?: boolean;
+  /** Sends WhatsApp polls and reads their votes (`sendPoll`). Absent: no. */
+  polls?: boolean;
 }
 
 export interface WaMediaLimits {
@@ -506,6 +550,7 @@ export const LINKED_PHONE_CAPABILITIES: WaCapabilities = Object.freeze({
   groupAdmin: LINKED_PHONE_GROUP_ADMIN,
   mediaLimits: LINKED_PHONE_MEDIA_LIMITS,
   forwardedMark: true,
+  polls: true,
 });
 
 /** An approved message template of the number's business account. */
@@ -552,6 +597,8 @@ export interface WaAdapter {
   requestPairingCode(phone: string): Promise<string>;
   sendText(chatJid: string, text: string, opts?: WaSendOptions): Promise<SendResult>;
   sendMedia(chatJid: string, file: WaSendFile, opts?: WaSendOptions): Promise<SendResult>;
+  /** Sends a poll (`capabilities.polls`). Votes arrive as `pollVote`. Throws WaUnavailableError offline. */
+  sendPoll?(chatJid: string, poll: WaPollSend, opts?: WaSendOptions): Promise<SendResult>;
   /**
    * React to a message as the linked number (`emoji` '' removes the reaction). WhatsApp keeps one
    * reaction per number, so this replaces one made on the phone. Throws WaUnavailableError offline.
@@ -659,6 +706,8 @@ export interface WaAdapterOptions {
   initialWaVersion?: [number, number, number];
   /** Called when WhatsApp accepts a connect, with the version announced; the host saves it for `initialWaVersion`. */
   onWaVersionAccepted?: (version: [number, number, number]) => void;
+  /** The stored `WaPoll.ref` of a poll this number knows (by WhatsApp id): the raw message cache is lost on a restart. */
+  loadPollRef?: (pollId: string) => string | null;
 }
 
 /** Serialized auth records; implementations must encrypt them and commit each set atomically. */

@@ -18,6 +18,7 @@ import { LINKED_PHONE } from '@ezychat/shared';
 import { startEventLoopMonitor } from './event-loop-monitor.js';
 import { startWaCanary, waVersionMemory } from './wa-canary.js';
 import { createLogger } from './logger.js';
+import { PollRepo } from './messages/polls.js';
 import { InboxConnections, defaultAdapterFactory } from './inboxes/connections.js';
 import { PRIMARY_INBOX_ID } from './inboxes/keys.js';
 import { InboxRepo } from './inboxes/repo.js';
@@ -68,6 +69,7 @@ export async function createContext(
   // a getter: a changed history_days applies on the next (re)link without a restart
   const historyDays = () => settings.get<number>(SETTINGS_KEYS.historyDays, DEFAULT_HISTORY_DAYS);
   const inboxRepo = new InboxRepo(db);
+  const polls = new PollRepo(db);
   // Inbox adapters by type: extension types get the context, which is complete before init().
   let ctx: AppContext | null = null;
   const context = (): AppContext => {
@@ -82,6 +84,7 @@ export async function createContext(
       log,
       fakeScan: cfg.maxInboxes !== undefined,
       waVersion: waVersionMemory(settings, log.child({ mod: 'wa' })),
+      pollRef: (messageId) => polls.get(messageId)?.ref ?? null,
     }),
     ctx: context,
     log,

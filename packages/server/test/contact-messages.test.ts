@@ -105,7 +105,7 @@ describe('contact cards', () => {
     expect(() =>
       db
         .prepare(
-          "INSERT INTO messages (id, chat_jid, type, timestamp, created_at) VALUES ('m3', 'c', 'poll', 1, 1)",
+          "INSERT INTO messages (id, chat_jid, type, timestamp, created_at) VALUES ('m3', 'c', 'no_such_type', 1, 1)",
         )
         .run(),
     ).toThrow();

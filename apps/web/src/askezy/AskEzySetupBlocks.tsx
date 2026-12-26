@@ -71,7 +71,7 @@ export function QuestionBlock({ block, ctx }: { block: Question; ctx: BlockConte
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
       <dt className="text-muted-foreground">{label}</dt>
@@ -80,7 +80,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function CardFrame({
+export function CardFrame({
   id,
   title,
   tag,
@@ -113,7 +113,7 @@ function CardFrame({
 }
 
 /** Apply / Discard, the "not saved" banner and Undo, shared by both cards. */
-function CardActions({
+export function CardActions({
   id,
   state,
   ctx,
@@ -122,6 +122,7 @@ function CardActions({
   links,
   undo = true,
   canApply = true,
+  applyLabel,
 }: {
   id: string;
   state: ChangeState;
@@ -130,6 +131,8 @@ function CardActions({
   paired: boolean;
   /** A new agent is applied only with its task ("Apply both"): its card has no Apply of its own. */
   canApply?: boolean;
+  /** The button's own word (a poll: Send poll); missing = Apply. */
+  applyLabel?: string;
   appliedNote: React.ReactNode;
   links?: React.ReactNode;
   undo?: boolean;
@@ -179,7 +182,7 @@ function CardActions({
               onClick={() => ctx.onChange(id, 'apply')}
             >
               <Check aria-hidden />
-              {t('askEzy.change.apply')}
+              {applyLabel ?? t('askEzy.change.apply')}
             </Button>
           )}
           <Button
@@ -233,7 +236,15 @@ function CardActions({
   );
 }
 
-function PageLink({ to, ctx, children }: { to: string; ctx: BlockContext; children: string }) {
+export function PageLink({
+  to,
+  ctx,
+  children,
+}: {
+  to: string;
+  ctx: BlockContext;
+  children: string;
+}) {
   return (
     <Link
       to={to}
@@ -264,6 +275,7 @@ export function AgentProposalBlock({ block, ctx }: { block: AgentCard; ctx: Bloc
             <Row label={t('askEzy.setup.type')}>{t(`askEzy.setup.preset.${block.preset}`)}</Row>
             <Row label={t('askEzy.setup.number')}>{block.inboxName}</Row>
             {block.note && <Row label={t('askEzy.setup.does')}>{block.note}</Row>}
+            {block.polls && <Row label={t('askEzy.poll.row')}>{t('askEzy.poll.rowValue')}</Row>}
           </dl>
           <p className="text-xs text-muted-foreground">{t('askEzy.setup.startsOff')}</p>
         </>
@@ -365,6 +377,8 @@ export function TaskProposalBlock({ block, ctx }: { block: TaskCard; ctx: BlockC
             {block.instruction}
           </Row>
         )}
+        {/* Apply also turns on the agent's Polls switch. */}
+        {block.polls && <Row label={t('askEzy.poll.row')}>{t('askEzy.poll.rowValue')}</Row>}
       </dl>
       {block.preview && !applied && (
         <div className="flex flex-col gap-1">

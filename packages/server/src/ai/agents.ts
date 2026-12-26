@@ -28,6 +28,8 @@ export interface AgentRow {
    * chat. Read it through `answersDirect` (ai/direct.ts): an inbox without groups ignores it.
    */
   answerDirect: boolean;
+  /** "Polls" (migration 053, default off): the agent may send WhatsApp polls (ai/polls.ts). */
+  sendPolls: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -59,6 +61,7 @@ interface Row {
   answerGroups: number;
   resolutionCheck: number;
   answerDirect: number;
+  sendPolls: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -67,6 +70,7 @@ const SELECT = `SELECT a.id, a.user_id AS userId, a.inbox_id AS inboxId, a.prese
   a.instructions, a.handoff_rules AS handoffRules, u.display_name AS displayName,
   u.disabled_at AS disabledAt, a.answer_groups AS answerGroups,
   a.resolution_check AS resolutionCheck, a.answer_direct AS answerDirect,
+  a.send_polls AS sendPolls,
   a.created_at AS createdAt, a.updated_at AS updatedAt
   FROM ai_agents a JOIN users u ON u.id = a.user_id
   WHERE u.ai_deleted_at IS NULL`;
@@ -76,6 +80,7 @@ const toAgent = ({
   answerGroups,
   resolutionCheck,
   answerDirect,
+  sendPolls,
   ...row
 }: Row): AgentRow => ({
   ...row,
@@ -83,6 +88,7 @@ const toAgent = ({
   answerGroups: answerGroups === 1,
   resolutionCheck: resolutionCheck === 1,
   answerDirect: answerDirect === 1,
+  sendPolls: sendPolls === 1,
 });
 
 /**
@@ -196,6 +202,7 @@ export interface AgentTexts {
   instructions?: string | null;
   handoffRules?: string | null;
   resolutionCheck?: boolean;
+  sendPolls?: boolean;
 }
 
 /** Changes only the given fields. */
@@ -217,6 +224,10 @@ export function updateAgentTexts(db: DB, id: number, texts: AgentTexts, now = Da
   if (texts.resolutionCheck !== undefined) {
     sets.push('resolution_check = ?');
     values.push(texts.resolutionCheck ? 1 : 0);
+  }
+  if (texts.sendPolls !== undefined) {
+    sets.push('send_polls = ?');
+    values.push(texts.sendPolls ? 1 : 0);
   }
   const changed = db
     .prepare(`UPDATE ai_agents SET ${sets.join(', ')} WHERE id = ?`)

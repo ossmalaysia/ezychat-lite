@@ -1,14 +1,17 @@
 import type { Chat, ChatEvent, McpUploadLinkResponse, Message, Note } from '@ezychat/shared';
 import {
+  pollResult,
   McpGetActivityInput,
   McpGetChatInput,
   McpGetMessagesInput,
   McpGetNewMessagesInput,
+  McpGetPollResultsInput,
   McpGetStatsInput,
   McpListChatsInput,
 } from '@ezychat/shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
+import { parseChatKey } from '../inboxes/keys.js';
 import type { ApiPrincipal, TokenScope } from '../api-tokens/index.js';
 import type { AiSetupPort } from './ai-setup.js';
 import type { MessageFilePort } from './file.js';
@@ -133,8 +136,11 @@ function noteDto(n: Note, names: Map<number, string>) {
   return { at: iso(n.createdAt), by: names.get(n.userId) ?? `user ${n.userId}`, text: n.body };
 }
 
+/** A message's chat key says whether it is a group (the WhatsApp JID is its start). */
+const isGroupChat = (m: Message) => parseChatKey(m.chatJid).waJid.endsWith('@g.us');
+
 /** Text, caption or voice transcript; media is described, never linked or embedded. */
-export function messageDto(m: Message, names: Map<number, string>) {
+export function messageDto(m: Message, names: Map<number, string>, group = isGroupChat(m)) {
   const raw = m.body ?? (m.transcriptStatus === 'ok' ? (m.transcript ?? null) : null);
   const truncated = raw !== null && raw.length > MAX_TEXT_CHARS;
   return {
@@ -151,9 +157,10 @@ export function messageDto(m: Message, names: Map<number, string>) {
     ...(truncated ? { truncated: true } : {}),
     ...(m.body === null && raw !== null ? { isVoiceTranscript: true } : {}),
     media:
-      m.type === 'text' || m.type === 'hidden_code' || m.type === 'system'
+      m.type === 'text' || m.type === 'poll' || m.type === 'hidden_code' || m.type === 'system'
         ? null
         : { mime: m.mediaMime, name: m.mediaName, status: m.mediaStatus },
+    ...(m.poll ? { poll: pollResult(m.body ?? '', m.poll, group) } : {}),
     quotedId: m.quotedId,
     status: m.status,
     // Emoji reactions (WhatsApp's "react"), oldest first; only on messages that have one.
@@ -234,7 +241,7 @@ const getMessages: ToolDef<typeof McpGetMessagesInput> = {
   name: 'get_messages',
   title: 'Read chat messages',
   description:
-    "Messages of one chat in time order (oldest first within the page). Pass nextBefore to page back to older messages. Media is described by type and file name only. A message an AI agent's scheduled task sent has scheduledTask (taskId, name): its time, days and instruction (list_scheduled_tasks, admins) say why it was sent. A message somebody reacted to has reactions (emoji, from customer or team, sender, at): a customer's reaction shows how they feel about that message (for example 👍 on a price or a booking time usually means they agree, ❤️ or 🙏 thanks, 😮 or 😢 surprise or worry), so read it like a short reply; react_to_message (tokens that can send) reacts back." +
+    "Messages of one chat in time order (oldest first within the page). Pass nextBefore to page back to older messages. Media is described by type and file name only. A message of type poll is a WhatsApp poll: poll holds its question and each answer with its votes now and who chose it. A message an AI agent's scheduled task sent has scheduledTask (taskId, name): its time, days and instruction (list_scheduled_tasks, admins) say why it was sent. A message somebody reacted to has reactions (emoji, from customer or team, sender, at): a customer's reaction shows how they feel about that message (for example 👍 on a price or a booking time usually means they agree, ❤️ or 🙏 thanks, 😮 or 😢 surprise or worry), so read it like a short reply; react_to_message (tokens that can send) reacts back." +
     UNTRUSTED,
   scope: 'inbox:read',
   input: McpGetMessagesInput,
@@ -297,6 +304,46 @@ const getNewMessages: ToolDef<typeof McpGetNewMessagesInput> = {
         hasMore: page.hasMore,
       },
       count: page.messages.length,
+    };
+  },
+};
+
+const getPollResults: ToolDef<typeof McpGetPollResultsInput> = {
+  name: 'get_poll_results',
+  title: 'WhatsApp poll results',
+  description:
+    'The votes of WhatsApp polls in one chat, newest poll first: question, whether several answers are allowed, and for each answer the number of votes and who chose it. Pass messageId (a message of type poll from get_messages) for one poll. People can change their vote at any time, so read it again when you need the result; compare with the group members yourself, because WhatsApp does not say who has not voted.' +
+    UNTRUSTED,
+  scope: 'inbox:read',
+  input: McpGetPollResultsInput,
+  run(args, { inbox, principal }) {
+    const found = inbox.listPolls(
+      args.jid,
+      { messageId: args.messageId, limit: args.limit },
+      principal.user,
+    );
+    if (!found) throw new ToolError(`No chat found for ${args.jid}`);
+    if (args.messageId && !found.polls.length)
+      throw new ToolError(
+        `No poll found for ${args.messageId}. Use the id of a message of type poll from get_messages.`,
+      );
+    return {
+      result: {
+        polls: found.polls.map((m) => ({
+          messageId: m.id,
+          from: m.fromMe ? 'team' : 'customer',
+          at: iso(m.timestamp),
+          ...(m.fromMe ? { status: m.status } : {}),
+          ...(m.poll
+            ? pollResult(m.body ?? '', m.poll, found.group)
+            : {
+                question: m.body,
+                options: null,
+                note: 'The answers of this poll were never read, only its question.',
+              }),
+        })),
+      },
+      count: found.polls.length,
     };
   },
 };
@@ -378,6 +425,7 @@ export const INBOX_TOOLS: readonly ToolDef[] = [
   getChat,
   getMessages,
   getNewMessages,
+  getPollResults,
   getStats,
   getActivity,
 ] as ToolDef[];

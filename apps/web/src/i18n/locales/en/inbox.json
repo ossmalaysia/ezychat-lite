@@ -451,6 +451,7 @@
       "sticker": "sticker",
       "contact": "contact",
       "hidden_code": "one-time code",
+      "poll": "poll",
       "system": "system"
     },
     "preview": "Image preview",
@@ -1016,6 +1017,13 @@
         "changed": "The agent changed after it was created. Change or delete it on its page.",
         "inUse": "The agent is on, or has chats or scheduled tasks. Turn it off on its page first, or change it there."
       }
+    },
+    "poll": {
+      "notSent": "Nothing is sent until you press Send poll.",
+      "sent": "Poll sent.",
+      "openChat": "Open the chat",
+      "row": "Polls",
+      "rowValue": "Can send WhatsApp polls"
     }
   },
   "safety": {
@@ -1488,5 +1496,28 @@
     "limitsNote": "The file limits of the chat's WhatsApp number apply when you send.",
     "cancel": "Cancel",
     "failed": "The share did not reach EzyChat. Please share it again."
+  },
+  "poll": {
+    "poll": "Poll",
+    "create": "Create poll",
+    "createHint": "A sent poll cannot be changed. Votes show in this chat.",
+    "question": "Question",
+    "questionPlaceholder": "Ask a question",
+    "answers": "Answers",
+    "answer": "Answer {{number}}",
+    "sameAnswer": "This answer is already in the list.",
+    "multiple": "Allow several answers",
+    "multipleHint": "Each person can choose more than one.",
+    "send": "Send poll",
+    "selectOne": "Select one",
+    "selectMany": "Select one or more",
+    "votes_one": "{{count}} vote",
+    "votes_other": "{{count}} votes",
+    "viewVotes": "View votes",
+    "noVotes": "No votes yet",
+    "votesTitle": "Poll votes",
+    "thisNumber": "You (this number)",
+    "someone": "Someone",
+    "noAnswers": "Open WhatsApp to see the answers."
   }
 }

@@ -148,7 +148,7 @@ export function createMessageFilePort(
       )
         throw new ToolError(`No message found for ${messageId}.`);
       if (r.deleted_at != null) throw new ToolError('This message was deleted; its file is gone.');
-      if (r.type === 'text' || r.type === 'hidden_code' || r.type === 'system')
+      if (r.type === 'text' || r.type === 'poll' || r.type === 'hidden_code' || r.type === 'system')
         throw new ToolError('This message has no file.');
 
       const refused = safetyRefusal(r.id);

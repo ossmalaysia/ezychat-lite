@@ -23,7 +23,7 @@ const IdParams = z.object({ id: z.coerce.number().int().positive() });
  * AI assistant (MCP) access settings and personal access tokens. Cookie session only: a token never
  * authenticates /api, so a token can never create, list or revoke tokens. The settings change is for
  * admins, and so is creating a personal access token. A team member's assistants connect only through
- * the app sign-in (design docs/features/mcp-for-members/design.md); the member lists, changes (Can
+ * the app sign-in (design docs/mcp-for-members.md); the member lists, changes (Can
  * send) and revokes only their own connected apps here.
  */
 export default async function integrationsRoutes(app: FastifyInstance, ctx: AppContext) {

@@ -1,4 +1,4 @@
-import type { Message } from '@ezychat/shared';
+import { pollText, type Message } from '@ezychat/shared';
 
 /** How long an answer waits for the voice notes of its batch to be transcribed. */
 export const AI_VOICE_WAIT_MS = 30_000;
@@ -28,9 +28,12 @@ export const FORWARDED_PREFIX = '[forwarded]';
 /**
  * One conversation line for the model. Transcripts are customer data like any text. A customer's
  * forwarded message starts with `[forwarded] `, so the agent does not read it as their own words.
+ * A poll reads with its votes now; in a `group` voters are named as in the chat, never by number.
  */
-export function conversationLine(message: Message): string {
-  const line = messageLine(message);
+export function conversationLine(message: Message, group = false): string {
+  const line = message.poll
+    ? pollText((message.body ?? '').slice(0, LINE_CHARACTERS), message.poll, group)
+    : messageLine(message);
   return message.forwarded && !message.fromMe ? `${FORWARDED_PREFIX} ${line}` : line;
 }
 

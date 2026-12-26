@@ -7,6 +7,7 @@ import {
   MessageListQuery,
   SendMediaFields,
   SendReactionBody,
+  SendPollBody,
   SendTextBody,
   type ForwardMessageResponse,
   type Message,
@@ -64,6 +65,13 @@ export default async function messagesRoutes(app: FastifyInstance, ctx: AppConte
       ? null
       : (ctx.services.liveTranslate?.prepareSend(req.user!, jid, body) ?? null);
     const msg = messages.sendText(jid, body, req.user!.id, onStored ? { onStored } : undefined);
+    return reply.status(201).send(msg);
+  });
+
+  // A WhatsApp poll (docs/polls.md): 409 polls_unsupported on a connection without polls.
+  app.post('/chats/:jid/polls', async (req, reply) => {
+    const jid = chatJidParam(ctx, req);
+    const msg = messages.sendPoll(jid, parse(SendPollBody, req.body), req.user!.id);
     return reply.status(201).send(msg);
   });
 

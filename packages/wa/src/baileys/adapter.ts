@@ -48,6 +48,7 @@ import {
   type WaMessageStatusUpdate,
   type WaParticipantResult,
   type WaMessageTarget,
+  type WaPollSend,
   type WaReactionTarget,
   type WaSendFile,
   type WaSendOptions,
@@ -64,6 +65,7 @@ import { decodeMediaRef } from './media-ref.js';
 import { jidType, mapStoredReactions, mapWAMessage, mapWAReaction, toMs } from './mapping.js';
 import { quotedForChat, quotedFromRef } from './quoted.js';
 import { mapWAProtocol } from './protocol.js';
+import { decodePollRef, encodePollRef, mapPollVote, mapStoredPollVotes } from './poll.js';
 import { mapWASecretEdit } from './secret-edit.js';
 import { contactAliasPair, normalizeContactJid } from './contact-aliases.js';
 import { checkedNumberJid } from './number-check.js';
@@ -162,6 +164,8 @@ export function mediaContent(file: WaSendFile, opts?: WaSendOptions): AnyMessage
 }
 
 const RAW_CACHE_MAX = 2000;
+/** Votes kept while their poll has not arrived yet. */
+export const POLL_WAIT_MAX = 200;
 /** How long an edit or delete this adapter sent waits for WhatsApp's echo of it. */
 const OWN_CHANGE_TTL_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -293,6 +297,9 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   private announcedVersion = 'bundled';
   /** The same version as a triple; undefined = Baileys' bundled one. */
   private announcedTriple: [number, number, number] | undefined;
+  private readonly loadPollRef: WaAdapterOptions['loadPollRef'];
+  /** Votes that arrived before their poll (offline delivery order), oldest first; at most POLL_WAIT_MAX. */
+  private readonly earlyVotes: Array<{ m: WAMessage; targetId: string }> = [];
   private readonly onWaVersionAccepted: WaAdapterOptions['onWaVersionAccepted'];
   private reconnectTimer: NodeJS.Timeout | null = null;
   /** Ends a connect attempt that neither opens nor offers a QR code (CONNECT_ATTEMPT_TIMEOUT_MS). */
@@ -328,6 +335,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     this.historyDaysOpt = opts.historyDays;
     this.logger = opts.logger ?? pino({ level: 'silent' });
     this.onWaVersionAccepted = opts.onWaVersionAccepted;
+    this.loadPollRef = opts.loadPollRef;
     waVersion.seed(opts.initialWaVersion);
   }
 
@@ -892,6 +900,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
       this.emitTyped('reaction', reaction, { source });
       return;
     }
+    if (this.ingestPollVote(m, source)) return;
     // A current phone sends a customer's edit encrypted with the original message's secret; the
     // original is in the raw cache (an edit is allowed for 15 minutes). Decrypted, it takes the same
     // path as a protocol edit below; a failure is logged by kind only (never text or ids).
@@ -925,6 +934,40 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     }
     if (source === 'history' && mapped.timestamp < this.historyCutoff()) return;
     this.emitTyped('message', mapped, { source });
+    if (mapped.type !== 'poll') return;
+    // History keeps a poll's votes on the poll itself; votes that came first are read now.
+    if (source === 'history')
+      for (const vote of mapStoredPollVotes(m)) this.emitTyped('pollVote', vote, { source });
+    const waiting = this.earlyVotes.filter((v) => v.targetId === id);
+    for (const v of waiting) {
+      this.earlyVotes.splice(this.earlyVotes.indexOf(v), 1);
+      this.ingestPollVote(v.m, source);
+    }
+  }
+
+  /** True when the message is a poll vote: read and reported, or logged by kind only (never ids or names). */
+  private ingestPollVote(m: WAMessage, source: 'live' | 'history'): boolean {
+    const user = this.sock?.user;
+    const result = mapPollVote(
+      m,
+      (pollId) => {
+        const raw = this.raw.get(pollId);
+        return (raw && encodePollRef(raw)) || this.loadPollRef?.(pollId);
+      },
+      [user?.id, user?.lid],
+    );
+    if (!result) return false;
+    if ('vote' in result) {
+      if (source === 'live' || result.vote.timestamp >= this.historyCutoff())
+        this.emitTyped('pollVote', result.vote, { source });
+      return true;
+    }
+    if (result.failure === 'no_poll') {
+      this.earlyVotes.push({ m, targetId: result.targetId });
+      if (this.earlyVotes.length > POLL_WAIT_MAX) this.earlyVotes.shift();
+    }
+    this.logger.info({ reason: result.failure, source }, 'wa poll vote not read');
+    return true;
   }
 
   /**
@@ -1175,6 +1218,28 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
     return this.send(chatJid, mediaContent(file, opts), opts, true, {
       mediaUploadTimeoutMs: MEDIA_UPLOAD_TIMEOUT_MS,
     });
+  }
+
+  async sendPoll(chatJid: string, poll: WaPollSend, opts?: WaSendOptions): Promise<SendResult> {
+    // Sent again under its own id: the same secret, so votes on the first copy still open.
+    const ref = opts?.messageId ? this.loadPollRef?.(opts.messageId) : null;
+    const secret = ref ? decodePollRef(ref)?.secret : undefined;
+    const sent = await this.send(
+      chatJid,
+      {
+        poll: {
+          name: poll.question,
+          values: [...poll.options],
+          // 0 = any number of answers, as WhatsApp's own "Allow multiple answers".
+          selectableCount: poll.multiple ? 0 : 1,
+          ...(secret ? { messageSecret: secret } : {}),
+        },
+      },
+      opts,
+    );
+    const raw = this.raw.get(sent.id);
+    const pollRef = raw ? encodePollRef(raw) : null;
+    return pollRef ? { ...sent, pollRef } : sent;
   }
 
   /** The key WhatsApp matches a message by; the cached key carries the group author as delivered. */

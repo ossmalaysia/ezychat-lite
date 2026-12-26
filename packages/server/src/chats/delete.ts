@@ -20,6 +20,8 @@ import { waJidOf, type ChatColumns } from './repo.js';
 /** Tables holding rows of the chat's messages (`message_id` = a stored message key). */
 export const MESSAGE_TABLES = [
   'message_reactions',
+  'message_polls',
+  'message_poll_votes',
   'message_edits',
   'media_refs',
   'media_thumbs',

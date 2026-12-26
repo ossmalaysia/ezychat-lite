@@ -128,7 +128,8 @@ export default async function askEzyRoutes(app: FastifyInstance, ctx: AppContext
     id: z.string().min(1).max(64),
     action: z.enum(['apply', 'discard', 'undo']),
   });
-  app.post('/ask-ezy/changes/:id/:action', { preHandler: requireAdmin(ctx) }, async (req) => {
+  // Admins, and a member for the poll card Ezy made for them (checked in `act`).
+  app.post('/ask-ezy/changes/:id/:action', { preHandler: requireUser(ctx) }, async (req) => {
     const { id, action } = parse(ChangeParams, req.params);
     const user = req.user!;
     const ip = clientIp(req);

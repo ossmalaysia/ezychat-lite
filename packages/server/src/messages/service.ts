@@ -15,6 +15,7 @@ import type {
   MessageTemplate,
   MessageType,
   ForwardMessageBody,
+  SendPollBody,
   SendTemplateBody,
   SendTextBody,
 } from '@ezychat/shared';
@@ -24,6 +25,7 @@ import type {
   WaMessageEdit,
   WaMessageRevoke,
   WaMessageStatusUpdate,
+  WaPollVote,
   WaQuotedRef,
   WaReaction,
   WaSendFile,
@@ -53,6 +55,7 @@ import { DownloadLimiter } from './download-limiter.js';
 import { PREVIEW_TIMEOUT_MS, makeImagePreview } from './image-preview.js';
 import { PREVIEW_MAX_FILE_BYTES, isJpeg } from './image-preview-scale.js';
 import { createMentionPresenter, outgoingMentions } from './mentions.js';
+import { createPollPresenter, pollVoteRow } from './polls.js';
 import { OWN_REACTOR, createReactionPresenter, reactionRow } from './reactions.js';
 import { VOICE_NOTE_MAX_SECONDS, voiceNoteSeconds, voiceNoteWaveform } from './voice-note.js';
 import { TemplateCatalog, fillTemplate, templatesUnsupported } from './templates.js';
@@ -176,6 +179,18 @@ export interface MessageService {
     },
   ): Message;
   /**
+   * Sends a WhatsApp poll as a normal message of the chat (same claim, queue and refusals as
+   * `sendText`). 409 `polls_unsupported` when the connection has none (WhatsApp Business API).
+   */
+  sendPoll(
+    jid: string,
+    body: SendPollBody,
+    userId: number,
+    opts?: { viaTokenId?: number; scheduledTaskId?: number },
+  ): Message;
+  /** The polls of a chat with their votes now, newest first (one by `messageId`). */
+  listPolls(jid: string, q: { messageId?: string; limit: number }): Message[];
+  /**
    * Sends an approved template (also outside the reply window): the stored message is the filled
    * body with the template's name and language, sent through the queue in order. 409
    * `templates_unsupported`, 400 `template_not_found` / `template_not_sendable` / `template_params`,
@@ -242,6 +257,11 @@ export interface MessageService {
    * it. Emits `message:reactions` when a stored message's reactions changed. Never notifies.
    */
   applyReaction(r: WaReaction, source: 'live' | 'history', inboxId?: number): void;
+  /**
+   * One person's current choice in a poll, delivered through `inboxId`: kept until the poll arrives
+   * when it is not stored yet. Emits `message:poll`. Never notifies and never starts an AI turn.
+   */
+  applyPollVote(v: WaPollVote, source: 'live' | 'history', inboxId?: number): void;
   /**
    * `userId` reacts to a stored message as the linked number (`emoji` '' removes the reaction),
    * straight away, never queued: a late reaction confuses. Same refusals as a reply (removed inbox,
@@ -363,6 +383,7 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
   const log = ctx.log.child({ mod: 'messages' });
   const withMentionNames = createMentionPresenter(ctx, log);
   const reactions = createReactionPresenter(ctx);
+  const polls = createPollPresenter(ctx);
   const changeRepo = new MessageChangeRepo(ctx.db);
 
   /**
@@ -443,7 +464,9 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
         rows.map((row) => rowToMessage(withMediaSize(row))),
       ),
     );
-    const presented = reactions.attach(ctx.services.customers?.withSenderProfiles(list) ?? list);
+    const presented = polls.attach(
+      reactions.attach(ctx.services.customers?.withSenderProfiles(list) ?? list),
+    );
     const edits = changeRepo.editCounts(
       rows.filter((r) => r.edited_at != null && r.deleted_at == null).map((r) => r.id),
     );
@@ -629,6 +652,10 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
         if (!wa.sendTemplate || !job.template) throw new Error('templates_unsupported');
         return wa.sendTemplate(job.targetJid, job.template);
       }
+      if (job.kind === 'poll') {
+        if (!wa.sendPoll || !job.poll) throw new Error('polls_unsupported');
+        return wa.sendPoll(job.targetJid, job.poll, withResend(replyOptions(job.quotedId)));
+      }
       const path = media.abs(job.mediaPath!);
       // Read only when an adapter asks for the bytes: one that streams `path` never loads a large file.
       let bytes: Buffer | null = null;
@@ -676,6 +703,8 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
           if (repo.exists(waId)) repo.delete(waId);
           repo.rename(job.localId, waId);
         }
+        // what opens this poll's votes, also after a restart
+        if (r.pollRef) polls.repo.setRef(waId, r.pollRef);
         const early = earlyStatus.get(waId);
         earlyStatus.delete(waId);
         // A retry under the same WhatsApp id keeps its row, so receipts may already have moved it on.
@@ -833,6 +862,20 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
         ...base,
         kind: 'template',
         template: { name: r.template_name, language: r.template_language ?? '', params },
+      };
+    }
+    if (r.type === 'poll') {
+      const poll = polls.repo.get(r.id);
+      return {
+        ...base,
+        kind: 'poll',
+        poll: {
+          question: r.body ?? '',
+          options: poll
+            ? (JSON.parse(poll.options) as Array<{ name: string }>).map((o) => o.name)
+            : [],
+          multiple: poll?.selectable !== 1,
+        },
       };
     }
     if (r.media_path) {
@@ -1060,7 +1103,7 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
   const doRedownload = async (id: string): Promise<Message> => {
     const r = repo.get(id);
     if (!r || r.deleted_at != null || r.hidden_at != null) throw errors.notFound('Message');
-    if (r.type === 'text' || r.type === 'hidden_code' || r.type === 'system')
+    if (['text', 'poll', 'hidden_code', 'system'].includes(r.type))
       throw errors.validation('Message has no media');
     let buf: Buffer | null = null;
     try {
@@ -1418,6 +1461,7 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
           m.forwardingScore && m.forwardingScore > 0 ? Math.floor(m.forwardingScore) : null,
       };
       if (!repo.insert(row)) return null; // concurrent duplicate
+      if (m.poll) polls.repo.save(id, m.poll);
       if (m.media?.ref) repo.setMediaRef(id, m.media.ref);
       if (m.media?.thumbnail) repo.setMediaThumb(id, m.media.thumbnail);
 
@@ -1503,7 +1547,8 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
           senderWaJid: isGroup ? m.senderJid : chatWaJid,
           group: isGroup,
           live: source === 'live',
-          text: m.body,
+          // A poll's answers can hold a link as well as its question.
+          text: m.poll ? [m.body, ...m.poll.options.map((o) => o.name)].join('\n') : m.body,
           file: m.media
             ? { name: m.media.fileName, mime: m.media.mime, rel: mediaRel, bytes: mediaBytes }
             : null,
@@ -1579,6 +1624,57 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
           mentioned_jids: mentions.length ? JSON.stringify(mentions) : '[]',
         },
         opts?.onStored,
+      );
+    },
+
+    sendPoll(jid, body, userId, opts) {
+      const existing = repo.byClientId(body.clientId);
+      if (existing) return present(existing);
+      requireSendable(jid);
+      const wa = connections.adapter(inboxOfKey(jid));
+      if (!wa.sendPoll || capabilitiesOf(wa).polls !== true)
+        throw new HttpError(409, 'polls_unsupported', 'This WhatsApp connection cannot send polls');
+      if (chatNumberMoved(jid)) throw errors.conflict(MOVED_NUMBER_MESSAGE);
+      requireWindow(jid);
+      const quotedId = checkQuote(jid, body.quotedId);
+      const t = now();
+      if (opts?.scheduledTaskId === undefined) claimOnReply(jid, userId, t);
+      return insertOutgoing(
+        {
+          id: `local-${body.clientId}`,
+          chat_jid: jid,
+          sender_jid: ownJidOf(jid),
+          sender_name: null,
+          from_me: 1,
+          sent_by_user_id: userId,
+          type: 'poll',
+          body: body.question,
+          media_path: null,
+          media_mime: null,
+          media_name: null,
+          media_status: 'none',
+          quoted_id: quotedId,
+          status: 'pending',
+          error: null,
+          timestamp: t,
+          created_at: t,
+          client_id: body.clientId,
+          wa_remote_jid: replyTarget(jid),
+          sent_via_token_id: opts?.viaTokenId ?? null,
+          scheduled_task_id: opts?.scheduledTaskId ?? null,
+        },
+        (id) => polls.repo.saveOutgoing(id, body.options, body.multiple),
+      );
+    },
+
+    listPolls(jid, { messageId, limit }) {
+      return presentAll(
+        ctx.db
+          .prepare(
+            `SELECT * FROM messages WHERE chat_jid = ? AND type = 'poll' AND deleted_at IS NULL
+             AND hidden_at IS NULL AND (? IS NULL OR id = ?) ORDER BY timestamp DESC, id DESC LIMIT ?`,
+          )
+          .all(jid, messageId ?? null, messageId ?? null, limit) as MessageRow[],
       );
     },
 
@@ -1741,7 +1837,8 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
         // WhatsApp already took it (ERROR ack, row carries the WhatsApp id). Re-send under that same id
         // (jobFromRow sets resendId): phones that already have it ignore the copy, so a group that mostly
         // received it never sees it twice. The row keeps its id; pendingLocal() restores it after a restart.
-        if (r.type !== 'text' && !r.media_path)
+        const whole = r.type === 'poll' ? polls.repo.get(r.id) : r.media_path;
+        if (r.type !== 'text' && !whole)
           throw errors.conflict('This message can no longer be re-sent');
         if (r.type === 'text' && !r.body)
           throw errors.conflict('This message can no longer be re-sent');
@@ -1797,6 +1894,27 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
         messageId,
         reactions: reactions.forMessage(messageId, target.chat_jid),
       });
+    },
+
+    applyPollVote(v, source, inboxId = PRIMARY_INBOX_ID) {
+      const aliases = getAliases(ctx);
+      const learnedFrom = source === 'history' ? 'history' : 'message';
+      if (v.chatJid.endsWith('@g.us')) {
+        if (v.senderJid && v.senderJidAlt)
+          aliases.learn({ jid: v.senderJid, alias: v.senderJidAlt }, learnedFrom);
+      } else if (v.chatJidAlt) {
+        aliases.learn({ jid: v.chatJid, alias: v.chatJidAlt }, learnedFrom);
+      }
+      if (source === 'history' && deletedHistory(inboxId, changeChat(v.chatJid, inboxId), v))
+        return;
+      const messageId = messageKey(inboxId, v.targetId);
+      const row = pollVoteRow(v, messageId, aliases);
+      if (!row || !polls.repo.vote(row)) return;
+      const target = repo.get(messageId);
+      // Not stored yet, or deleted: nothing to show now (present() shows waiting votes later).
+      if (!target || target.deleted_at != null) return;
+      const poll = polls.forMessage(messageId, target.chat_jid);
+      if (poll) ctx.bus.emit('message:poll', { chatJid: target.chat_jid, messageId, poll });
     },
 
     async sendReaction(messageId, emoji, userId) {
@@ -1856,7 +1974,7 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
       const r = repo.get(id);
       if (!r) throw errors.notFound('Message');
       requireOwnChange(r, user, 'edited');
-      if (r.template_name || (r.type !== 'text' && !r.body))
+      if (r.template_name || r.type === 'poll' || (r.type !== 'text' && !r.body))
         throw errors.validation('Only text messages and captions can be edited');
       if (r.id.startsWith('local-'))
         throw errors.conflict('This message is still being sent; try again in a moment');

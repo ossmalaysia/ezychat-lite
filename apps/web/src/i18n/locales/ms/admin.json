@@ -1477,6 +1477,17 @@
       "offHint": "{{name}} tidak menambah ayat semakan. Apabila pelanggan hanya berterima kasih, {{name}} memberi reaksi 👍 dan menutup chat; pasukan anda menutup chat yang lain.",
       "saveFailed": "Tidak dapat disimpan. Cuba lagi."
     },
+    "polls": {
+      "title": "Undian",
+      "description": "{{name}} boleh bertanya dengan undian WhatsApp dan membaca undi mereka.",
+      "switch": "Hantar undian",
+      "onHint": "{{name}} menghantar undian apabila arahannya berkata begitu. Undi tidak memulakan balasan.",
+      "offHint": "{{name}} tidak menghantar undian.",
+      "unavailable": "Nombor WhatsApp Business API tiada undian.",
+      "exampleLabel": "Contoh untuk arahan:",
+      "example": "“Apabila ketua syif bertanya siapa boleh bekerja, tanya kumpulan dengan undian: Ya, Tidak, Separuh hari.”",
+      "saveFailed": "Tidak dapat disimpan. Cuba lagi."
+    },
     "dream": {
       "title": "Mod mimpi",
       "description": "Setiap malam, {{name}} membaca sembang hari itu dan belajar daripada balasan pasukan anda selepas mereka mengambil alih sembang. Tiada apa-apa dihantar kepada pelanggan.",

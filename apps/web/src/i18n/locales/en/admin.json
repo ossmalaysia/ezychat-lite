@@ -1490,6 +1490,17 @@
       "offHint": "{{name}} adds no check-in line. When the customer only says thanks, {{name}} reacts 👍 and closes the chat; your team closes the others.",
       "saveFailed": "Couldn't save. Try again."
     },
+    "polls": {
+      "title": "Polls",
+      "description": "{{name}} can ask people with a WhatsApp poll and read their votes.",
+      "switch": "Send polls",
+      "onHint": "{{name}} sends a poll when its instructions say so. Votes don't start a reply.",
+      "offHint": "{{name}} sends no polls.",
+      "unavailable": "WhatsApp Business API numbers have no polls.",
+      "exampleLabel": "Example for the instructions:",
+      "example": "“When the shift lead asks who can work, ask the group with a poll: Yes, No, Half day.”",
+      "saveFailed": "Couldn't save. Try again."
+    },
     "dream": {
       "title": "Dream mode",
       "description": "Each night, {{name}} reads the day's chats and learns from the replies your team wrote after taking a chat over. Nothing is sent to customers.",

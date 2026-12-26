@@ -163,6 +163,7 @@ describe('Ask Ezy', () => {
         'get_messages',
         'get_stats',
         'list_chats',
+        'propose_poll',
       ]);
       await exec(tools, 'get_stats', { days: 7 });
       await exec(tools, 'list_chats', { limit: 5 });

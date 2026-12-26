@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Banner } from '@/components/app';
 import { cn } from '@/lib/utils';
 import type { BlockContext, ChangeState } from './AskEzyBlocks';
+import { Row } from './AskEzySetupBlocks';
 
 type GroupAgentCard = Extract<AskBlock, { type: 'group_agent_proposal' }>;
 
@@ -17,15 +18,6 @@ type GroupAgentCard = Extract<AskBlock, { type: 'group_agent_proposal' }>;
  * rules and Business context texts, the number and the group. Nothing is saved until Apply, and Apply creates the
  * agent switched off: the card never turns it on.
  */
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
-    </>
-  );
-}
 
 /** A long text of the admin, shown as written: the first lines, then Show more. */
 function LongText({ text, label }: { text: string; label: string }) {
@@ -171,6 +163,8 @@ export function GroupAgentProposalBlock({
           {block.listen ? t('askEzy.groupAgent.listenOn') : t('askEzy.groupAgent.listenOff')}
         </Row>
         <Row label={t('askEzy.groupAgent.direct')}>{t('askEzy.groupAgent.directOff')}</Row>
+        {/* Apply also turns on the agent's Polls switch. */}
+        {block.polls && <Row label={t('askEzy.poll.row')}>{t('askEzy.poll.rowValue')}</Row>}
       </dl>
 
       {!applied && (

@@ -448,6 +448,7 @@
       "sticker": "pelekat",
       "contact": "kenalan",
       "hidden_code": "kod sekali guna",
+      "poll": "undian",
       "system": "sistem"
     },
     "preview": "Pratonton imej",
@@ -1012,6 +1013,13 @@
         "changed": "Ejen ini telah berubah selepas dicipta. Ubah atau padamnya di halamannya.",
         "inUse": "Ejen ini hidup, atau mempunyai chat atau tugas berjadual. Matikannya di halamannya dahulu, atau ubah di sana."
       }
+    },
+    "poll": {
+      "notSent": "Tiada apa-apa dihantar sehingga anda menekan Hantar undian.",
+      "sent": "Undian dihantar.",
+      "openChat": "Buka sembang",
+      "row": "Undian",
+      "rowValue": "Boleh menghantar undian WhatsApp"
     }
   },
   "safety": {
@@ -1481,5 +1489,28 @@
     "limitsNote": "Had fail nombor WhatsApp sembang itu digunakan semasa anda menghantar.",
     "cancel": "Batal",
     "failed": "Perkongsian tidak sampai ke EzyChat. Sila kongsi sekali lagi."
+  },
+  "poll": {
+    "poll": "Undian",
+    "create": "Cipta undian",
+    "createHint": "Undian yang dihantar tidak boleh diubah. Undi dipaparkan dalam sembang ini.",
+    "question": "Soalan",
+    "questionPlaceholder": "Tanya soalan",
+    "answers": "Jawapan",
+    "answer": "Jawapan {{number}}",
+    "sameAnswer": "Jawapan ini sudah ada dalam senarai.",
+    "multiple": "Benarkan beberapa jawapan",
+    "multipleHint": "Setiap orang boleh memilih lebih daripada satu.",
+    "send": "Hantar undian",
+    "selectOne": "Pilih satu",
+    "selectMany": "Pilih satu atau lebih",
+    "votes_one": "{{count}} undi",
+    "votes_other": "{{count}} undi",
+    "viewVotes": "Lihat undi",
+    "noVotes": "Belum ada undi",
+    "votesTitle": "Undi",
+    "thisNumber": "Anda (nombor ini)",
+    "someone": "Seseorang",
+    "noAnswers": "Buka WhatsApp untuk melihat jawapan."
   }
 }

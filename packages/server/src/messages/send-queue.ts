@@ -1,4 +1,4 @@
-import type { SendResult, WaTemplateSend } from '@ezychat/wa';
+import type { SendResult, WaPollSend, WaTemplateSend } from '@ezychat/wa';
 
 export interface SendJob {
   /** row id of the pending message (`local-<clientId>`) */
@@ -8,7 +8,7 @@ export interface SendJob {
   targetJid: string;
   /** epoch ms; jobs older than maxAgeMs are failed with 'expired' instead of being sent */
   createdAt: number;
-  kind: 'text' | 'media' | 'template';
+  kind: 'text' | 'media' | 'template' | 'poll';
   text?: string;
   quotedId?: string;
   /** text jobs in groups: the members the text tags (WhatsApp mentions) */
@@ -26,6 +26,8 @@ export interface SendJob {
   forwardingScore?: number;
   /** template jobs: the approved template and its body values */
   template?: WaTemplateSend;
+  /** poll jobs: the question and its answers */
+  poll?: WaPollSend;
   /**
    * Retry of a message WhatsApp already took (row keeps its WhatsApp id): send it again under that
    * same WhatsApp id, so phones that already have it never show a second copy.

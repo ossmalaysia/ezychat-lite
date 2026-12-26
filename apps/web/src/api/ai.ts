@@ -251,6 +251,23 @@ export function useSetResolutionCheck(agentId: number) {
   });
 }
 
+/** The agent's "Send polls" switch; saves at once. */
+export function useSetAgentPolls(agentId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      api(`/ai/agents/${agentId}/polls`, {
+        method: 'PUT',
+        body: { enabled },
+        schema: AiAgentStatus,
+      }),
+    onSuccess: (saved) => {
+      qc.setQueryData(aiAgentKey(agentId), saved);
+      void qc.invalidateQueries({ queryKey: aiAgentsKey });
+    },
+  });
+}
+
 /** One Business context item of an agent with its text (full for text, a preview for files). */
 export function useAiAgentDocument(agentId: number, id: number | null) {
   return useQuery({

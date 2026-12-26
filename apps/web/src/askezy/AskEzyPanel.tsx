@@ -98,6 +98,10 @@ function answerForHistory(answer: AskAnswer, changes: Record<string, ChangeState
       lines.push(
         `[Scheduled task card "${b.name}" for ${b.agent} to ${b.chatName ?? 'Chat'}${b.chatEnding ? ` (…${b.chatEnding})` : ''} at ${b.time} ${b.dayRule}, ${status}]`,
       );
+    if (b.type === 'poll_proposal')
+      lines.push(
+        `[Poll card "${b.question}" (${b.options.join(' | ')}) to ${b.chatName ?? 'Chat'}, ${status === 'applied' ? 'sent' : status}]`,
+      );
   }
   return lines.join('\n').slice(0, 4000);
 }
@@ -222,6 +226,7 @@ function answerAsText(answer: AskAnswer): string {
     if (b.type === 'question') lines.push(b.text, ...b.choices.map((c) => `- ${c}`));
     if (b.type === 'group_agent_proposal')
       lines.push(`${b.name}: ${b.groupName} (${b.inboxName})`, b.instructions);
+    if (b.type === 'poll_proposal') lines.push(b.question, ...b.options.map((o) => `- ${o}`));
   }
   return lines.join('\n');
 }
@@ -460,7 +465,8 @@ export function AskEzyPanel() {
           (b.type === 'change' ||
             b.type === 'agent_proposal' ||
             b.type === 'task_proposal' ||
-            b.type === 'group_agent_proposal') &&
+            b.type === 'group_agent_proposal' ||
+            b.type === 'poll_proposal') &&
           (changes[b.id]?.status ?? b.status) !== 'discarded',
       ),
   );
@@ -1020,7 +1026,8 @@ function AnswerView({
     if (
       b.type === 'agent_proposal' ||
       b.type === 'task_proposal' ||
-      b.type === 'group_agent_proposal'
+      b.type === 'group_agent_proposal' ||
+      b.type === 'poll_proposal'
     )
       saved.set(b.id, b.status);
   const stateOf = (id: string): ChangeState =>

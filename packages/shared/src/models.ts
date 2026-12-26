@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MessageScheduledTask } from './scheduled-tasks.js';
+import { MessagePoll } from './polls.js';
 import { MessageSafety } from './safety.js';
 import { TypedRecordValue } from './live-translate.js';
 import {
@@ -167,6 +168,8 @@ export const MessageSchema = z.object({
   senderProfile: z.object({ chatJid: z.string(), name: z.string() }).nullable().optional(),
   /** Emoji reactions, oldest first; empty when nobody reacted. */
   reactions: z.array(MessageReactionSchema).default([]),
+  /** `type: 'poll'`: the answers and who chose them now (`body` is the question). */
+  poll: MessagePoll.nullable().optional(),
   /** WhatsApp Safety's finding on this inbound message; absent or null when nothing was found. */
   safety: MessageSafety.nullable().optional(),
   /** epoch ms of the last edit (body is the edited text); absent/null = never edited. */

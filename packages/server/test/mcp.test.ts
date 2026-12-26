@@ -199,6 +199,7 @@ describe('protocol and tools', () => {
       'get_message_file',
       'get_messages',
       'get_new_messages',
+      'get_poll_results',
       'get_stats',
       'list_ai_agents',
       'list_chats',

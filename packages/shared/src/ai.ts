@@ -263,6 +263,10 @@ export const AiAgentSummary = z.object({
   resolutionCheck: z.boolean().optional(),
   /** The agent answers direct chats (at most one agent per number does). Older servers: true. */
   answerDirect: z.boolean().default(true),
+  /** "Polls": the agent may send WhatsApp polls when its instructions ask for one. Missing = off. */
+  sendPolls: z.boolean().optional(),
+  /** The agent's number can send polls (a linked phone; not WhatsApp Business API). Missing = no. */
+  pollsAvailable: z.boolean().optional(),
   /** WhatsApp groups switched on for this agent. Older servers: 0. */
   groupCount: z.number().int().nonnegative().default(0),
 });
@@ -283,6 +287,9 @@ export type AiAgentBody = z.infer<typeof AiAgentBody>;
 /** `PUT /api/ai/agents/:agentId/resolution-check`: the "Ask if the question is answered" switch. */
 export const AiResolutionCheckBody = z.strictObject({ enabled: z.boolean() });
 export type AiResolutionCheckBody = z.infer<typeof AiResolutionCheckBody>;
+/** `PUT /api/ai/agents/:agentId/polls`: the "Polls" switch. */
+export const AiAgentPollsBody = z.strictObject({ enabled: z.boolean() });
+export type AiAgentPollsBody = z.infer<typeof AiAgentPollsBody>;
 /** `GET /api/ai/agents/:agentId`: the agent, its effective settings and its items. */
 export const AiAgentStatus = z.object({
   agent: AiAgentSummary,

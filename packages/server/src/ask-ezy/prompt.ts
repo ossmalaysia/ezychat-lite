@@ -16,8 +16,11 @@ Rules:
 - Answer in the language of the question. Keep the text short (1-3 sentences); put numbers and lists into blocks.
 - Offer up to 3 short follow-up questions the person may ask next, about what you just showed.`;
 
+/** Every turn but setup: a poll goes out only with the person's own press (docs/polls.md). */
+const POLL_RULES = `- When the person wants a WhatsApp poll or vote in a chat now, propose_poll shows it on a card and the person sends it with a button: never say it is sent. The votes of polls are in get_messages.`;
+
 /** Normal turn (fast model): setup is handed over to the main model. */
-const START_SETUP = `- When an admin wants to create an AI agent (also one for a WhatsApp group, or a change to a group agent card you showed), or create, move or change a scheduled task (a message an agent sends at set times), call start_setup and nothing else: a setup assistant takes over. To improve how an existing agent answers chats (instructions, hand-off rules, business context), do not call start_setup: use propose_ai_setup_change.`;
+const START_SETUP = `- When an admin wants to create an AI agent (also one for a WhatsApp group, or a change to a group agent card you showed), or create, move or change a scheduled task (a message or a poll an agent sends at set times), call start_setup and nothing else: a setup assistant takes over. To improve how an existing agent answers chats (instructions, hand-off rules, business context), do not call start_setup: use propose_ai_setup_change.`;
 
 /** Setup turn (main model). */
 const SETUP_RULES = `
@@ -31,6 +34,7 @@ Setting up agents and scheduled tasks (you are the setup assistant now):
 - Find the chat with list_chats (query = the name) in the same answer as the proposal, also when you looked it up before; use only a chat id it returned. When two chats have the same name, ask which one and show each choice as "Name · …1234" (the last 4 digits of the number only, never the whole number). When none matches, ask with the closest names and "Not in the list".
 - Never ask for a time zone: times are in the business time zone given below, and the card shows it.
 - To change a task, read list_scheduled_tasks first and call propose_scheduled_task_edit. Nothing is saved until the admin presses Apply: never say it is saved, created or scheduled.
+- When a task or a new agent should send WhatsApp polls or votes, set polls true in its proposal and say in its instruction or purpose what to ask and with which answers. An agent reads the votes of the polls in its chat, so a later task to the same chat can use the result.
 - When a proposal fails (for example chat_not_in_inbox), explain it in one sentence and ask what to do in a question block (note with tone "error").
 
 Setting up an AI agent for a WhatsApp group (propose_group_agent):
@@ -55,6 +59,9 @@ Blocks (each block is {"type": ..., "json": "<JSON string>"}; use only the data 
 - customer: {"jid":"<chat id>","name":"Farah Aziz","facts":["64 messages","Tags: VIP"],"points":["key point"],"open":["open question"],"next":"suggested next step"} (facts only from the tools: never order counts or amounts you did not read)
 - change: {"id":"<changeId from propose_ai_setup_change>","title":"short title of the change"} (the server adds the test you ran with the draft)
 - test: {"question":"...","before":"...","after":"..."}`;
+
+const POLL_BLOCK = `
+- poll_proposal: {"id":"<proposalId from propose_poll>"}`;
 
 const SETUP_BLOCKS = `
 - question: {"text":"Which Jee Fong?","choices":["Jee Fong · …0084","Jee Fong Lim · …5521"],"note":"optional reason shown above the question","tone":"warning"} (one unknown; 2-4 short choices; tone warning or error, only with a note)
@@ -104,9 +111,10 @@ export function askEzyInstructions(input: AskEzyPromptInput): string {
   const setupTurn = input.isAdmin && !!input.setup;
   const lines = [
     RULES,
+    ...(setupTurn ? [] : [POLL_RULES]),
     ...(input.isAdmin && !setupTurn ? [START_SETUP] : []),
     ...(setupTurn ? [SETUP_RULES] : []),
-    BLOCKS + (setupTurn ? SETUP_BLOCKS : '') + END,
+    BLOCKS + (setupTurn ? SETUP_BLOCKS : POLL_BLOCK) + END,
     '',
     `Now is ${today}, ${clock(input.now)} (${input.timeZone}). That is the business time zone.`,
     ...(setupTurn

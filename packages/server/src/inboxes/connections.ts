@@ -9,7 +9,7 @@ import {
   type WaAdapterOptions,
 } from '@ezychat/wa';
 import type { Logger } from 'pino';
-import { PRIMARY_INBOX_ID, inboxOfKey } from './keys.js';
+import { PRIMARY_INBOX_ID, inboxOfKey, messageKey } from './keys.js';
 import { inboxAuthDir, type InboxRepo, type InboxRow } from './repo.js';
 
 /** Builds the WhatsApp adapter of one inbox. */
@@ -40,6 +40,8 @@ export function defaultAdapterFactory(opts: {
     saved(): [number, number, number] | undefined;
     accepted(version: [number, number, number]): void;
   };
+  /** What opens a stored poll's votes, by stored message key (messages/polls.ts). */
+  pollRef?: (messageId: string) => string | null;
 }): InboxAdapterFactory {
   return async (row) => {
     if (opts.fakeWa) {
@@ -55,6 +57,7 @@ export function defaultAdapterFactory(opts: {
       historyDays: opts.historyDays,
       initialWaVersion: opts.waVersion?.saved(),
       onWaVersionAccepted: opts.waVersion?.accepted,
+      loadPollRef: (pollId) => opts.pollRef?.(messageKey(row.id, pollId)) ?? null,
       logger:
         row.id === PRIMARY_INBOX_ID
           ? opts.log.child({ mod: 'wa' })

@@ -532,6 +532,40 @@ it.each(['message:reactions', 'message:updated'] as const)(
   },
 );
 
+it('puts a new vote into the poll of the open chat', async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const jid = '601@s.whatsapp.net';
+  const poll = (voters: { jid: string; name: string; fromMe: boolean }[]) => ({
+    multiple: false,
+    voters: voters.length,
+    options: [{ name: 'Yes', voters }],
+  });
+  qc.setQueryData(['messages', jid], {
+    pages: [
+      {
+        messages: [{ id: 'P1', chatJid: jid, clientId: null, type: 'poll', poll: poll([]) }],
+        nextBefore: null,
+      },
+    ],
+    pageParams: [null],
+  });
+  render(
+    <QueryClientProvider client={qc}>
+      <RealtimeProvider>
+        <span />
+      </RealtimeProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(socket.listeners.has('message:poll')).toBe(true));
+  const voted = poll([{ jid, name: 'Farah', fromMe: false }]);
+  act(() => socket.listeners.get('message:poll')!({ chatJid: jid, messageId: 'P1', poll: voted }));
+  const data = qc.getQueryData(['messages', jid]) as {
+    pages: { messages: { poll: unknown }[] }[];
+  };
+  expect(data.pages[0]!.messages[0]!.poll).toEqual(voted);
+  qc.clear();
+});
+
 it('refreshes a group AI state on a group line and when a teammate writes during a pause', async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const group = '120363000000000001@g.us';
