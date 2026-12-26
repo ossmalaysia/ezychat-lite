@@ -2,6 +2,7 @@ import type React from 'react';
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ChartBar,
   Check,
   FileText,
   Lock,
@@ -84,6 +85,8 @@ export interface ComposerProps {
    * keeps across retries. Resolve once it is uploaded; reject to keep it in Review.
    */
   onVoiceNote?(file: File, clientId: string): void | Promise<void>;
+  /** Opens Create poll (docs/polls.md); missing = this number has no polls (Business API). */
+  onPoll?(): void;
   /** Called while typing; throttled to once per 2s. */
   onTyping?(): void;
   /**
@@ -176,6 +179,7 @@ export function Composer({
   onSend,
   onAttach,
   onVoiceNote,
+  onPoll,
   onTyping,
   confirmSend,
   disabled = false,
@@ -1058,6 +1062,19 @@ export function Composer({
             >
               <MessageSquareText aria-hidden="true" />
               {t('composer.quickReplies')}
+            </Button>
+          )}
+          {onPoll && (
+            <Button
+              variant="ghost"
+              size="touch"
+              disabled={disabled}
+              onClick={onPoll}
+              className="text-muted-foreground"
+              data-testid="composer-poll"
+            >
+              <ChartBar aria-hidden="true" />
+              {t('poll.poll')}
             </Button>
           )}
           {aiMode !== 'off' && (

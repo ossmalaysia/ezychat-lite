@@ -44,7 +44,8 @@ export function messageRights(
   if (!own || m.id.startsWith('local-') || m.status === 'failed')
     return { ...NO_RIGHTS, canDeleteForMe };
   const age = now - m.timestamp;
-  const editable = !!caps.editMessage && !m.template && (m.type === 'text' || !!m.body);
+  const editable =
+    !!caps.editMessage && !m.template && m.type !== 'poll' && (m.type === 'text' || !!m.body);
   return {
     canEdit: editable,
     editWindowClosed: editable && age > EDIT_WINDOW_MS,
@@ -61,10 +62,11 @@ export function hasActions(r: MessageRights): boolean {
 
 /**
  * A message that may be forwarded (the server's rule): one WhatsApp has (not `local-`, not pending
- * or failed), not a system line or a hidden one-time code, not deleted for everyone or hidden for the team.
+ * or failed), not a system line, a poll or a hidden one-time code, not deleted for everyone or hidden for the team.
  */
 export function forwardable(m: Message): boolean {
-  if (m.type === 'system' || m.type === 'hidden_code' || m.deletedAt != null || m.hidden)
+  // A poll cannot be forwarded with its answers (docs/polls.md).
+  if (['system', 'hidden_code', 'poll'].includes(m.type) || m.deletedAt != null || m.hidden)
     return false;
   if (m.id.startsWith('local-')) return false;
   return !(m.fromMe && (m.status === 'pending' || m.status === 'failed'));

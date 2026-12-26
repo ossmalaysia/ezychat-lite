@@ -459,6 +459,9 @@ baseline> <parallel>` (the shared baseline folder is still in the tree), merge c
 - Every response shape that two parallel agents share goes in `packages/shared` before they start: a zod schema
   written only on the web side hid a server/web mismatch (`tools` as a count vs a list of names).
 - The Stop hook commits on every stop while subagents write: snapshot commits during parallel work carry `[skip ci]` so CI and its failure notices don't fire on half-written code; SonarCloud still runs on them, so read its issue list only on the integrated head.
+- Killing the `npx tsx …` wrapper leaves the Dev Build server running: the next check then talks to the old process with
+  old data and old code, and fails for no real reason. Stop it by its full command line, and see the port refuse before
+  the next run.
 
 ## Git, GitHub and CI
 

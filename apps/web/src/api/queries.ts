@@ -64,6 +64,7 @@ import {
   type SettingsPatchBody,
   type TunnelStartBody,
   MeResponse,
+  type SendPollBody,
   type SendTranslation,
   type TranslateLanguage,
   type TunnelStatus,
@@ -671,6 +672,40 @@ export function useSendText(jid: string) {
         },
       );
     },
+  });
+}
+
+/** POST /chats/:jid/polls; the bubble shows at once with no votes. */
+export function useSendPoll(jid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SendPollBody) =>
+      api<Message>(`/chats/${enc(jid)}/polls`, { method: 'POST', body: input }),
+    onMutate: (input) =>
+      upsertMessageInCache(
+        qc,
+        optimisticMessage(qc, jid, input.clientId, {
+          type: 'poll',
+          body: input.question,
+          quotedId: input.quotedId ?? null,
+          poll: {
+            multiple: input.multiple,
+            voters: 0,
+            options: input.options.map((name) => ({ name, voters: [] })),
+          },
+        }),
+      ),
+    onSuccess: (m) => {
+      if (m && typeof m === 'object' && 'id' in m) upsertMessageInCache(qc, m);
+      void qc.invalidateQueries({ queryKey: qk.chatsAll });
+    },
+    onError: (e, input) =>
+      patchMessageInCache(
+        qc,
+        jid,
+        { id: `local-${input.clientId}`, clientId: input.clientId },
+        { status: 'failed', error: e instanceof Error ? e.message : 'Send failed' },
+      ),
   });
 }
 

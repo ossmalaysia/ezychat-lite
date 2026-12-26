@@ -1476,6 +1476,17 @@
       "offHint": "{{name}} 不会添加确认语句。客户只是道谢时，{{name}} 会回应 👍 并关闭对话；其他对话由您的团队关闭。",
       "saveFailed": "无法保存，请重试。"
     },
+    "polls": {
+      "title": "投票",
+      "description": "{{name}} 可以用 WhatsApp 投票提问，并读取投票结果。",
+      "switch": "发送投票",
+      "onHint": "{{name}} 会在指示要求时发送投票。收到投票不会触发回复。",
+      "offHint": "{{name}} 不发送投票。",
+      "unavailable": "WhatsApp Business API 号码没有投票功能。",
+      "exampleLabel": "指示示例：",
+      "example": "“当班长问谁可以上班时，用投票问群组：可以、不可以、半天。”",
+      "saveFailed": "无法保存，请重试。"
+    },
     "dream": {
       "title": "梦境模式",
       "description": "{{name}} 每晚阅读当天的聊天，并从团队接手聊天后写下的回复中学习。不会向客户发送任何内容。",

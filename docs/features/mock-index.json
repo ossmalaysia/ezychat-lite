@@ -6,13 +6,13 @@
     "olderReferences": "git-history"
   },
   "latestConfirmed": {
-    "feature": "google-contacts",
-    "gitRevision": "26c863dc4ff71b7b5e90ade52c8f44e3c941d465",
-    "mock": "docs/features/google-contacts/mock/index.html",
-    "design": "docs/features/google-contacts/design.md",
-    "confirmedAt": "2026-12-11",
-    "confirmation": "Owner (Jazz) confirmed 2026-12-11 with \"Confirm, build it\" on the screens of Settings → Contact sync (own page, not in Connectors, chosen earlier that day) and the Google Contacts line in Customer details.",
-    "note": "Clone of nightly-updates (38a02735) plus Settings → Contact sync and the Customer details line. Inherits nightly-updates coverage gaps; ask-ezy-group-agent screens not carried."
+    "feature": "whatsapp-polls",
+    "gitRevision": "0aaa9a8f2c95c1c019876e92960c7e3f9269a9ef",
+    "mock": "docs/features/whatsapp-polls/mock/index.html",
+    "design": "docs/features/whatsapp-polls/design.md",
+    "confirmedAt": "2026-12-26",
+    "confirmation": "Owner (Jazz) confirmed 2026-12-26 with \"Yes, build these screens\" on the screenshots of every screen (computer and phone).",
+    "note": "Clone of google-contacts (b2ad8738) plus WhatsApp polls. Inherits its coverage gaps; ask-ezy-group-agent screens not carried. If the revision is not in main after a squash merge, use the last main commit of the folder."
   },
   "proposals": [
     {
@@ -21,11 +21,14 @@
       "createdAt": "2026-12-26",
       "design": "docs/features/whatsapp-polls/design.md",
       "mock": "docs/features/whatsapp-polls/mock/index.html",
-      "status": "proposal",
+      "status": "confirmed",
       "baselineFeature": "google-contacts",
       "baselineGitRevision": "b2ad873807012a2dd221e9080a741cafee30ff81",
       "coverage": "Full clone of the confirmed google-contacts mock plus WhatsApp polls: poll bubble (votes, bars, long texts, no votes yet), View votes, Create poll (empty, repeated answer, filled), a sent poll that gets votes, agent page Polls card (off, on, Business API), no Poll button on a Business API number, Ask Ezy poll card (proposed, sent) and scheduled task card with a poll; 1280/360, light/dark (polls-shots.mjs, 60 shots). Gaps: demo votes, scripted Ask Ezy, the agent's switch is kept in the browser; ask-ezy-group-agent screens still not carried.",
-      "note": "The recorded google-contacts revision 26c863dc is not in main after the squash merge; its last main commit b2ad873 is used. Counted now: ask-ezy-image, nightly-updates, ask-ezy-group-agent, google-contacts, whatsapp-polls. template-store stays (live tooling)."
+      "note": "The recorded google-contacts revision 26c863dc is not in main after the squash merge; its last main commit b2ad873 is used. Counted now: ask-ezy-image, nightly-updates, ask-ezy-group-agent, google-contacts, whatsapp-polls. template-store stays (live tooling).",
+      "confirmedAt": "2026-12-26",
+      "confirmation": "Owner (Jazz) confirmed 2026-12-26 with \"Yes, build these screens\" on the screenshots of every screen (computer and phone).",
+      "gitRevision": "0aaa9a8f2c95c1c019876e92960c7e3f9269a9ef"
     },
     {
       "feature": "google-contacts",

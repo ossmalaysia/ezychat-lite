@@ -1013,6 +1013,13 @@
         "changed": "代理在创建后已被更改。请在它的页面中修改或删除。",
         "inUse": "代理已开启，或有聊天或定时任务。请先在它的页面中关闭，或在那里修改。"
       }
+    },
+    "poll": {
+      "notSent": "在您按“发送投票”之前，不会发送任何内容。",
+      "sent": "投票已发送。",
+      "openChat": "打开聊天",
+      "row": "投票",
+      "rowValue": "可以发送 WhatsApp 投票"
     }
   },
   "safety": {
@@ -1482,5 +1489,27 @@
     "limitsNote": "发送时适用该聊天 WhatsApp 号码的文件限制。",
     "cancel": "取消",
     "failed": "分享未到达 EzyChat。请重新分享。"
+  },
+  "poll": {
+    "poll": "投票",
+    "create": "创建投票",
+    "createHint": "投票发送后无法更改。投票结果显示在此聊天中。",
+    "question": "问题",
+    "questionPlaceholder": "输入问题",
+    "answers": "选项",
+    "answer": "选项 {{number}}",
+    "sameAnswer": "此选项已在列表中。",
+    "multiple": "允许多选",
+    "multipleHint": "每个人可以选择多个选项。",
+    "send": "发送投票",
+    "selectOne": "选择一项",
+    "selectMany": "选择一项或多项",
+    "votes_other": "{{count}} 票",
+    "viewVotes": "查看投票",
+    "noVotes": "还没有投票",
+    "votesTitle": "投票结果",
+    "thisNumber": "您（此号码）",
+    "someone": "某人",
+    "noAnswers": "请打开 WhatsApp 查看选项。"
   }
 }

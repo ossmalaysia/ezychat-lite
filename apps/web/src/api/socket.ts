@@ -194,6 +194,11 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       );
       reloadAfterRunningLoad(qc, qk.messages(p.chatJid));
     });
+    // A vote arrived, changed or was taken back (docs/polls.md): never a notification.
+    socket.on('message:poll', (p) => {
+      patchMessageInCache(qc, p.chatJid, { id: p.messageId, clientId: null }, { poll: p.poll });
+      reloadAfterRunningLoad(qc, qk.messages(p.chatJid));
+    });
     socket.on('voice:status', (s) => qc.setQueryData(voiceStatusKey, s));
     socket.on('message:status', (p) => {
       const patch: { status: typeof p.status; error: string | null; id?: string } = {

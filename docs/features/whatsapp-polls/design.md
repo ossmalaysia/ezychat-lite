@@ -1,7 +1,7 @@
 # WhatsApp polls: screens (design)
 
-Lasting rules: [docs/polls.md](../../polls.md). The server part is built; this folder holds the HTML mock of the
-screens, to be confirmed by the owner before the web UI is written.
+Lasting rules: [docs/polls.md](../../polls.md). This folder holds the HTML mock of the screens, confirmed by
+the owner on 2026-12-26 and built in the web app.
 
 ## Baseline
 
@@ -51,4 +51,8 @@ Mock gaps: votes come from the demo, Ask Ezy's answers are scripted, and the age
 
 ## Confirmation
 
-Waiting for the owner.
+Owner (Jazz), 2026-12-26: "Yes, build these screens", after the screenshots of every screen on computer and phone.
+
+Built in `apps/web/src`: `inbox/{PollCard,PollDialog}.tsx`, `admin/AgentPollsCard.tsx`, `askezy/AskEzyPollBlock.tsx`. Where the
+app goes further than the mock: "Assigned to X, reply anyway?" comes before the form, a poll that never reached the server
+can be sent again, and the new agent and group agent cards of Ask Ezy also show the Polls row.

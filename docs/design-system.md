@@ -174,6 +174,14 @@ Proposed with the mobile redesign (added when the phone layout is built): `Filte
 - **Hidden code line in a bubble** (a one-time code WhatsApp shows on the main phone only): a 16 px `Lock` and one line in
   `text-muted-foreground`, no reply, reaction or forward. Do say where the code is. Don't use a warning colour or say that
   something failed. — `apps/web/src/inbox/MessageBubble.tsx`
+- **Poll in a bubble** (`PollCard`, a WhatsApp poll): the question in the message's own text style in `font-semibold`,
+  one muted line "Select one" / "Select one or more", then each answer with its number of votes at the right in
+  `tabular-nums` and a `Progress` bar under it (the answer with the most votes is the full bar). **View votes** is a
+  full-width ghost button in `text-primary` that opens who chose what in a `ResponsiveDialog`; without votes the same
+  place says "No votes yet". Don't make an answer look tappable (people vote in WhatsApp), colour one answer
+  differently, or show voters inside the bubble. Creating one: `PollDialog` (question, answers that grow by one empty
+  box, up to 12, the switch "Allow several answers"); an error sits under the answer it is about. —
+  `docs/features/whatsapp-polls/mock/index.html`, `docs/screenshots/polls/`
 - **Contact card in a bubble** (a WhatsApp contact someone shared): one `bg-muted/70 rounded-md` block per contact
   inside the bubble, like a quote: a round `UserRound` placeholder, the name in `font-medium`, each number under it in
   `text-xs text-muted-foreground`, then a ghost **Message** button (`text-primary`) that opens New chat with the number

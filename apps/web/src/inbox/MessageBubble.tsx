@@ -34,6 +34,7 @@ import { formatJid } from '../lib/jid';
 import { CustomerDetails } from './CustomerPanel';
 import { MediaView } from './MediaView';
 import { SafetyFile, SafetyNotice, showsSafety } from './SafetyMessage';
+import { PollCard } from './PollCard';
 import { ReactionBadges } from './ReactionBadges';
 import { ReactionPicker } from './ReactionPicker';
 import { DeletedBody, EditedLabel, MessageMoreMenu } from './MessageActions';
@@ -281,7 +282,8 @@ export function MessageBubble({
 
   const out = m.fromMe;
   const contact = m.type === 'contact' && !deleted;
-  const hasMedia = m.type !== 'text' && !contact && !hiddenCode && !deleted;
+  const isPoll = m.type === 'poll' && !deleted;
+  const hasMedia = m.type !== 'text' && !contact && !isPoll && !hiddenCode && !deleted;
   // WhatsApp Safety: a flagged message shows why; its file is checked or locked before download.
   // A deleted message shows nothing of it (the server drops the finding too).
   const flagged = !deleted && showsSafety(m) ? m.safety : null;
@@ -546,7 +548,13 @@ export function MessageBubble({
           />
         )}
         {/* Live translate: the text in my language while it is on, else exactly as sent or received. */}
-        {body && <BubbleText m={m} render={formatWhatsApp} className={WHATSAPP_TEXT} />}
+        {body && !isPoll && <BubbleText m={m} render={formatWhatsApp} className={WHATSAPP_TEXT} />}
+        {isPoll && (
+          <>
+            <p className="font-semibold [overflow-wrap:anywhere]">{m.body}</p>
+            <PollCard poll={m.poll ?? null} question={m.body ?? ''} />
+          </>
+        )}
         <div
           className={cn(
             'mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground',

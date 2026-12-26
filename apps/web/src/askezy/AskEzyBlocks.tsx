@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { RankedBars } from '../admin/ReportCharts';
 import { encodeJid } from '../lib/jid';
 import type { AskEzyBlock as AskBlock, AskEzyTest as AskTest } from '@ezychat/shared';
+import { PollProposalBlock } from './AskEzyPollBlock';
 import { GroupAgentProposalBlock } from './AskEzyGroupAgentBlock';
 import {
   AgentProposalBlock,
@@ -578,6 +579,8 @@ export function AskEzyBlock({ block, ctx }: { block: AskBlock; ctx: BlockContext
       return <TaskProposalBlock block={block} ctx={ctx} />;
     case 'group_agent_proposal':
       return <GroupAgentProposalBlock block={block} ctx={ctx} />;
+    case 'poll_proposal':
+      return <PollProposalBlock block={block} ctx={ctx} />;
     case 'setup_note':
       return <SetupNoteBlock />;
   }

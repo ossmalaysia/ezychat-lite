@@ -74,6 +74,7 @@ import { AgentDirectCard } from './AgentDirectCard';
 import { AgentGroupsCard, LITE_INBOX_NAME } from './AgentGroupsCard';
 import { AgentScheduledTasksCard } from './AgentScheduledTasksCard';
 import { AgentResolutionCard } from './AgentResolutionCard';
+import { AgentPollsCard } from './AgentPollsCard';
 import { AgentDreamCard } from './AgentDreamCard';
 import { BusinessTemplateCard } from './BusinessTemplateCard';
 import { businessTemplate, type GalleryTemplate } from './business-templates';
@@ -885,6 +886,13 @@ function AgentEditor({
             agentId={agent.agent.id}
             name={agent.settings.displayName || t('ai.page.defaultTitle')}
             enabled={agent.agent.resolutionCheck ?? false}
+          />
+
+          <AgentPollsCard
+            agentId={agent.agent.id}
+            name={agent.settings.displayName || t('ai.page.defaultTitle')}
+            enabled={agent.agent.sendPolls ?? false}
+            available={agent.agent.pollsAvailable ?? false}
           />
 
           {/* Direct chats: off with Answer in groups on = a group-only agent. */}

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- WhatsApp polls. Press Poll under the message box to ask a question with 2 to 12 answers in a chat or a group. The votes show in the chat as people vote in WhatsApp, and View votes shows who chose what. Votes do not notify you. WhatsApp Business API numbers have no polls.
+- AI agents can send polls too: switch on Send polls on the agent's page (off by default) and say in its instructions when to ask. A scheduled task can send a poll the same way, and the agent reads the votes the next time it answers.
+- Ask Ezy can prepare a poll for a chat, and you press Send poll. It can also set up an agent or a scheduled task that sends polls. AI assistants such as Claude or ChatGPT can create a poll and read its results.
+
 ### Fixed
 
 - A verification code (OTP) that WhatsApp shows on your phone only now leaves a line in the chat: "Open WhatsApp on your phone to see this code". WhatsApp never sends the code itself to linked apps, so EzyChat cannot show it. The AI agent does not answer these.

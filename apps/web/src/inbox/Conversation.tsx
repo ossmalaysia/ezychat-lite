@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import type { Message } from '@ezychat/shared';
+import type { Message, PollInput } from '@ezychat/shared';
 import { ApiError } from '../api/client';
 import {
   flattenMessages,
@@ -20,6 +20,7 @@ import {
   useSendMedia,
   useInboxStatus,
   useInboxes,
+  useSendPoll,
   useSendText,
   type MessagesData,
 } from '../api/queries';
@@ -64,6 +65,7 @@ import { chatTitle } from './chat-title';
 import { MessageList } from './MessageList';
 import { quotedAuthor, quotedPreview } from './MessageBubble';
 import { useQuoteJump } from './useQuoteJump';
+import { PollDialog } from './PollDialog';
 import { NotesPanel } from './NotesPanel';
 import { GroupPanel } from './GroupPanel';
 import { useNavigationGuardRef } from './navigation-guard';
@@ -124,9 +126,14 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
   const inboxOf = useInboxOfChat();
   const sendText = useSendText(jid);
   const sendMedia = useSendMedia(jid);
+  const sendPoll = useSendPoll(jid);
+  const [pollOpen, setPollOpen] = useState(false);
   // The message a reply will quote; cleared after sending and when another chat opens.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
-  useEffect(() => setReplyTo(null), [jid]);
+  useEffect(() => {
+    setReplyTo(null);
+    setPollOpen(false);
+  }, [jid]);
   const retry = useRetryMessage();
   const { mutate: doReact } = useSendReaction();
   const markRead = useMarkRead(jid);
@@ -258,6 +265,20 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
     setConfirm(null);
   }
 
+  /** "Assigned to X, reply anyway?" comes before the form, as it does before a message is sent. */
+  async function openPoll() {
+    if (await confirmSend()) setPollOpen(true);
+  }
+
+  function createPoll(poll: PollInput) {
+    setPollOpen(false);
+    sendPoll.mutate(
+      { ...poll, clientId: newClientId(), quotedId: replyTo?.id },
+      { onError: onSendError },
+    );
+    setReplyTo(null);
+  }
+
   function onRetry(m: Message) {
     setRetryingId(m.id);
     retry.mutate(m.id, {
@@ -267,7 +288,7 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
           e instanceof ApiError &&
           e.status === 404 &&
           m.id.startsWith('local-') &&
-          m.type === 'text' &&
+          (m.type === 'text' || m.poll) &&
           m.body
         ) {
           qc.setQueryData<MessagesData>(qk.messages(jid), (old) =>
@@ -281,11 +302,15 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
                 }
               : old,
           );
-          sendText.mutate({
-            text: m.body,
-            quotedId: m.quotedId ?? undefined,
-            clientId: newClientId(),
-          });
+          const again = { quotedId: m.quotedId ?? undefined, clientId: newClientId() };
+          if (m.poll)
+            sendPoll.mutate({
+              ...again,
+              question: m.body,
+              options: m.poll.options.map((o) => o.name),
+              multiple: m.poll.multiple,
+            });
+          else sendText.mutate({ ...again, text: m.body });
         } else {
           toast.error(e instanceof Error ? e.message : t('conversation.retryFailed'));
         }
@@ -719,6 +744,7 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
                     onSendError(e);
                   }
                 }}
+                onPoll={caps.polls ? () => void openPoll() : undefined}
                 onVoiceNote={async (file, clientId) => {
                   try {
                     await sendMedia.mutateAsync({
@@ -763,6 +789,7 @@ export function Conversation({ jid, directory, onBack }: ConversationProps) {
           guardRef={customerGuard}
         />
       )}
+      <PollDialog open={pollOpen} onOpenChange={setPollOpen} onSend={(poll) => createPoll(poll)} />
       <EditMessageDialog message={editing} onClose={() => setEditing(null)} />
       {me?.role === 'admin' && (
         <DeleteChatDialog
