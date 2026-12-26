@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -74,6 +74,13 @@ const pollMessage: Message = {
   poll: votes,
 };
 
+// The phone drawer (vaul) captures the pointer; jsdom has no such call.
+beforeAll(() => {
+  const proto = Element.prototype as unknown as Record<string, unknown>;
+  proto.setPointerCapture ??= () => {};
+  proto.releasePointerCapture ??= () => {};
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -99,6 +106,20 @@ describe('PollCard', () => {
     expect(people('Coming')).toEqual(['Ali', 'Siti']);
     expect(people('Not coming')).toEqual(['You (this number)']);
     expect(people('Late')).toEqual([]);
+  });
+
+  it('keeps touches in View votes away from the bubble behind it (swipe, long press)', async () => {
+    const down = vi.fn();
+    render(
+      <div onPointerDown={down}>
+        <PollCard poll={votes} question="Saturday?" />
+      </div>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'View votes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Poll votes' });
+    down.mockClear();
+    fireEvent.pointerDown(within(dialog).getByText('Siti'));
+    expect(down).not.toHaveBeenCalled();
   });
 
   it('names a voter without a name "Someone", never by number', async () => {

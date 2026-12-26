@@ -172,6 +172,29 @@ describe('an AI agent with Polls on', { timeout: 30_000 }, () => {
     expect(app.wa.polls).toHaveLength(3);
   });
 
+  it('listening in a group: a poll that failed after one went out is never a second round', async () => {
+    const { app } = await setUp();
+    setGroupChat(app.ctx, G, { enabled: true, listen: true }, actor);
+    decide = async (prompt) => {
+      await makePoll(prompt);
+      await makePoll(prompt, { question: 'And Sunday?' });
+      return { reply: '', action: 'no_reply' };
+    };
+    const real = app.wa.sendPoll.bind(app.wa);
+    vi.spyOn(app.wa, 'sendPoll').mockImplementation((jid, poll, opts) =>
+      poll.question === 'And Sunday?'
+        ? Promise.reject(new Error('refused'))
+        : real(jid, poll, opts),
+    );
+    await incoming(app, G, 'who works this weekend?');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(app.wa.polls.map((p) => p.poll.question)).toEqual(['Working tomorrow?']);
+    // The retry of a listening group would come after 1 and 5 minutes.
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(app.wa.polls).toHaveLength(1);
+    expect(prompts).toHaveLength(1);
+  });
+
   it('gets no poll tool with the switch off or on a WhatsApp Business API number', async () => {
     const off = await setUp({ polls: false });
     decide = () => ({ reply: 'Hi', action: 'answer' });
@@ -393,6 +416,75 @@ describe('Ask Ezy', { timeout: 30_000 }, () => {
     expect(agentById(s.t.ctx.db, agent.id)!.sendPolls).toBe(true);
     expect((await act(s.t, s.adminCookie, id, 'undo')).json().status).toBe('proposed');
     expect(agentById(s.t.ctx.db, agent.id)!.sendPolls).toBe(false);
+  });
+
+  it('polls for an existing task: a card of its own, and Undo of one task keeps the other’s polls', async () => {
+    const s = await ezy();
+    const agent = listAgents(s.t.ctx.db)[0]!;
+    vi.spyOn(s.ai, 'scheduledTurn').mockResolvedValue({
+      outcome: 'send',
+      text: null,
+      polls: [POLL],
+      lookups: [],
+    } as never);
+    const spec = {
+      name: 'Attendance',
+      enabled: true,
+      time: '18:00',
+      dayRule: 'daily' as const,
+      days: [],
+      chatJid: G,
+      instruction: 'Ask who works tomorrow with a poll: Yes, No.',
+    };
+    const task = s.t.ctx.services.scheduled!.create(agent.id, spec, actor);
+    let id = '';
+    let refused: Record<string, unknown> = {};
+    const answer = (block: string) => ({
+      text: 'Here.',
+      blocks: [{ type: 'task_proposal' as const, json: json({ id: block }) }],
+      followUps: [],
+    });
+    const edit = () =>
+      s.setScript(async (tools) => {
+        const r = await exec(tools, 'propose_scheduled_task_edit', {
+          taskId: task.id,
+          polls: true,
+        });
+        refused = r;
+        id = String(r.proposalId);
+        return r.proposalId ? answer(id) : { text: 'No.', blocks: [], followUps: [] };
+      });
+    edit();
+    const first = await askEzy(s.t, s.adminCookie, 'Let the attendance task send its poll');
+    expect(first.blocks[0]).toMatchObject({ type: 'task_proposal', polls: true });
+    const editId = id;
+    expect((await act(s.t, s.adminCookie, editId, 'apply')).statusCode).toBe(200);
+    const on = () => agentById(s.t.ctx.db, agent.id)!.sendPolls;
+    expect(on()).toBe(true);
+    // Already on: nothing changes.
+    await askEzy(s.t, s.adminCookie, 'Let the attendance task send its poll');
+    expect(String(refused.error)).toContain('Nothing changes');
+
+    s.setScript(async (tools) => {
+      await exec(tools, 'list_chats', { limit: 5 });
+      const r = await exec(tools, 'propose_scheduled_task', {
+        agentId: agent.id,
+        chatJid: G,
+        name: 'Lunch',
+        time: '11:00',
+        dayRule: 'daily',
+        instruction: 'Ask who wants lunch with a poll.',
+        polls: true,
+      });
+      id = String(r.proposalId);
+      return answer(id);
+    });
+    await askEzy(s.t, s.adminCookie, 'And a lunch poll every day at 11');
+    expect((await act(s.t, s.adminCookie, id, 'apply')).statusCode).toBe(200);
+    expect((await act(s.t, s.adminCookie, editId, 'undo')).json().status).toBe('proposed');
+    expect(on()).toBe(true);
+    expect((await act(s.t, s.adminCookie, id, 'undo')).json().status).toBe('proposed');
+    expect(on()).toBe(false);
   });
 
   it('a new agent with polls starts with the switch on, and Undo still removes it', async () => {

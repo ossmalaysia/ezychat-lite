@@ -408,6 +408,20 @@ describe('BaileysAdapter event handling', () => {
     ]);
   });
 
+  it('sends a poll again with the secret of its first copy, so every vote still opens', async () => {
+    const { a, calls } = openAdapterRecording('POLL');
+    const secret = Buffer.alloc(32, 7);
+    const ref = JSON.stringify({ s: secret.toString('base64'), me: true, by: [] });
+    Object.assign(a, { loadPollRef: (id: string) => (id === 'OLD' ? ref : null) });
+    const poll = { question: 'Sabtu?', options: ['Hadir', 'Tak'], multiple: false };
+    await a.sendPoll('1203@g.us', poll, { messageId: 'OLD' });
+    await a.sendPoll('1203@g.us', poll, { messageId: 'UNKNOWN' });
+    const secrets = calls.map(
+      (c) => (c.content as { poll: { messageSecret?: Uint8Array } }).poll.messageSecret,
+    );
+    expect(secrets).toEqual([secret, undefined]);
+  });
+
   it('sends tagged members as WhatsApp mentions and plain text without them', async () => {
     const { a, calls } = openAdapterRecording('T');
     await a.sendText('1203@g.us', 'Hi @900111', { mentions: ['900111@lid'] });

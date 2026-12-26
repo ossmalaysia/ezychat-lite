@@ -1408,11 +1408,14 @@ export function createAiService(
     customerId: string,
     polls: readonly PollInput[],
     signal: AbortSignal,
+    onSent?: () => void,
   ) {
-    for (const poll of polls)
+    for (const poll of polls) {
       await sendAndWait(signal, (clientId) =>
         messages.sendPoll(jid, { ...poll, clientId, quotedId: customerId }, userId),
       );
+      onSent?.();
+    }
   }
   /** One message of an AI turn: resolves when WhatsApp took it, throws when it did not. */
   async function sendAndWait(signal: AbortSignal, send: (clientId: string) => unknown) {
@@ -1842,7 +1845,7 @@ export function createAiService(
         );
         answered = true;
       }
-      await sendPolls(jid, agent.userId, ask.id, polls, signal);
+      await sendPolls(jid, agent.userId, ask.id, polls, signal, () => (answered = true));
     } catch (error) {
       if (!signal.aborted)
         log.warn(
@@ -1855,7 +1858,7 @@ export function createAiService(
         );
       if (signal.aborted) return 'aborted';
       // Listening: an answer WhatsApp did not take is tried again (window closed: never).
-      // Its text already went out: never a second one because a poll after it failed.
+      // Its text or a poll already went out: never a second one because a poll after it failed.
       return listen && !ask.finalTry && !answered && !isWindowClosed(error) ? 'retry' : 'done';
     } finally {
       groupSends.delete(sending);

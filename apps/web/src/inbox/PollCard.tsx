@@ -50,34 +50,40 @@ export function PollCard({
       ) : (
         <p className="py-1.5 text-center text-sm text-muted-foreground">{t('poll.noVotes')}</p>
       )}
-      <ResponsiveDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t('poll.votesTitle')}
-        description={question}
-      >
-        <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto pb-4 sm:pb-0">
-          {poll.options.map((option) => (
-            <section key={option.name} aria-label={option.name} className="flex flex-col gap-1">
-              <h3 className="flex items-start justify-between gap-3 text-sm font-semibold">
-                <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
-                <span className="shrink-0 font-normal text-muted-foreground">
-                  {t('poll.votes', { count: option.voters.length })}
-                </span>
-              </h3>
-              {option.voters.length > 0 && (
-                <ul className="divide-y rounded-lg border">
-                  {option.voters.map((voter, i) => (
-                    <li key={voter.jid ?? i} className="px-3 py-2 text-sm [overflow-wrap:anywhere]">
-                      {voter.fromMe ? t('poll.thisNumber') : (voter.name ?? t('poll.someone'))}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </div>
-      </ResponsiveDialog>
+      {/* The dialog's touches come up here in React: they are no swipe or long press on the bubble. */}
+      <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
+        <ResponsiveDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={t('poll.votesTitle')}
+          description={question}
+        >
+          <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto pb-4 sm:pb-0">
+            {poll.options.map((option) => (
+              <section key={option.name} aria-label={option.name} className="flex flex-col gap-1">
+                <h3 className="flex items-start justify-between gap-3 text-sm font-semibold">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
+                  <span className="shrink-0 font-normal text-muted-foreground">
+                    {t('poll.votes', { count: option.voters.length })}
+                  </span>
+                </h3>
+                {option.voters.length > 0 && (
+                  <ul className="divide-y rounded-lg border">
+                    {option.voters.map((voter, i) => (
+                      <li
+                        key={voter.jid ?? i}
+                        className="px-3 py-2 text-sm [overflow-wrap:anywhere]"
+                      >
+                        {voter.fromMe ? t('poll.thisNumber') : (voter.name ?? t('poll.someone'))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+        </ResponsiveDialog>
+      </div>
     </div>
   );
 }

@@ -65,7 +65,7 @@ import { decodeMediaRef } from './media-ref.js';
 import { jidType, mapStoredReactions, mapWAMessage, mapWAReaction, toMs } from './mapping.js';
 import { quotedForChat, quotedFromRef } from './quoted.js';
 import { mapWAProtocol } from './protocol.js';
-import { encodePollRef, mapPollVote, mapStoredPollVotes } from './poll.js';
+import { decodePollRef, encodePollRef, mapPollVote, mapStoredPollVotes } from './poll.js';
 import { mapWASecretEdit } from './secret-edit.js';
 import { contactAliasPair, normalizeContactJid } from './contact-aliases.js';
 import { checkedNumberJid } from './number-check.js';
@@ -1221,6 +1221,9 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
   }
 
   async sendPoll(chatJid: string, poll: WaPollSend, opts?: WaSendOptions): Promise<SendResult> {
+    // Sent again under its own id: the same secret, so votes on the first copy still open.
+    const ref = opts?.messageId ? this.loadPollRef?.(opts.messageId) : null;
+    const secret = ref ? decodePollRef(ref)?.secret : undefined;
     const sent = await this.send(
       chatJid,
       {
@@ -1229,6 +1232,7 @@ export class BaileysAdapter extends EventEmitter implements WaAdapter {
           values: [...poll.options],
           // 0 = any number of answers, as WhatsApp's own "Allow multiple answers".
           selectableCount: poll.multiple ? 0 : 1,
+          ...(secret ? { messageSecret: secret } : {}),
         },
       },
       opts,

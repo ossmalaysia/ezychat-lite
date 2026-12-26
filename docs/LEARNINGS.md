@@ -1838,6 +1838,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
 - A file's identity on disk needs `statSync(path, { bigint: true })`: an NTFS file id is 64-bit, and as a plain number
   two files made together round to the same `ino` (same size and millisecond too: the media cache re-used one upload
   for another file, and its test failed on Windows only now and then). Use `ctimeNs`, not `ctimeMs`.
+- Per-person rows (votes, reactions) can hold one person twice, by phone number and by LID, until WhatsApp names the pair:
+  resolve the alias when you count, not only when you store, and keep the newest row. Move the stored time on for an equal
+  newer event too, or a late event from in between wins.
 
 ## AI sales agent
 
@@ -2789,6 +2792,8 @@ helpers.js`); the server's `tsc` covers its tests with `rootDir`, so it cannot i
 
 - Playwright blocks service workers for every spec (`serviceWorkers: 'block'` in `playwright.config.ts`). A spec that needs the real worker (the share target, push) sets `test.use({ serviceWorkers: 'allow' })`; otherwise `navigator.serviceWorker.ready` never resolves and the test times out.
 - A page effect that removes its own query (`?share=`) with `navigate(..., { replace: true })` re-runs with the query gone: an async read started there must not be cancelled by that effect's cleanup. Guard it with an unmount ref that the effect sets back to true (StrictMode runs the cleanup once).
+- React events of a dialog opened inside a chat bubble still bubble to the bubble (portals follow the React tree), so a
+  touch in it starts the bubble's swipe or long press: stop `pointerdown` around the dialog.
 
 ## Internationalization
 

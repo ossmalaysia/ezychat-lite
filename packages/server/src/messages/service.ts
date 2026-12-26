@@ -1547,7 +1547,8 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
           senderWaJid: isGroup ? m.senderJid : chatWaJid,
           group: isGroup,
           live: source === 'live',
-          text: m.body,
+          // A poll's answers can hold a link as well as its question.
+          text: m.poll ? [m.body, ...m.poll.options.map((o) => o.name)].join('\n') : m.body,
           file: m.media
             ? { name: m.media.fileName, mime: m.media.mime, rel: mediaRel, bytes: mediaBytes }
             : null,
@@ -1836,7 +1837,8 @@ export function createMessageService(ctx: AppContext, deps?: MessageServiceDeps)
         // WhatsApp already took it (ERROR ack, row carries the WhatsApp id). Re-send under that same id
         // (jobFromRow sets resendId): phones that already have it ignore the copy, so a group that mostly
         // received it never sees it twice. The row keeps its id; pendingLocal() restores it after a restart.
-        if (r.type !== 'text' && !r.media_path)
+        const whole = r.type === 'poll' ? polls.repo.get(r.id) : r.media_path;
+        if (r.type !== 'text' && !whole)
           throw errors.conflict('This message can no longer be re-sent');
         if (r.type === 'text' && !r.body)
           throw errors.conflict('This message can no longer be re-sent');

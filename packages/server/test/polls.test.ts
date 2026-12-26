@@ -1,8 +1,9 @@
 // WhatsApp polls in the inbox (docs/polls.md): the send route, the votes people cast and change, the socket
 // payload, Delete chat, the dev route, and create_poll / get_poll_results over the real /mcp. Fake WhatsApp only.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeWaAdapter } from '@ezychat/wa';
 import type { Message, MessagePollPayload } from '@ezychat/shared';
+import { getAliases } from '../src/chats/aliases.js';
 import { getMessages } from '../src/wa-bridge/index.js';
 import { authHeaders, createUserAndLogin } from './auth-helpers.js';
 import { makeTestApp, type TestApp } from './helpers.js';
@@ -132,6 +133,75 @@ describe('votes', () => {
       ['No', ['Ali']],
       ['Half day', []],
     ]);
+  });
+
+  it('the same answer again moves its time on: a late vote from in between never wins', async () => {
+    const poll = await sentPoll(GROUP);
+    const t0 = Date.now();
+    vote(poll, ali, ['Yes'], t0 + 1);
+    vote(poll, ali, ['Yes'], t0 + 3);
+    vote(poll, ali, ['No'], t0 + 2);
+    vote(poll, siti, ['No'], t0 + 4);
+    await waitFor(() => tally(pollsOf(GROUP)[0]!)[1]![1]!.length > 0);
+    expect(tally(pollsOf(GROUP)[0]!).slice(0, 2)).toEqual([
+      ['Yes', ['Ali']],
+      ['No', ['Siti']],
+    ]);
+    // The repeated answer changed nothing on screen, so no event for it.
+    expect(events).toHaveLength(2);
+  });
+
+  it('counts a person once when their number turns out to be the WhatsApp ID that voted later', async () => {
+    const poll = await sentPoll(GROUP);
+    const lid = '900111@lid';
+    const t0 = Date.now();
+    vote(poll, ali, ['Yes'], t0 + 1);
+    vote(poll, { jid: lid, name: 'Ali' }, ['No'], t0 + 2);
+    await waitFor(() => pollsOf(GROUP)[0]!.poll!.voters === 2);
+    getAliases(t.ctx).learn({ jid: lid, alias: ALI }, 'message');
+    expect(pollsOf(GROUP)[0]!.poll!.voters).toBe(1);
+    expect(tally(pollsOf(GROUP)[0]!).slice(0, 2)).toEqual([
+      ['Yes', []],
+      ['No', ['Ali']],
+    ]);
+    // Taken back under the new ID: the old answer does not come back.
+    vote(poll, { jid: lid, name: 'Ali' }, [], t0 + 3);
+    await waitFor(() => pollsOf(GROUP)[0]!.poll!.voters === 0);
+  });
+
+  it('sends a poll WhatsApp refused again, under the same id', async () => {
+    const poll = await sentPoll(GROUP);
+    await waitFor(() => pollsOf(GROUP)[0]!.status === 'delivered');
+    t.ctx.db.prepare("UPDATE messages SET status = 'failed' WHERE id = ?").run(poll.id);
+    const res = await inject('POST', `/api/messages/${enc(poll.id)}/retry`);
+    expect(res.statusCode, res.body).toBe(200);
+    await waitFor(() => t.wa.polls.length === 2);
+    expect(t.wa.polls[1]).toMatchObject({ poll: { question: ASK.question, options: ASK.options } });
+    await waitFor(() => pollsOf(GROUP)[0]!.status !== 'pending');
+    expect(pollsOf(GROUP).map((m) => m.id)).toEqual([poll.id]);
+    // Without its answers there is nothing to send.
+    t.ctx.db.prepare("UPDATE messages SET status = 'failed' WHERE id = ?").run(poll.id);
+    t.ctx.db.prepare('DELETE FROM message_polls').run();
+    expect((await inject('POST', `/api/messages/${enc(poll.id)}/retry`)).statusCode).toBe(409);
+  });
+
+  it('WhatsApp Safety reads the answers of a customer’s poll as well as its question', async () => {
+    const inspect = vi.spyOn(t.ctx.services.safety!, 'inspect');
+    t.wa.simulateIncoming({
+      chatJid: DM,
+      senderName: 'Mei',
+      type: 'poll',
+      body: 'Which one?',
+      poll: {
+        options: [
+          { name: 'https://bank.example/verify', hash: 'a'.repeat(64) },
+          { name: 'No', hash: 'b'.repeat(64) },
+        ],
+        selectable: 1,
+      },
+    });
+    await waitFor(() => inspect.mock.calls.length === 1);
+    expect(inspect.mock.calls[0]![0].text).toBe('Which one?\nhttps://bank.example/verify\nNo');
   });
 
   it('keeps the chat as it was: a vote is no message, no unread and no notification', async () => {

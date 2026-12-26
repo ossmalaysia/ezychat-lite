@@ -766,7 +766,9 @@ export function createSetupStore(
         const saved = repo.get(p.edit.taskId);
         if (!saved || saved.agentId !== agentId || saved.updatedAt !== p.edit.updatedAt)
           throw new HttpError(409, 'setup_changed', 'The task changed since Ezy read it');
-        scheduled().update(agentId, p.edit.taskId, ScheduledTaskPatch.parse(p.edit.patch), who);
+        // Only the polls: the task itself stays as it is.
+        if (Object.keys(p.edit.patch).length)
+          scheduled().update(agentId, p.edit.taskId, ScheduledTaskPatch.parse(p.edit.patch), who);
         p.taskId = p.edit.taskId;
       } else {
         p.taskId = scheduled().create(agentId, ScheduledTaskBody.parse(p.spec), who).id;
@@ -805,7 +807,8 @@ export function createSetupStore(
     if (p.edit) {
       if (!saved || saved.updatedAt !== p.appliedAt)
         throw new HttpError(409, 'setup_changed', 'The task changed after the change was applied');
-      scheduled().update(agentId, p.edit.taskId, ScheduledTaskPatch.parse(p.edit.original), who);
+      if (Object.keys(p.edit.original).length)
+        scheduled().update(agentId, p.edit.taskId, ScheduledTaskPatch.parse(p.edit.original), who);
       p.edit.updatedAt = repo.get(p.edit.taskId)!.updatedAt;
     } else if (saved) {
       // Changed on the agent page since Apply: never remove what someone edited.
@@ -814,7 +817,17 @@ export function createSetupStore(
       scheduled().remove(agentId, saved.id, who);
     }
     if (p.pollsTurnedOn) {
-      if (agentById(ctx.db, agentId)?.sendPolls)
+      // Another applied task of this agent still needs the switch: its own Undo turns it off.
+      const other = [...proposals.values()].find(
+        (o): o is TaskProposal =>
+          o !== p &&
+          o.kind === 'task' &&
+          o.status === 'applied' &&
+          !!o.polls &&
+          o.agentId === agentId,
+      );
+      if (other) other.pollsTurnedOn = true;
+      else if (agentById(ctx.db, agentId)?.sendPolls)
         ai().setAgentPolls(agentId, false, actor(user, ip, 'undo polls'));
       p.pollsTurnedOn = false;
     }
@@ -1221,7 +1234,8 @@ export function createSetupStore(
       for (const key of FIELDS)
         if (asked[key] !== undefined && !sameValue(asked[key], saved[key]))
           Object.assign(patch, { [key]: asked[key] });
-      if (Object.keys(patch).length === 0)
+      const polls = wantsPolls(input.polls, agent.inboxId);
+      if (Object.keys(patch).length === 0 && !(polls && !agent.sendPolls))
         throw new ProposeError('Nothing changes: the task already has these values');
       const next: TaskSpec = { ...saved, ...patch };
       const checked = ScheduledTaskBody.safeParse(next);
@@ -1253,7 +1267,6 @@ export function createSetupStore(
           ? { chatName: infoOf(oldChat).name, chatEnding: chatEnding(oldChat) }
           : {}),
       };
-      const polls = wantsPolls(input.polls, agent.inboxId);
       const changesText = patch.instruction !== undefined || patch.chatJid !== undefined;
       return taskProposal(user, {
         agentId: agent.id,

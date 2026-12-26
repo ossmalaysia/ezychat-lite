@@ -2,7 +2,7 @@ import type { Message, MessagePoll } from '@ezychat/shared';
 import { normalizeContactJid, pollOptionHash, type WaPoll, type WaPollVote } from '@ezychat/wa';
 import type { AppContext } from '../context.js';
 import type { DB } from '../db/index.js';
-import type { AliasStore } from '../chats/aliases.js';
+import { getAliases, type AliasStore } from '../chats/aliases.js';
 import { OWN_REACTOR, createPeopleNamer } from './reactions.js';
 
 export interface PollRow {
@@ -79,22 +79,23 @@ export class PollRepo {
    * vote never undoes a later change. True when something changed.
    */
   vote(row: PollVoteRow): boolean {
-    return (
-      this.db
-        .prepare(
-          `INSERT INTO message_poll_votes
-             (message_id, voter, chat_wa_jid, hashes, sender_jid, sender_name, from_me, voted_at)
-           VALUES (@message_id, @voter, @chat_wa_jid, @hashes, @sender_jid, @sender_name, @from_me, @voted_at)
-           ON CONFLICT (message_id, voter) DO UPDATE SET chat_wa_jid = excluded.chat_wa_jid,
-             hashes = excluded.hashes, sender_jid = excluded.sender_jid,
-             sender_name = COALESCE(excluded.sender_name, message_poll_votes.sender_name),
-             voted_at = excluded.voted_at
-           WHERE excluded.voted_at >= message_poll_votes.voted_at
-             AND (excluded.hashes <> message_poll_votes.hashes
-               OR excluded.chat_wa_jid <> message_poll_votes.chat_wa_jid)`,
-        )
-        .run(row).changes > 0
-    );
+    const before = this.db
+      .prepare('SELECT * FROM message_poll_votes WHERE message_id = ? AND voter = ?')
+      .get(row.message_id, row.voter) as PollVoteRow | undefined;
+    if (before && before.voted_at > row.voted_at) return false;
+    // The time moves on also for the same answers: a late vote from in between must not win.
+    this.db
+      .prepare(
+        `INSERT INTO message_poll_votes
+           (message_id, voter, chat_wa_jid, hashes, sender_jid, sender_name, from_me, voted_at)
+         VALUES (@message_id, @voter, @chat_wa_jid, @hashes, @sender_jid, @sender_name, @from_me, @voted_at)
+         ON CONFLICT (message_id, voter) DO UPDATE SET chat_wa_jid = excluded.chat_wa_jid,
+           hashes = excluded.hashes, sender_jid = excluded.sender_jid,
+           sender_name = COALESCE(excluded.sender_name, message_poll_votes.sender_name),
+           voted_at = excluded.voted_at`,
+      )
+      .run(row);
+    return before?.hashes !== row.hashes || before.chat_wa_jid !== row.chat_wa_jid;
   }
 
   polls(ids: string[]): PollRow[] {
@@ -103,15 +104,29 @@ export class PollRepo {
       .all(JSON.stringify(ids)) as PollRow[];
   }
 
-  /** Current choices (none taken back), in the order people voted. */
+  /** The stored choices, oldest first; [] = taken back. */
   votes(ids: string[]): PollVoteRow[] {
     return this.db
       .prepare(
-        `SELECT * FROM message_poll_votes WHERE message_id IN (${placeholders}) AND hashes <> '[]'
+        `SELECT * FROM message_poll_votes WHERE message_id IN (${placeholders})
          ORDER BY voted_at, voter`,
       )
       .all(JSON.stringify(ids)) as PollVoteRow[];
   }
+}
+
+/**
+ * One choice per person: the newest. Someone who voted under a phone number and later under their WhatsApp ID has
+ * two rows once the app learns that both are the same person. `rows` are oldest first; votes taken back go.
+ */
+function currentVotes(rows: readonly PollVoteRow[], aliases: Pick<AliasStore, 'resolve'>) {
+  const newest = new Map<string, PollVoteRow>();
+  for (const row of rows) {
+    const person = row.voter === OWN_REACTOR ? row.voter : aliases.resolve(row.voter);
+    newest.delete(person);
+    newest.set(person, row);
+  }
+  return [...newest.values()].filter((row) => row.hashes !== '[]');
 }
 
 /** The row a WhatsApp vote becomes; null when it names no voter. */
@@ -151,7 +166,7 @@ export function createPollPresenter(ctx: AppContext) {
     const polls = repo.polls(ids);
     const named = people(
       polls.map((p) => ({
-        rows: votes.get(p.message_id) ?? [],
+        rows: currentVotes(votes.get(p.message_id) ?? [], getAliases(ctx)),
         chatKey: chatOf.get(p.message_id)!,
       })),
     );
