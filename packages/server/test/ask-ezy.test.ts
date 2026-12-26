@@ -660,10 +660,10 @@ describe('Ask Ezy pictures (design ask-ezy-image)', () => {
     expect(await status()).toEqual({ connected: true, pictures: true });
     const ai = s.t.ctx.services.ai!;
     ai.saveConnection(
-      { mode: 'api', model: 'o3-mini', apiKey: 'test-api-key-123' },
+      { mode: 'api', model: 'gpt-oss-120b', apiKey: 'test-api-key-123' },
       { userId: 1, ip: null },
     );
-    // The row's default (Fast) runs gpt-4.1-mini, which reads pictures.
+    // The row's default (Fast) runs gpt-6-luna, which reads pictures.
     expect((await status()).pictures).toBe(true);
     s.t.ctx.settings.set(TASK_MODELS_KEY, { api: { askEzy: { choice: 'main' } } });
     expect(await status()).toEqual({ connected: true, pictures: false });
@@ -691,7 +691,7 @@ describe('Ask Ezy pictures (design ask-ezy-image)', () => {
   it('gives a setup turn on a main model without pictures a note in their place', async () => {
     const s = await setup();
     s.t.ctx.services.ai!.saveConnection(
-      { mode: 'api', model: 'o3-mini', apiKey: 'test-api-key-123' },
+      { mode: 'api', model: 'gpt-oss-120b', apiKey: 'test-api-key-123' },
       { userId: 1, ip: null },
     );
     s.setScript(async (tools) => {
@@ -761,7 +761,16 @@ describe('modelReadsPictures', () => {
       'davinci-002',
     ])
       expect(modelReadsPictures('api', id), id).toBe(false);
-    for (const id of ['gpt-4.1-mini', 'gpt-4o', 'gpt-5.1', 'o3', 'o4-mini', 'gpt-4-turbo'])
+    for (const id of [
+      'gpt-6.1-terra',
+      'gpt-6-luna',
+      'gpt-4.1-mini',
+      'gpt-4o',
+      'gpt-5.1',
+      'o3',
+      'o4-mini',
+      'gpt-4-turbo',
+    ])
       expect(modelReadsPictures('api', id), id).toBe(true);
     expect(modelReadsPictures('claude', 'claude-haiku-5-5')).toBe(true);
     expect(modelReadsPictures('chatgpt', 'o3-mini')).toBe(true);

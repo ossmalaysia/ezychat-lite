@@ -16,8 +16,14 @@ feature folder). Design, full inventory and mock: `git show d3fb45fe:docs/featur
   records. Voice transcription keeps its own setting.
 - **Choices:** Fast (the connection's fast model), Main model (the AI connection card's model), or any model the current
   connection lists. **Speed and quality: Faster · Balanced · Smarter** (= reasoning effort low · medium · high) only for
-  models that have it: every ChatGPT model and OpenAI reasoning models (gpt-5…, o-series) on a key. Claude: none (Claude
+  models that have it: every ChatGPT model and OpenAI reasoning models (gpt-5 and later, o-series) on a key. Claude: none (Claude
   thinking for Balanced/Smarter is phase 2). Same words in Lite, Enterprise and Cloud.
+- **OpenAI key models** (`ai/openai-models.ts`, same list as Cloud): gpt-6.1-terra (an empty Model field), gpt-6.2-sol,
+  gpt-6-luna (Fast) and gpt-6.3-astra. The Model field still takes any name.
+- **OpenAI shutdowns:** a saved model that OpenAI has shut down is read as its replacement from that day on
+  (`currentOpenAiModel`; connection, AI models rows, dated snapshots and fine-tuned models). Nothing is rewritten in storage.
+  An empty Model saved before the GPT-6 default (no `gpt6Default` mark on the saved connection) still means gpt-4.1-mini,
+  so it moves to gpt-6-luna on 14 January 2027, never to the dearer gpt-6.1-terra.
 - **Defaults equal the behaviour before the feature**, except Translate and Edit with AI: AI agent replies Main +
   Balanced (the model's own level; nothing is sent); every other row Fast + Faster (Translate was the "Model for
   suggestions"; Edit with AI was the main model).
@@ -63,3 +69,7 @@ feature folder). Design, full inventory and mock: `git show d3fb45fe:docs/featur
   (3,000) and Edit with AI (12,000) on an OpenAI key, and to every OpenAI model that reasons, also those that take no level of ours (o1-mini,
   o1-preview, -pro; `openAiModelReasons`). After a ChatGPT list read fails, AI calls wait 5 minutes before the next
   try. The older suggestions route checks the model before it changes the switch.
+- 2026-12-26: OpenAI shuts down gpt-4.1 and gpt-4.1-mini on 2027-01-14 (gpt-5 and gpt-5-mini went on 2026-12-11). Lite and
+  Enterprise follow the list and replacements the owner chose for Cloud on 2026-12-22. An OpenAI key's Fast rows, and rows
+  on a GPT-6 model, now default to Faster (low), as ChatGPT sign-in does: gpt-6-luna reasons, and at its own medium level a
+  completion would miss its 3 s. Customer enrichment gets the reasoning headroom too. Not tried with a real OpenAI key.

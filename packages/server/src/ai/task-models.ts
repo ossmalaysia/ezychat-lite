@@ -17,6 +17,7 @@ import { audit } from '../db/audit.js';
 import type { DB } from '../db/index.js';
 import type { SettingsStore } from '../db/settings.js';
 import { HttpError } from '../http/errors.js';
+import { currentOpenAiModel, OPENAI_EARLIER_MODELS } from './openai-models.js';
 import { aiProviderSettings } from './settings-keys.js';
 
 /**
@@ -60,7 +61,10 @@ export interface ResolvedTask {
   isDefault: boolean;
 }
 
-/** The saved rows; an unreadable row (or mode) is skipped on its own, so the others keep their choices. */
+/**
+ * The saved rows; an unreadable row (or mode) is skipped on its own, so the others keep their choices. An OpenAI
+ * model that is shut down reads as its replacement.
+ */
 export function readTaskModels(settings: SettingsStore): AiTaskModelsSetting {
   const raw = settings.get<unknown>(TASK_MODELS_KEY, {});
   const out: AiTaskModelsSetting = {};
@@ -71,7 +75,9 @@ export function readTaskModels(settings: SettingsStore): AiTaskModelsSetting {
     const kept: Partial<Record<AiTaskGroup, AiTaskModel>> = {};
     for (const group of AI_TASK_GROUPS) {
       const row = AiTaskModel.safeParse((rows as Record<string, unknown>)[group]);
-      if (row.success) kept[group] = row.data;
+      if (!row.success) continue;
+      kept[group] =
+        mode === 'api' ? { ...row.data, choice: currentOpenAiModel(row.data.choice) } : row.data;
     }
     out[mode] = kept;
   }
@@ -241,7 +247,9 @@ export function migrateTaskModels(
     id.success &&
       id.data !== 'fast' &&
       id.data !== 'main' &&
-      (conn.models.includes(id.data) || conn.listComplete === false)
+      (conn.models.includes(id.data) ||
+        (mode === 'api' && OPENAI_EARLIER_MODELS.includes(id.data)) ||
+        conn.listComplete === false)
       ? { [mode]: { writing: { choice: id.data } } }
       : {},
   );

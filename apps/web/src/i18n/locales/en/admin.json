@@ -832,7 +832,7 @@
     "openLogin": "Open sign-in",
     "invalidLink": "The sign-in link is invalid. Cancel sign-in and try again.",
     "model": "Model (optional)",
-    "apiModelHint": "Leave blank to use gpt-4.1-mini.",
+    "apiModelHint": "Leave blank to use gpt-6.1-terra.",
     "instructions": "AI instructions",
     "instructionsHint": "Pre-filled with recommended instructions; edit them to match your tone, or keep them as they are.",
     "saveConnection": "Save AI connection",

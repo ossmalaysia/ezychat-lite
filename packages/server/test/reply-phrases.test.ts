@@ -418,10 +418,16 @@ describe('phrase routes', () => {
     expect(ai.isSuggestModel('gpt-6.1-sol')).toBe(false);
     ai.saveConnection({ mode: 'api', model: 'gpt-5.5', apiKey: 'sk-test-00000000' }, s.actor);
     expect(ai.suggestModelInfo()).toMatchObject({
-      fastModel: 'gpt-4.1-mini',
+      fastModel: 'gpt-6-luna',
       agentModel: 'gpt-5.5',
     });
-    expect(ai.suggestModelInfo().models).toEqual(['gpt-4.1-mini', 'gpt-5.5', 'gpt-4.1']);
+    expect(ai.suggestModelInfo().models).toEqual([
+      'gpt-6.1-terra',
+      'gpt-6.2-sol',
+      'gpt-6-luna',
+      'gpt-6.3-astra',
+      'gpt-5.5',
+    ]);
     ai.setTaskModels({ tasks: { writing: { choice: 'main' } } }, s.actor);
     expect(ai.suggestModelInfo()).toMatchObject({ model: 'agent', resolved: 'gpt-5.5' });
   });

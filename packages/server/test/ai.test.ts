@@ -981,7 +981,7 @@ it('restricts AI settings to admins, separates global/member changes, never retu
     method: 'PATCH',
     url: '/api/ai/connection',
     headers: authHeaders(cookie),
-    payload: { mode: 'api', model: 'gpt-4.1-mini', apiKey: key },
+    payload: { mode: 'api', model: 'gpt-6.1-terra', apiKey: key },
   });
   expect(saved.statusCode).toBe(200);
   expect(saved.body).not.toContain(key);
@@ -998,7 +998,7 @@ it('restricts AI settings to admins, separates global/member changes, never retu
   expect(memberSaved.statusCode).toBe(200);
   expect(memberSaved.json().settings).toMatchObject({
     mode: 'api',
-    model: 'gpt-4.1-mini',
+    model: 'gpt-6.1-terra',
     displayName: 'New name',
   });
   const directory = await t.app.inject({
@@ -1019,7 +1019,7 @@ it('rejects an incompatible ChatGPT connection before changing saved settings, c
   await vi.advanceTimersByTimeAsync(AI_FALLBACK_MS);
   const before = t.ctx.services.ai!.status();
   const key = t.ctx.settings.getSecret('ai_api_key');
-  const invalid = { mode: 'chatgpt' as const, model: 'gpt-4.1-mini', apiKey: 'new-test-api-key' };
+  const invalid = { mode: 'chatgpt' as const, model: 'gpt-6.1-terra', apiKey: 'new-test-api-key' };
   const response = await t.app.inject({
     method: 'PATCH',
     url: '/api/ai/connection',
@@ -1189,7 +1189,7 @@ it('answers Try it from the draft name and instructions plus saved context witho
     reply: 'Delivery is RM10.',
     action: 'answer',
     handoffReason: null,
-    model: 'gpt-4.1-mini',
+    model: 'gpt-6.1-terra',
     error: null,
   });
   const [, key, prompt] = vi.mocked(provider.generate).mock.calls[0]!;

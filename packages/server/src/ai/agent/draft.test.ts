@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
-import { OPENAI_DEFAULT_MODEL } from '../provider.js';
 import { DRAFT_FAST_MODELS, draftModelSettings, runDraft } from './draft.js';
 
 const usage = {
@@ -69,13 +68,9 @@ describe('draftModelSettings', () => {
     expect(DRAFT_FAST_MODELS.claude).toBe('claude-haiku-5-5');
   });
 
-  it('keeps the fast OpenAI model equal to the app default model', () => {
-    expect(DRAFT_FAST_MODELS.api).toBe(OPENAI_DEFAULT_MODEL);
-  });
-
   it('uses the fixed small OpenAI model for a completion', () => {
     expect(draftModelSettings({ mode: 'api' as const, model: 'gpt-5.5' }, true).model).toBe(
-      DRAFT_FAST_MODELS.api,
+      'gpt-6-luna',
     );
   });
 

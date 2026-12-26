@@ -59,7 +59,7 @@ it('allows 10 answers per minute per admin, then 429 with retry-after', async ()
   for (let i = 0; i < 10; i++) {
     const res = await ask('Delivery?');
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ ok: true, reply: 'RM10', model: 'gpt-4.1-mini' });
+    expect(res.json()).toMatchObject({ ok: true, reply: 'RM10', model: 'gpt-6.1-terra' });
   }
   const limited = await ask('Delivery?');
   expect(limited.statusCode).toBe(429);

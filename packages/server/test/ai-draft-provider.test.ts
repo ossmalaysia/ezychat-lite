@@ -25,7 +25,7 @@ const openAiAnswer = (text: string) =>
       id: 'resp_1',
       object: 'response',
       created_at: 1,
-      model: 'gpt-4.1-mini',
+      model: 'gpt-6-luna',
       status: 'completed',
       output: [
         {
@@ -53,9 +53,9 @@ describe('provider draft (network mocked)', () => {
     vi.stubGlobal('fetch', fetcher);
     expect(
       await draftOpenAi(settings, 'sk-test', prompt, options, new AbortController().signal),
-    ).toEqual({ output: OUTPUT, model: 'gpt-4.1-mini' });
+    ).toEqual({ output: OUTPUT, model: 'gpt-6-luna' });
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(fetcher.mock.calls[0]![1]!.body)).model).toBe('gpt-4.1-mini');
+    expect(JSON.parse(String(fetcher.mock.calls[0]![1]!.body)).model).toBe('gpt-6-luna');
   });
 
   /** One ChatGPT draft call; returns the result and the one Codex request body it sent. */

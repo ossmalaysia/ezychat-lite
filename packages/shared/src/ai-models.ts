@@ -59,15 +59,15 @@ export const AI_TASK_DEFAULTS: Record<AiTaskGroup, 'fast' | 'main'> = {
 
 /**
  * The level a row uses when none is saved: Balanced (the model's own; nothing is sent) for AI agent replies on a
- * model other than Fast and for every row on an OpenAI key (no OpenAI-key call sent a level before), Faster
- * everywhere else (what every ChatGPT draft call sent before).
+ * model other than Fast and, on an OpenAI key, for every row on the main model or a model before GPT-6; Faster
+ * everywhere else. An OpenAI key's Fast model reasons too, and a completion must arrive within 3 s.
  */
 export function defaultTaskThinking(
   group: AiTaskGroup,
   choice: AiTaskChoice,
   mode?: AiConnectionMode,
 ): AiThinking {
-  if (mode === 'api') return 'medium';
+  if (mode === 'api' && choice !== 'fast' && !/^gpt-[6-9]/.test(choice)) return 'medium';
   return group === 'agentReplies' && choice !== 'fast' ? 'medium' : 'low';
 }
 
@@ -76,13 +76,15 @@ export type AiModelTier = z.infer<typeof AiModelTier>;
 
 /**
  * Whether a model of a connection takes a reasoning level: every ChatGPT model, the OpenAI reasoning models
- * on a key (gpt-5…, o-series). Claude: none (extended thinking is phase 2).
+ * on a key (gpt-5 and later, o-series). Claude: none (extended thinking is phase 2).
  */
 export function aiModelHasThinking(mode: AiConnectionMode, model: string): boolean {
   if (mode === 'chatgpt') return true;
   // Chat variants (gpt-5-chat-latest), o1-mini/o1-preview and the -pro models take no (or a fixed) level.
   if (mode === 'api')
-    return /^(gpt-5|o[1-9])/.test(model) && !/-chat|^o1-(mini|preview)|-pro\b/.test(model);
+    return (
+      /^(gpt-([5-9]|\d\d)|o[1-9])/.test(model) && !/-chat|^o1-(mini|preview)|-pro\b/.test(model)
+    );
   return false;
 }
 
@@ -90,6 +92,8 @@ export function aiModelHasThinking(mode: AiConnectionMode, model: string): boole
 export function aiModelTier(mode: AiConnectionMode, model: string): AiModelTier | null {
   if (/luna|mini|haiku/.test(model)) return 'fast';
   if (/(^|-)sol$|opus/.test(model)) return 'smart';
+  // The largest model of an OpenAI key; the ChatGPT sign-in's gpt-6-astra is the middle one of its list.
+  if (model === 'gpt-6.3-astra') return 'smart';
   if (model === 'gpt-5.5') return mode === 'api' ? 'smart' : 'balanced';
   if (/astra|terra|sonnet|^gpt-4\.1$/.test(model)) return 'balanced';
   return null;

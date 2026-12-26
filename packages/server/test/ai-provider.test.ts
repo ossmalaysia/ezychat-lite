@@ -23,7 +23,7 @@ const responseJson = (text: string, status = 'completed') =>
       id: 'resp_1',
       object: 'response',
       created_at: 1,
-      model: 'gpt-4.1-mini',
+      model: 'gpt-6.1-terra',
       status,
       output: [
         {
@@ -59,7 +59,7 @@ describe('OpenAI Responses provider', () => {
     expect(request.redirect).toBe('error');
     const body = JSON.parse(request.body);
     expect(body).toMatchObject({
-      model: 'gpt-4.1-mini',
+      model: 'gpt-6.1-terra',
       store: false,
       instructions: prompt.instructions,
       text: { format: { strict: true, type: 'json_schema' } },

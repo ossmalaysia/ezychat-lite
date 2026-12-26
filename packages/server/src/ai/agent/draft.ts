@@ -1,15 +1,15 @@
 import { generateText, Output, type LanguageModel } from 'ai';
 import type { z } from 'zod';
 import type { AiSettings } from '@ezychat/shared';
+import { OPENAI_FAST_MODEL } from '../openai-models.js';
 import type { AiReasoningEffort, AiRewritePrompt } from '../provider-types.js';
 
 /**
  * Completions must arrive while the teammate still types (the server drops them after 3 s), so
- * they use a fast model of the saved provider. OpenAI: the app's small default model (the same
- * value as `OPENAI_DEFAULT_MODEL`, not imported to keep provider.ts → agent/* one-way). ChatGPT
+ * they use a fast model of the saved provider. ChatGPT
  * sign-in: its model list depends on the account, so `CHATGPT_FAST_DRAFT_MODELS` is tried in order.
  */
-export const DRAFT_FAST_MODELS = { api: 'gpt-4.1-mini', claude: 'claude-haiku-5-5' } as const;
+export const DRAFT_FAST_MODELS = { api: OPENAI_FAST_MODEL, claude: 'claude-haiku-5-5' } as const;
 
 /**
  * ChatGPT sign-in: the account's "fast and affordable" models, newest first. A completion uses the

@@ -143,7 +143,7 @@ import {
   type AiKnowledge,
   type AiSituation,
 } from './prompt.js';
-import { OPENAI_DEFAULT_MODEL } from './provider.js';
+import { OPENAI_DEFAULT_MODEL, OPENAI_EARLIER_MODELS, OPENAI_MODELS } from './openai-models.js';
 import { modelReadsPictures } from './pictures.js';
 import { claudeModelId } from './claude.js';
 import type {
@@ -163,6 +163,7 @@ import {
   AI_SECRET_KEY,
   aiApiKey,
   aiProviderSettings,
+  type StoredAiProvider,
   secretKeyFor,
 } from './settings-keys.js';
 import { AI_VOICE_WAIT_MS, conversationLine, customerText, isTranscribed } from './conversation.js';
@@ -714,10 +715,12 @@ export function createAiService(
     if (current.mode === 'api')
       return [
         ...new Set([
-          DRAFT_FAST_MODELS.api,
-          current.model || OPENAI_DEFAULT_MODEL,
-          'gpt-4.1',
-          'gpt-5.5',
+          ...OPENAI_MODELS,
+          ...(current.model ? [current.model] : []),
+          // A row saved on a model we offered before keeps it (until OpenAI shuts it down).
+          ...Object.values(readTaskModels(ctx.settings).api ?? {})
+            .map((row) => row.choice)
+            .filter((id) => OPENAI_EARLIER_MODELS.includes(id)),
         ]),
       ];
     return [...(provider.knownModels?.() ?? CHATGPT_FALLBACK_MODELS)];
@@ -3010,7 +3013,12 @@ export function createAiService(
       }
       cancelAll();
       ctx.db.transaction(() => {
-        ctx.settings.set(PROVIDER_KEY, { mode: body.mode, model: body.model });
+        ctx.settings.set(PROVIDER_KEY, {
+          mode: body.mode,
+          model: body.model,
+          // An empty OpenAI model saved from now on means the new default (settings-keys.ts).
+          ...(body.mode === 'api' ? { gpt6Default: true as const } : {}),
+        } satisfies StoredAiProvider);
         // Each API-key mode keeps its own key; the other mode's key stays saved.
         if (body.apiKey) ctx.settings.setSecret(secretKeyFor(body.mode) ?? SECRET_KEY, body.apiKey);
         audit(ctx.db, {

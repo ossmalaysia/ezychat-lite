@@ -823,7 +823,7 @@
     "openLogin": "打开登录页面",
     "invalidLink": "登录链接无效。请取消登录后重试。",
     "model": "模型（可选）",
-    "apiModelHint": "留空使用 gpt-4.1-mini。",
+    "apiModelHint": "留空使用 gpt-6.1-terra。",
     "instructions": "AI 指令",
     "instructionsHint": "已预填推荐指令；可按您的语气修改，也可保持不变。",
     "saveConnection": "保存 AI 连接",
