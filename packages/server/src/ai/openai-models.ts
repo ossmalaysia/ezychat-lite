@@ -12,7 +12,7 @@ export const OPENAI_MODELS = [
 export const OPENAI_DEFAULT_MODEL = 'gpt-6.1-terra';
 /** The connection's fast model. */
 export const OPENAI_FAST_MODEL = 'gpt-6-luna';
-/** What an empty Model field meant before 0.1.105; those installs keep it until OpenAI shuts it down. */
+/** What an empty Model field meant before GPT-6 became the default; those installs keep it until OpenAI shuts it down. */
 export const OPENAI_OLD_DEFAULT_MODEL = 'gpt-4.1-mini';
 /** Models an AI models row could name before; a saved one stays on the list, a new choice is not offered it. */
 export const OPENAI_EARLIER_MODELS: readonly string[] = ['gpt-4.1-mini', 'gpt-4.1', 'gpt-5.5'];
