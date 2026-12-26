@@ -492,3 +492,29 @@ Tier **critical**, set by: packages/server/src/index.ts
 Hard stops: none
 
 Decision: **risk:human**
+
+## 2026-12-26 · PR #498 · `73f2322` · risk:human (35)
+
+**NOT READY: critical change without a real WhatsApp test; migration moves existing data; security rule: packages/server/src/inboxes/connections.ts; score 35 < 70: the owner tests and approves · risk:human (35)**
+
+Tier **critical**, set by: packages/server/src/chats/delete.ts, packages/server/src/chats/repo.ts, packages/server/src/db/migrations/053_polls.sql, packages/server/src/main.ts, packages/server/src/messages/polls.ts, packages/server/src/messages/reactions.ts, packages/server/src/messages/repo.ts, packages/server/src/messages/send-queue.ts and 14 more
+
+| Item | Points | Proof |
+| --- | --- | --- |
+| Start | 50 | |
+| Tier: critical | -30 | ✓ |
+| Size: 2522 code lines | -35 | ✓ |
+| Changed-lines coverage 97.2 % | +20 | ✓ |
+| e2e covers the change | +10 | ✓ |
+| Desktop link check | +5 | ✓ |
+| Dev Build check | +10 | ✓ |
+| Screen review | +5 | ✓ |
+| Real-part test | 0 | ✗ missing |
+| Review comments: 0 open of 0 | 0 | ✓ |
+| **Score** | **35** | |
+
+Hard stops: 1. critical change without a real WhatsApp test; 2. migration moves existing data; 3. security rule: packages/server/src/inboxes/connections.ts
+
+Migration: packages/server/src/db/migrations/053_polls.sql — moves-data
+
+Decision: **risk:human**
