@@ -27,7 +27,8 @@ as before (checksum only), and every update after that is checked.
 
 - Unit tests: `publisher.test.ts` (real Windows and Mac signatures on the CI machines), `install.test.ts`.
 - `.github/workflows/update-check.yml` (`e2e/update-install-real.ts`) on every updater change: a real older release
-  refuses an update that is not ours although its checksum matches, then installs a real newer release.
+  refuses an update that is not ours although its checksum matches, then installs a real newer release. It also checks that
+  released installers of both editions pass the signer check.
 
 ## Not covered
 

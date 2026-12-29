@@ -21,7 +21,7 @@ for (const file of args.map((f) => resolve(f))) {
   const run =
     process.platform === 'win32'
       ? spawnSync(
-          'powershell.exe',
+          String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`,
           [
             '-NoProfile',
             '-NonInteractive',
