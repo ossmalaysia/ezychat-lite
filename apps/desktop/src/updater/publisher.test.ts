@@ -136,7 +136,9 @@ describe.skipIf(process.platform !== 'win32')('Test-Publisher on Windows', () =>
 });
 
 describe.skipIf(process.platform !== 'darwin')('check_publisher on macOS', () => {
+  let output = '';
   const accepts = (app: string, bundleId: string, team?: string): boolean => {
+    output = '';
     try {
       execFileSync(
         '/bin/bash',
@@ -144,7 +146,8 @@ describe.skipIf(process.platform !== 'darwin')('check_publisher on macOS', () =>
         { stdio: 'pipe', timeout: 120_000 },
       );
       return true;
-    } catch {
+    } catch (error) {
+      output = String((error as { stderr?: unknown }).stderr ?? error);
       return false;
     }
   };
@@ -166,7 +169,8 @@ describe.skipIf(process.platform !== 'darwin')('check_publisher on macOS', () =>
   it.skipIf(!existsSync(chrome))(
     'accepts a Developer ID app of the named team and app only',
     () => {
-      expect(accepts(chrome, 'com.google.Chrome', 'EQHXZ8M8AV')).toBe(true);
+      const accepted = accepts(chrome, 'com.google.Chrome', 'EQHXZ8M8AV');
+      expect(accepted, output).toBe(true);
       expect(accepts(chrome, 'com.google.Chrome')).toBe(false);
       expect(accepts(chrome, 'org.ossmalaysia.wateaminbox', 'EQHXZ8M8AV')).toBe(false);
     },
