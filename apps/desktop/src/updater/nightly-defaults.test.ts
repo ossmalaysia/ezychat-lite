@@ -61,7 +61,7 @@ vi.mock('./install.js', async (orig) => ({
   },
 }));
 
-const { NightlyRunner, NIGHTLY_PUBLISHER, startNightlyUpdates } = await import('./nightly.js');
+const { NightlyRunner, startNightlyUpdates } = await import('./nightly.js');
 
 const release: DesktopRelease = {
   version: '0.2.0',
@@ -128,7 +128,7 @@ describe('night runner real wiring', () => {
 
     expect(h.checkerOptions[0]).toMatchObject({ currentVersion: '0.1.97', platform: 'win32' });
     expect(h.downloads[0]).toEqual({ directory: expect.stringContaining('updates') });
-    expect(h.prepared[0]).toMatchObject({ nightly: { signer: NIGHTLY_PUBLISHER } });
+    expect(h.prepared[0]).toMatchObject({ nightly: true });
     // icacls first: SYSTEM and Administrators only, inheritance removed.
     expect(h.execs[0]!.file).toBe('icacls');
     expect(h.execs[0]!.args).toEqual(
@@ -171,7 +171,9 @@ describe('night runner real wiring', () => {
 describe('service entry', () => {
   it('starts only in the Windows service with a data folder and port file', async () => {
     expect(await startNightlyUpdates(['--data', dir], { WATI_PORT_FILE: '/r/port' })).toBeNull();
-    expect(await startNightlyUpdates(['--mode', 'service'], { WATI_PORT_FILE: '/r/port' })).toBeNull();
+    expect(
+      await startNightlyUpdates(['--mode', 'service'], { WATI_PORT_FILE: '/r/port' }),
+    ).toBeNull();
     expect(await startNightlyUpdates(['--mode', 'service', '--data', dir], {})).toBeNull();
   });
 

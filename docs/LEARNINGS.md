@@ -555,6 +555,13 @@ dirty`): GitHub creates no `pull_request` run until the base is merged in. Check
 - The update helper is built by the app that is running, so an updater fix protects only updates that start from a
   version which already has it: the one update into the fixed version still runs the old helper. Say so when reporting
   an updater fix.
+- A checksum that comes from the same feed as the file proves the download, not who made it: anything the app installs
+  or runs also needs a signature check against a signer built into the app. On macOS plain `codesign --verify` passes
+  for an ad-hoc signature, so always pass a `--test-requirement` with the team.
+- `umask 077` in a build step also applies to everything the step builds: it made the Mac app 0700/0600, which works
+  after a drag install (the user owns it) and locks everyone out after an in-app update (root owns it). Put it in a
+  subshell around the one secret file. A privileged update path gets a real run that then opens the result as an
+  ordinary user (`e2e/update-install-real.ts`), not only one that ends in `success`.
 - A rebase conflict in an append-only log (`docs/release-review/*.md`, `docs/dev-build-checks.md`): take
   `main`'s file and insert only the lines the PR itself added (`git show <commit> -- <file>`), in date order.
   Never merge by line text (`main` realigned the table, so old rows came back twice), and never run

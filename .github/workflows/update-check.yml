@@ -1,0 +1,62 @@
+# The in-app update on real machines (docs/update-signature.md): runs only when the updater changes, or by hand.
+# It installs an older public release and lets this checkout's update helper refuse an update that is not signed by
+# us, then install a newer public release. It also runs the signer check
+# on released installers of both editions. No secret, nothing is published.
+name: Update check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/desktop/src/updater/**'
+      - 'apps/desktop/src/service/**'
+      - 'e2e/update-install-real.ts'
+      - 'scripts/check-update-signer.ts'
+      - '.github/workflows/update-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Real update (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Refuse a foreign update, install our own
+        run: npm run e2e:update-install -- 0.1.99 0.1.103
+      - name: Released installers of both editions pass the check
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/r"
+          get() { curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/r/$(basename "$1")" "$1"; }
+          L=https://github.com/ossmalaysia/ezychat-lite/releases/download/v0.1.103/EzyChat-Lite-0.1.103
+          E=https://dl.ezychat.ai/enterprise/v0.1.49/EzyChat-Enterprise-0.1.49
+          if [ "$RUNNER_OS" = Windows ]; then
+            get "$L-win-x64.exe"; get "$E-win-x64.exe"
+            npx tsx scripts/check-update-signer.ts "$RUNNER_TEMP"/r/*.exe
+          else
+            for a in arm64 x64; do get "$L-mac-$a.dmg"; get "$E-mac-$a.dmg"; done
+            for d in "$RUNNER_TEMP"/r/*.dmg; do
+              m=$(mktemp -d)
+              hdiutil attach "$d" -readonly -nobrowse -mountpoint "$m" -quiet
+              case "$d" in *Enterprise*) id=com.anchorsprint.ezychat.enterprise ;; *) id=org.ossmalaysia.wateaminbox ;; esac
+              npx tsx scripts/check-update-signer.ts --bundle-id "$id" "$m"/*.app
+              hdiutil detach "$m" -quiet
+            done
+          fi

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Restart and update now also checks that the new version is signed by Anchor Sprint, on Windows and Mac. An update that is not signed by us is refused and your app stays as it is. The automatic night update already did this.
+
 ### Changed
 
 - OpenAI API key: EzyChat now uses OpenAI's current models, because OpenAI switches off gpt-4.1 and gpt-4.1-mini on 14 January 2027. The choices are gpt-6.1-terra (the new default), gpt-6.2-sol, gpt-6-luna (quick jobs) and gpt-6.3-astra. You do not have to do anything: if you use a model that OpenAI switches off, EzyChat moves to its replacement on that day (gpt-4.1-mini becomes gpt-6-luna). ChatGPT sign-in and Claude do not change.
@@ -21,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A verification code (OTP) that WhatsApp shows on your phone only now leaves a line in the chat: "Open WhatsApp on your phone to see this code". WhatsApp never sends the code itself to linked apps, so EzyChat cannot show it. The AI agent does not answer these.
 - Business messages sent as WhatsApp templates (order updates, delivery notices, promotions) now show with their text, links and picture. Before, they were missing from the chat.
+- Mac: after Restart and update, the new version opens again. Before, the update could leave the app closed to your own Mac account, so it would not open. If this happened to you, download the installer from ezychat.ai and drag EzyChat into Applications again; your chats and settings are kept.
 - Installing a new version by hand over the background service now stops the service first and starts it again afterwards. Before, the running service could hold the app files, and after the install it stayed stopped until someone started it.
 
 ## [0.1.103] - 2026-12-16

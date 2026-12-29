@@ -30,8 +30,6 @@ import {
 
 /** Must equal NIGHTLY_BRIDGE_KEY in packages/shared/src/app-updates.ts (pinned by nightly.test.ts). */
 export const NIGHTLY_BRIDGE_KEY = 'ezychat.nightlyUpdates.v1';
-/** The publisher whose Authenticode signature a night install requires (both editions). */
-export const NIGHTLY_PUBLISHER = 'Anchor Sprint Pte. Ltd.';
 export const NIGHTLY_TICK_MS = 15 * 60_000;
 export const NIGHTLY_CHECK_MS = 6 * 60 * 60_000;
 /** Open web pages are told to close before the service stops. */
@@ -389,7 +387,7 @@ async function defaultInstall(
   const handoff = await prepareUpdateInstall({
     artifact,
     context,
-    nightly: { signer: NIGHTLY_PUBLISHER },
+    nightly: true,
     dependencies: {
       controlRoot,
       // No signed-in person to report to: this runner keeps the result.

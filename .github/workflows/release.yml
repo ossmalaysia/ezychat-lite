@@ -105,15 +105,22 @@ jobs:
         shell: bash
         run: |
           args=()
+          # Installed apps refuse an update that is not signed by us (docs/update-signature.md); forks build unsigned.
+          if [ "$GITHUB_REPOSITORY" = ossmalaysia/ezychat-lite ]; then
+            if [ "$RUNNER_OS" = macOS ] && [ -z "$CSC_LINK" ]; then echo "::error::CSC_LINK is missing: a release must be signed"; exit 1; fi
+            if [ "$RUNNER_OS" = Windows ] && [ -z "$AZURE_SIGN_ACCOUNT" ]; then echo "::error::AZURE_SIGN_ACCOUNT is missing: a release must be signed"; exit 1; fi
+          fi
           if [ "$RUNNER_OS" = macOS ] && [ -n "$CSC_LINK" ]; then
-            umask 077
-            printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
+            # Only the key file is private. A umask for the whole step also closed the app's own files (0700/0600): an
+            # in-app update makes them root's, and then nobody could open the app.
+            (umask 077; printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8")
             export APPLE_API_KEY="$RUNNER_TEMP/apple-api-key.p8"
             args=(-c.mac.identity="Anchor Sprint Pte. Ltd. (4N9HTT975Q)" -c.mac.hardenedRuntime=true -c.mac.notarize=true)
             echo "MAC_DEVELOPER_ID=1" >> "$GITHUB_ENV"
           fi
           npx electron-builder --config electron-builder.yml --${{ matrix.platform }} ${{ matrix.target }}:${{ matrix.arch }} --publish never "${args[@]}"
         env:
+          AZURE_SIGN_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
@@ -130,10 +137,15 @@ jobs:
           [ ${#apps[@]} -gt 0 ] || { echo "::error::no packaged .app found"; exit 1; }
           for app in "${apps[@]}"; do
             codesign --verify --deep --strict --verbose=2 "$app"
+            # After an in-app update the app belongs to root: everybody must be able to read it.
+            closed=$(find "$app" ! -type l \( ! -perm -004 -o -type d ! -perm -005 \))
+            [ -z "$closed" ] || { echo "::error::not readable by every user: $(echo "$closed" | head -3)"; exit 1; }
             if [ "${MAC_DEVELOPER_ID:-}" = 1 ]; then
               codesign -dvv "$app" 2>&1 | grep -q 'Authority=Developer ID Application: Anchor Sprint Pte. Ltd. (4N9HTT975Q)'
               spctl --assess --type execute --verbose=2 "$app"
               xcrun stapler validate "$app"
+              # Installed apps refuse any other signer (docs/update-signature.md).
+              npm run check:update-signer -- "$app"
             fi
           done
       - name: Verify the Windows installer signature
@@ -149,6 +161,9 @@ jobs:
             Write-Output "$($f.Name): $($s.Status) $cn"
             if ($s.Status -ne 'Valid' -or $cn -notlike "CN=$env:PUBLISHER,*") { exit 1 }
           }
+          # Installed apps refuse any other signer (docs/update-signature.md).
+          npm run check:update-signer -- @($files.FullName)
+          if ($LASTEXITCODE -ne 0) { exit 1 }
         env:
           PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
       - name: Smoke packaged server with isolated test data
