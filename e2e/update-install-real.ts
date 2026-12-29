@@ -8,7 +8,7 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -17,6 +17,7 @@ import {
   type InstallContext,
   type InstallPlan,
 } from '../apps/desktop/src/updater/install.js';
+import { buildSystemTaskCommand } from '../apps/desktop/src/updater/nightly.js';
 import { UNTRUSTED_UPDATE_MESSAGE } from '../apps/desktop/src/updater/publisher.js';
 
 const [from, to] = process.argv.slice(2);
@@ -80,6 +81,9 @@ function installedVersion(): string {
   return (JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version;
 }
 
+let plan: InstallPlan | undefined;
+const stageLog = (name: string) => join(plan?.stageDir ?? work, name);
+
 /** One update attempt with the checksum of the given file; resolves with the helper's last state. */
 async function update(filePath: string): Promise<{ phase: string; message: string }> {
   const app = spawn(context(1).execPath, ['-e', 'setInterval(() => {}, 1000)'], {
@@ -87,7 +91,6 @@ async function update(filePath: string): Promise<{ phase: string; message: strin
     stdio: 'ignore',
   });
   await sleep(3000);
-  let plan: InstallPlan | undefined;
   const state = () =>
     JSON.parse(readFileSync(join(plan!.stageDir, 'state.json'), 'utf8')) as {
       phase: string;
@@ -108,15 +111,25 @@ async function update(filePath: string): Promise<{ phase: string; message: strin
         launchBroker: async (value) => {
           plan = value;
         },
-        // Windows: the app's own elevated launcher. macOS: sudo stands in for the password prompt.
-        ...(windows
-          ? {}
-          : {
-              launchElevated: async (value: InstallPlan, script: string) => {
-                const encoded = Buffer.from(script, 'utf8').toString('base64');
-                run('/usr/bin/sudo', ['/bin/bash', '-c', buildMacHelperBootstrap(value, encoded)]);
-              },
-            }),
+        // Stand-ins for the administrator prompt, which a CI machine cannot answer: a SYSTEM task (as the night
+        // update does) and sudo. The helper script itself is the app's own, unchanged.
+        launchElevated: async (value: InstallPlan, script: string) => {
+          if (windows) {
+            const helper = join(value.controlDir, 'install.ps1');
+            const wrapper = join(value.controlDir, 'run.ps1');
+            writeFileSync(helper, '\uFEFF' + script);
+            writeFileSync(wrapper, `& '${helper}' *> '${join(work, 'helper.log')}'`);
+            run('powershell.exe', [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              buildSystemTaskCommand('ezychat-update-check', wrapper),
+            ]);
+            return;
+          }
+          const encoded = Buffer.from(script, 'utf8').toString('base64');
+          run('/usr/bin/sudo', ['/bin/bash', '-c', buildMacHelperBootstrap(value, encoded)]);
+        },
       },
     });
     await handoff.commit();
@@ -134,7 +147,14 @@ async function update(filePath: string): Promise<{ phase: string; message: strin
 
 function expectThat(what: string, ok: boolean, detail: unknown): void {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${what}: ${JSON.stringify(detail)}`);
-  if (!ok) process.exit(1);
+  if (ok) return;
+  for (const log of [
+    join(work, 'helper.log'),
+    stageLog('helper-error.log'),
+    stageLog('helper.log'),
+  ])
+    if (existsSync(log)) console.log(`${log}:\n${readFileSync(log, 'utf8')}`);
+  process.exit(1);
 }
 
 const oldInstaller = await download(from);
