@@ -54,11 +54,11 @@ const context = (oldPid: number): InstallContext =>
   windows
     ? {
         platform: 'win32',
-        execPath: 'C:\\Program Files\\EzyChat Lite\\EzyChat Lite.exe',
+        execPath: String.raw`C:\Program Files\EzyChat Lite\EzyChat Lite.exe`,
         appBundle: null,
         userDataDir: join(process.env.APPDATA!, 'WA Team Inbox'),
-        machineDataDir: 'C:\\ProgramData\\wa-team-inbox',
-        serviceRunDir: 'C:\\ProgramData\\wa-team-inbox\\run',
+        machineDataDir: String.raw`C:\ProgramData\wa-team-inbox`,
+        serviceRunDir: String.raw`C:\ProgramData\wa-team-inbox\run`,
         serviceInstalled: false,
         oldPid,
       }
@@ -75,7 +75,7 @@ const context = (oldPid: number): InstallContext =>
 
 function installedVersion(): string {
   const resources = windows
-    ? 'C:\\Program Files\\EzyChat Lite\\resources'
+    ? String.raw`C:\Program Files\EzyChat Lite\resources`
     : '/Applications/EzyChat Lite.app/Contents/Resources';
   const file = join(resources, 'app.asar.unpacked', 'dist', 'package.json');
   return (JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version;
@@ -190,3 +190,9 @@ expectThat('the installed app was not changed', installedVersion() === from, ins
 const installed = await update(newInstaller);
 expectThat('our signed release installs', installed.phase === 'success', installed);
 expectThat('the newer release is in place', installedVersion() === to, installedVersion());
+// The update belongs to root (macOS) now: this ordinary user must still be able to run it.
+const opened = execFileSync(context(1).execPath, ['-p', '"opens"'], {
+  encoding: 'utf8',
+  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+}).trim();
+expectThat('the ordinary user can still open the app', opened === 'opens', opened);

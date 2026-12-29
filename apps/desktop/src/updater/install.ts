@@ -699,7 +699,8 @@ export function buildMacInstallScript(plan: InstallPlan): string {
       `}`,
       `check_hash() { [ "$(shasum -a 256 "$installer" | awk '{print $1}')" = "$expected_hash" ]; }`,
       ...macPublisherCheck(product.appUserModelId),
-      `protect_tree() { chown -hRP root:wheel "$1"; chmod -RN "$1"; chmod -R go-w "$1"; }`,
+      // a+rX: the app now belongs to root, so a file that only its owner may read would lock every user out of it.
+      `protect_tree() { chown -hRP root:wheel "$1"; chmod -RN "$1"; chmod -R go-w,a+rX "$1"; }`,
       `validate_links() {`,
       `  local base="$1" link target resolved`,
       `  while IFS= read -r link; do`,

@@ -29,6 +29,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "e2e": "playwright test",
+    "e2e:update-install": "tsx e2e/update-install-real.ts",
+    "check:update-signer": "tsx scripts/check-update-signer.ts",
     "e2e:electron-links": "node e2e/run-electron-links.mjs",
     "version:sync": "node scripts/sync-version.mjs",
     "templates:export": "tsx scripts/export-templates.mjs"

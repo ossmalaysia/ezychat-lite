@@ -28,7 +28,7 @@ for (const file of args.map((f) => resolve(f))) {
             '-Command',
             [
               ...windowsPublisherCheck(),
-              `if (-not (Test-Publisher '${file.replace(/'/g, "''")}')) { exit 1 }`,
+              `if (-not (Test-Publisher '${file.replaceAll("'", "''")}')) { exit 1 }`,
             ].join('\n'),
           ],
           { stdio: 'inherit' },

@@ -208,6 +208,8 @@ describe('macOS update helper safety', () => {
     expect(script).toContain('org.ossmalaysia.wateaminbox');
     expect(script).toContain('CFBundleShortVersionString');
     expect(script).toContain('chmod -RN');
+    // The app belongs to root afterwards: without a+rX a file only its owner may read locks every user out.
+    expect(script).toContain('chmod -R go-w,a+rX "$1"');
     expect(script).toContain('Runtime link escapes the app');
     expect(script).toContain('xattr -dr com.apple.quarantine "$new_main"');
     expect(script.indexOf('ditto --noacl "$app" "$backup_main"')).toBeLessThan(

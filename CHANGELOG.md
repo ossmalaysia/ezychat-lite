@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A verification code (OTP) that WhatsApp shows on your phone only now leaves a line in the chat: "Open WhatsApp on your phone to see this code". WhatsApp never sends the code itself to linked apps, so EzyChat cannot show it. The AI agent does not answer these.
 - Business messages sent as WhatsApp templates (order updates, delivery notices, promotions) now show with their text, links and picture. Before, they were missing from the chat.
+- Mac: after Restart and update, the new version opens again. Before, the update could leave the app closed to your own Mac account, so it would not open. If this happened to you, download the installer from ezychat.ai and drag EzyChat into Applications again; your chats and settings are kept.
 - Installing a new version by hand over the background service now stops the service first and starts it again afterwards. Before, the running service could hold the app files, and after the install it stayed stopped until someone started it.
 
 ## [0.1.103] - 2026-12-16

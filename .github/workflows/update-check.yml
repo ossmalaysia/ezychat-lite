@@ -36,21 +36,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - name: TEMPORARY - file modes in the released Mac images
-        if: runner.os == 'macOS'
-        run: |
-          cd "$RUNNER_TEMP"
-          L=https://github.com/ossmalaysia/ezychat-lite/releases/download; E=https://dl.ezychat.ai/enterprise
-          for u in $L/v0.1.99/EzyChat-Lite-0.1.99-mac-arm64.dmg $L/v0.1.103/EzyChat-Lite-0.1.103-mac-arm64.dmg $E/v0.1.49/EzyChat-Enterprise-0.1.49-mac-arm64.dmg; do
-            curl -fsSL -o m.dmg "$u"; m=$(mktemp -d); hdiutil attach m.dmg -readonly -nobrowse -mountpoint "$m" -quiet
-            echo "MODES $u: total $(find "$m"/*.app | wc -l), not readable by others $(find "$m"/*.app ! -type l ! -perm -004 | wc -l), folders not open to others $(find "$m"/*.app -type d ! -perm -005 | wc -l)"
-            find "$m"/*.app ! -type l ! -perm -004 | head -5 | sed 's/^/MODES   /'
-            ls -ld "$m"/*.app "$m"/*.app/Contents/MacOS/* | sed 's/^/MODES   /'
-            hdiutil detach "$m" -quiet
-          done
+      - run: npm ci --ignore-scripts
       - name: Refuse a foreign update, install our own
-        run: npx tsx e2e/update-install-real.ts 0.1.99 0.1.103
+        run: npm run e2e:update-install -- 0.1.99 0.1.103
       - name: TEMPORARY - released installers of both editions pass the check
         if: always()
         shell: bash
