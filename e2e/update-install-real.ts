@@ -187,6 +187,13 @@ expectThat(
 );
 expectThat('the installed app was not changed', installedVersion() === from, installedVersion());
 
+const older = await update(oldInstaller);
+expectThat(
+  'our own older release under the new name is refused before anything is touched',
+  older.phase === 'error' && older.message.startsWith('The update could not be prepared'),
+  older,
+);
+
 const installed = await update(newInstaller);
 expectThat('our signed release installs', installed.phase === 'success', installed);
 expectThat('the newer release is in place', installedVersion() === to, installedVersion());

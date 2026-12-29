@@ -105,6 +105,11 @@ jobs:
         shell: bash
         run: |
           args=()
+          # Installed apps refuse an update that is not signed by us (docs/update-signature.md); forks build unsigned.
+          if [ "$GITHUB_REPOSITORY" = ossmalaysia/ezychat-lite ]; then
+            if [ "$RUNNER_OS" = macOS ] && [ -z "$CSC_LINK" ]; then echo "::error::CSC_LINK is missing: a release must be signed"; exit 1; fi
+            if [ "$RUNNER_OS" = Windows ] && [ -z "$AZURE_SIGN_ACCOUNT" ]; then echo "::error::AZURE_SIGN_ACCOUNT is missing: a release must be signed"; exit 1; fi
+          fi
           if [ "$RUNNER_OS" = macOS ] && [ -n "$CSC_LINK" ]; then
             # Only the key file is private. A umask for the whole step also closed the app's own files (0700/0600): an
             # in-app update makes them root's, and then nobody could open the app.
@@ -115,6 +120,7 @@ jobs:
           fi
           npx electron-builder --config electron-builder.yml --${{ matrix.platform }} ${{ matrix.target }}:${{ matrix.arch }} --publish never "${args[@]}"
         env:
+          AZURE_SIGN_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           CSC_LINK: ${{ runner.os == 'macOS' && secrets.CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}

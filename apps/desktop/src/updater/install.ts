@@ -547,6 +547,9 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `  Check-Hash`,
       // Always, on our own copy that no ordinary user can change: the checksum alone comes from the release itself.
       `  if (-not (Test-Publisher $installer)) { $untrusted = $true; throw 'The installer is not signed by the publisher' }`,
+      // Our signature is also on older versions and on the other edition: it must be this product's named version.
+      `  $info = (Get-Item -LiteralPath $installer).VersionInfo`,
+      `  if (@(${product.executableNames.map(psQuote).join(', ')}) -cnotcontains ([string]$info.ProductName).Trim() -or ([string]$info.ProductVersion).Trim() -cne $version) { throw 'Wrong update identity or version' }`,
       `  New-Item -ItemType Directory -Path $backup | Out-Null`,
       `  Get-ChildItem -LiteralPath $installDir -Force | Copy-Item -Destination $backup -Recurse -Force`,
       `  $backupReady = $true`,

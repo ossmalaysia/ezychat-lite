@@ -63,3 +63,9 @@ jobs:
               hdiutil detach "$m" -quiet
             done
           fi
+      - name: TEMPORARY - the check from PowerShell 7, as release.yml runs it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm run check:update-signer -- @((Get-ChildItem "$env:RUNNER_TEMP/r/*.exe").FullName)
+          if ($LASTEXITCODE -ne 0) { exit 1 }

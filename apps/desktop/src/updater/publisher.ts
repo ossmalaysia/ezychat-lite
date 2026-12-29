@@ -23,6 +23,9 @@ export const UNTRUSTED_UPDATE_MESSAGE =
 /** PowerShell `Test-Publisher <file>`: the Authenticode signature is valid and its signer is the publisher. */
 export function windowsPublisherCheck(name: string = UPDATE_PUBLISHER.windowsName): string[] {
   return [
+    // Windows' own modules only: with PowerShell 7's path the signature command does not load, and a folder of the
+    // user's must not supply it.
+    `$env:PSModulePath = Join-Path $PSHOME 'Modules'`,
     `function Test-Publisher([string]$File) {`,
     `  $signature = Get-AuthenticodeSignature -LiteralPath $File`,
     `  if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) { return $false }`,

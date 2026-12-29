@@ -72,6 +72,12 @@ describe('every update must be signed by the publisher', () => {
     expect(check).toBeGreaterThan(script.indexOf('-Destination $installer'));
     expect(check).toBeLessThan(script.indexOf('Copy-Item -Destination $backup'));
     expect(check).toBeLessThan(script.indexOf("Write-State 'ready'"));
+    // Signed by us, but another edition or version: refused before anything is backed up or stopped.
+    const identity = script.indexOf(
+      "if (@('EzyChat Lite', 'WA Team Inbox') -cnotcontains ([string]$info.ProductName).Trim()",
+    );
+    expect(identity).toBeGreaterThan(check);
+    expect(identity).toBeLessThan(script.indexOf('Copy-Item -Destination $backup'));
     expect(script).toContain(`if ($untrusted) { '${UNTRUSTED_UPDATE_MESSAGE}' }`);
   });
 
@@ -111,6 +117,14 @@ describe.skipIf(process.platform !== 'win32')('Test-Publisher on Windows', () =>
     expect(test(process.execPath, 'OpenJS Foundation')).toBe('True');
     expect(test(process.execPath, 'OpenJS')).toBe('False');
     expect(test(process.execPath)).toBe('False');
+    // Started from PowerShell 7, whose module path stops Windows PowerShell from loading the signature command.
+    const before = process.env.PSModulePath;
+    process.env.PSModulePath = 'C:\\Program Files\\PowerShell\\7\\Modules';
+    try {
+      expect(test(process.execPath, 'OpenJS Foundation')).toBe('True');
+    } finally {
+      process.env.PSModulePath = before;
+    }
     const changed = join(dir, 'changed.exe');
     cpSync(process.execPath, changed);
     writeFileSync(changed, Buffer.from('x'), { flag: 'r+' });
