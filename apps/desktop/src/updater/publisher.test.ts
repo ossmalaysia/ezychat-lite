@@ -165,14 +165,15 @@ describe.skipIf(process.platform !== 'darwin')('check_publisher on macOS', () =>
     expect(accepts(app, 'org.ossmalaysia.wateaminbox')).toBe(false);
   }, 120_000);
 
-  const chrome = '/Applications/Google Chrome.app';
-  it.skipIf(!existsSync(chrome))(
+  // Firefox, not Chrome or Edge: on GitHub's machines those two carry Finder attributes that --strict refuses.
+  const firefox = '/Applications/Firefox.app';
+  it.skipIf(!existsSync(firefox))(
     'accepts a Developer ID app of the named team and app only',
     () => {
-      const accepted = accepts(chrome, 'com.google.Chrome', 'EQHXZ8M8AV');
+      const accepted = accepts(firefox, 'org.mozilla.firefox', '43AQ936H96');
       expect(accepted, output).toBe(true);
-      expect(accepts(chrome, 'com.google.Chrome')).toBe(false);
-      expect(accepts(chrome, 'org.ossmalaysia.wateaminbox', 'EQHXZ8M8AV')).toBe(false);
+      expect(accepts(firefox, 'org.mozilla.firefox')).toBe(false);
+      expect(accepts(firefox, 'org.ossmalaysia.wateaminbox', '43AQ936H96')).toBe(false);
     },
     300_000,
   );

@@ -38,18 +38,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: TEMPORARY - why the unit test refuses Chrome on this machine
-        if: runner.os == 'macOS'
-        run: |
-          set +e
-          for a in "/Applications/Google Chrome.app" "/Applications/Firefox.app" "/Applications/Microsoft Edge.app"; do
-            echo "== $a"; codesign -dv --verbose=2 "$a" 2>&1 | grep -E "^(Identifier|Authority|TeamIdentifier)"
-            for f in "--verify" "--verify --strict" "--verify --deep" "--verify --deep --strict"; do
-              echo "-- $f"; codesign $f --verbose=1 "$a" 2>&1 | tail -4
-            done
-          done
-          npx vitest run apps/desktop/src/updater/publisher.test.ts
-          exit 0
       - name: Refuse a foreign update, install our own
         run: npm run e2e:update-install -- 0.1.99 0.1.103
       - name: Released installers of both editions pass the check
