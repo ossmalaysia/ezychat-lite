@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Restart and update now also checks that the new version is signed by Anchor Sprint, on Windows and Mac. An update that is not signed by us is refused and your app stays as it is. The automatic night update already did this.
+
 ### Changed
 
 - OpenAI API key: EzyChat now uses OpenAI's current models, because OpenAI switches off gpt-4.1 and gpt-4.1-mini on 14 January 2027. The choices are gpt-6.1-terra (the new default), gpt-6.2-sol, gpt-6-luna (quick jobs) and gpt-6.3-astra. You do not have to do anything: if you use a model that OpenAI switches off, EzyChat moves to its replacement on that day (gpt-4.1-mini becomes gpt-6-luna). ChatGPT sign-in and Claude do not change.

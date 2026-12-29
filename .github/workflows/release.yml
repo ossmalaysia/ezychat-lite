@@ -134,6 +134,8 @@ jobs:
               codesign -dvv "$app" 2>&1 | grep -q 'Authority=Developer ID Application: Anchor Sprint Pte. Ltd. (4N9HTT975Q)'
               spctl --assess --type execute --verbose=2 "$app"
               xcrun stapler validate "$app"
+              # Installed apps refuse any other signer (docs/update-signature.md).
+              npx tsx scripts/check-update-signer.ts "$app"
             fi
           done
       - name: Verify the Windows installer signature
@@ -149,6 +151,9 @@ jobs:
             Write-Output "$($f.Name): $($s.Status) $cn"
             if ($s.Status -ne 'Valid' -or $cn -notlike "CN=$env:PUBLISHER,*") { exit 1 }
           }
+          # Installed apps refuse any other signer (docs/update-signature.md).
+          npx tsx scripts/check-update-signer.ts @($files.FullName)
+          if ($LASTEXITCODE -ne 0) { exit 1 }
         env:
           PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
       - name: Smoke packaged server with isolated test data

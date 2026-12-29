@@ -3,11 +3,15 @@ import type { NightlyServerPort, NightlyUpdatesBridge } from '@ezychat/shared';
 import { NIGHTLY_BRIDGE_KEY as SHARED_KEY } from '../../../../packages/shared/src/app-updates.js';
 import type { DesktopRelease } from '../../../../packages/shared/src/desktop-updates.js';
 import { LITE_PRODUCT, activeProduct, resetActiveProductForTests } from '../product.js';
-import { buildWindowsInstallScript, prepareUpdateInstall, type InstallPlan } from './install.js';
+import {
+  buildMacInstallScript,
+  buildWindowsInstallScript,
+  prepareUpdateInstall,
+  type InstallPlan,
+} from './install.js';
 import {
   EMPTY_STATE,
   NIGHTLY_BRIDGE_KEY,
-  NIGHTLY_PUBLISHER,
   NightlyRunner,
   buildSystemTaskCommand,
   nightlyBridge,
@@ -231,7 +235,7 @@ describe('helper launch and night script', () => {
       artifact: { ...artifact, version: '0.2.0' },
       stageDir: `C:\\ProgramData\\wa-team-inbox-updates\\${nonce}`,
       controlDir: 'C:\\ProgramData\\wa-team-inbox\\updates\\control\\c1',
-      ...(nightly ? { nightly: { signer: NIGHTLY_PUBLISHER } } : {}),
+      ...(nightly ? { nightly: true } : {}),
     };
   }
 
@@ -245,28 +249,34 @@ describe('helper launch and night script', () => {
     expect(cmd).toContain("Start-ScheduledTask -TaskName 'wa-team-inbox-nightly-update'");
   });
 
-  it('night mode checks the publisher, closes open windows and reopens them; the normal script does not', () => {
+  it('night mode closes open windows and reopens them, the normal script does not; both check the publisher', () => {
     const night = buildWindowsInstallScript(plan());
-    expect(night).toContain('Get-AuthenticodeSignature -LiteralPath $installer');
-    expect(night).toContain(`-notmatch '(^|,\\s*)CN="?Anchor Sprint Pte\\. Ltd\\."?(,|$)'`);
     expect(night).toContain(`($o.Domain + '\\' + $o.User)`);
-    expect(night).toMatch(/Check-Hash\r\n {2}Assert-Publisher/u);
     expect(night).toContain('$owners = @(Get-AppOwners)');
     expect(night).toContain('Stop-Process -Id $_.ProcessId -Force');
     expect(night).toContain('-LogonType Interactive -RunLevel Limited');
     expect(night).toContain('  Start-AppForOwners $owners');
     expect(night).toContain('  if ($accepted) { Start-AppForOwners $owners }');
-    // The publisher check comes before the rollback copy and before any approval.
-    expect(night.indexOf('  Assert-Publisher')).toBeLessThan(night.indexOf("Write-State 'ready'"));
     const normal = buildWindowsInstallScript(plan(false));
-    for (const word of ['Assert-Publisher', 'Get-AppOwners', 'Start-AppForOwners', 'Stop-Process'])
+    for (const script of [night, normal])
+      expect(script).toMatch(/Check-Hash\r\n {2}if \(-not \(Test-Publisher \$installer\)\)/u);
+    for (const word of ['Get-AppOwners', 'Start-AppForOwners', 'Stop-Process'])
       expect(normal).not.toContain(word);
   });
 
-  it('refuses a night plan with an odd signer or on macOS', () => {
-    expect(() =>
-      buildWindowsInstallScript({ ...plan(), nightly: { signer: "x'; Remove-Item C:\\" } }),
-    ).toThrow(/Invalid nightly update plan/u);
+  it('refuses a night plan on macOS', () => {
+    const mac = plan();
+    mac.context.platform = 'darwin';
+    for (const key of ['execPath', 'userDataDir', 'machineDataDir', 'serviceRunDir'] as const)
+      mac.context[key] = '/x';
+    mac.artifact = {
+      ...mac.artifact,
+      filePath: '/x.dmg',
+      assetName: 'EzyChat-Lite-0.2.0-mac-arm64.dmg',
+    };
+    mac.stageDir = `/x/${mac.nonce}`;
+    mac.controlDir = '/c';
+    expect(() => buildMacInstallScript(mac)).toThrow(/Invalid nightly update plan/u);
   });
 
   it('puts the control folder where the runner says', async () => {
@@ -281,7 +291,7 @@ describe('helper launch and night script', () => {
       prepareUpdateInstall({
         artifact: { ...artifact, filePath: file, sha256: 'b'.repeat(64), size: 1 },
         context: plan().context,
-        nightly: { signer: NIGHTLY_PUBLISHER },
+        nightly: true,
         dependencies: { controlRoot: root, launchBroker },
       }),
     ).rejects.toThrow(/checksum changed/u);

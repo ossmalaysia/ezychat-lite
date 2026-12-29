@@ -1,0 +1,41 @@
+# The in-app update on real machines (docs/update-signature.md): runs only when the updater changes, or by hand.
+# It installs an older public release and lets this checkout's update helper refuse an update that is not signed by
+# us, then install a newer public release. No secret, nothing is published.
+name: Update check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/desktop/src/updater/**'
+      - 'apps/desktop/src/service/**'
+      - 'e2e/update-install-real.ts'
+      - 'scripts/check-update-signer.ts'
+      - '.github/workflows/update-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Real update (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Refuse a foreign update, install our own
+        run: npx tsx e2e/update-install-real.ts 0.1.99 0.1.103

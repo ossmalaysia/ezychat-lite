@@ -7,6 +7,7 @@ import { join, posix, win32 } from 'node:path';
 import { exec as sudoExec } from '@vscode/sudo-prompt';
 import { activeProduct, escapeRegExp } from '../product.js';
 import { shQuote } from '../service/macos.js';
+import { macPublisherCheck, UNTRUSTED_UPDATE_MESSAGE, windowsPublisherCheck } from './publisher.js';
 import {
   psQuote,
   windowsRuntimeSecurityHelpers,
@@ -47,11 +48,10 @@ export interface InstallPlan {
   controlDir: string;
   nonce: string;
   /**
-   * Unattended night install from the Windows service (docs/nightly-updates.md): the installer must also carry
-   * the publisher's valid Authenticode signature, open app windows of signed-in people are closed after a
-   * grace period and reopened for each of them once the service is back.
+   * Unattended night install from the Windows service (docs/nightly-updates.md): open app windows of signed-in
+   * people are closed after a grace period and reopened for each of them once the service is back.
    */
-  nightly?: { signer: string };
+  nightly?: boolean;
 }
 
 interface HelperState {
@@ -80,7 +80,7 @@ export interface PrepareUpdateInstallOptions {
   onProgress?: (message: string) => void;
   dependencies?: InstallDependencies;
   /** Night mode of the Windows script (see InstallPlan.nightly). */
-  nightly?: { signer: string };
+  nightly?: boolean;
 }
 
 const resultMessage = 'Update installed. Your conversations, accounts and settings are preserved.';
@@ -172,11 +172,7 @@ function validatePlan(plan: InstallPlan): void {
   if (!Number.isSafeInteger(context.oldPid) || context.oldPid < 1)
     throw new Error('Invalid application process');
   if (!/^[a-f0-9-]{36}$/u.test(plan.nonce)) throw new Error('Invalid updater handoff');
-  if (
-    plan.nightly &&
-    (context.platform !== 'win32' || !/^[\w .,&'-]{2,100}$/u.test(plan.nightly.signer))
-  )
-    throw new Error('Invalid nightly update plan');
+  if (plan.nightly && context.platform !== 'win32') throw new Error('Invalid nightly update plan');
   if (path.basename(plan.stageDir) !== plan.nonce) throw new Error('Invalid updater staging path');
   if (
     context.platform === 'win32' &&
@@ -249,7 +245,7 @@ export async function prepareUpdateInstall(
     nonce,
     stageDir: (context.platform === 'win32' ? win32 : posix).join(stageRoot, nonce),
     controlDir: await mkdtemp(join(deps.controlRoot ?? tmpdir(), 'ezychat-update-control-')),
-    ...(options.nightly ? { nightly: options.nightly } : {}),
+    ...(options.nightly ? { nightly: true } : {}),
   };
   validatePlan(plan);
   const stat = await lstat(artifact.filePath);
@@ -419,20 +415,13 @@ async function launchElevated(plan: InstallPlan, script: string): Promise<void> 
 }
 
 /**
- * Night mode helpers of the Windows script. Assert-Publisher: the installer's Authenticode signature is valid and its
- * signer's common name is the publisher (on top of the release's SHA-256). Get-AppOwners: the signed-in people whose
+ * Night mode helpers of the Windows script. Get-AppOwners: the signed-in people whose
  * app windows run from this program (never SYSTEM, the service's own account). Start-AppForOwners: reopens the app
  * in each of their sessions through a one-off interactive scheduled task (no password; it runs only while they are
  * signed in), then removes the task.
  */
-export function windowsNightHelpers(signer: string): string[] {
-  const cn = escapeRegExp(signer);
+export function windowsNightHelpers(): string[] {
   return [
-    `function Assert-Publisher {`,
-    `  $signature = Get-AuthenticodeSignature -LiteralPath $installer`,
-    `  $subject = if ($signature.SignerCertificate) { [string]$signature.SignerCertificate.Subject } else { '' }`,
-    `  if ($signature.Status -ne 'Valid' -or $subject -notmatch ${psQuote(`(^|,\\s*)CN="?${cn}"?(,|$)`)}) { throw 'The installer is not signed by the publisher' }`,
-    `}`,
     `function Get-AppOwners {`,
     `  $found = @()`,
     `  foreach ($p in @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.Equals($appExe, [StringComparison]::OrdinalIgnoreCase) -and $_.SessionId -ne 0 })) {`,
@@ -466,7 +455,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
   const wrapper = win32.join(serviceDir, `${SERVICE_ID}.exe`);
   const xml = win32.join(serviceDir, `${SERVICE_ID}.xml`);
   const flag = (value: boolean) => (value ? '$true' : '$false');
-  const night = plan.nightly;
+  const night = plan.nightly === true;
   const nightOnly = (lines: string[]): string[] => (night ? lines : []);
   return (
     [
@@ -486,6 +475,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `$serviceStopped = $false`,
       `$replacementStarted = $false`,
       `$installerBlocked = $false`,
+      `$untrusted = $false`,
       `$accepted = $false`,
       `$backupReady = $false`,
       `$safeStage = $false`,
@@ -499,7 +489,8 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `  Move-Item -LiteralPath $temporary -Destination (Join-Path $stage 'state.json') -Force`,
       `}`,
       WINDOWS_RESTORE_OLD_APP,
-      ...(night ? windowsNightHelpers(night.signer) : []),
+      ...windowsPublisherCheck(),
+      ...(night ? windowsNightHelpers() : []),
       `function Check-Hash { if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedHash) { throw 'Installer checksum mismatch' } }`,
       `function Assert-Service {`,
       `  Assert-Locked ${psQuote(serviceDir)} -Recurse`,
@@ -554,7 +545,8 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `  if ($source.Attributes -band [IO.FileAttributes]::ReparsePoint -or $source.PSIsContainer) { throw 'Unsafe installer source' }`,
       `  Copy-Item -LiteralPath ${psQuote(a.filePath)} -Destination $installer`,
       `  Check-Hash`,
-      ...nightOnly([`  Assert-Publisher`]),
+      // Always, on our own copy that no ordinary user can change: the checksum alone comes from the release itself.
+      `  if (-not (Test-Publisher $installer)) { $untrusted = $true; throw 'The installer is not signed by the publisher' }`,
       `  New-Item -ItemType Directory -Path $backup | Out-Null`,
       `  Get-ChildItem -LiteralPath $installDir -Force | Copy-Item -Destination $backup -Recurse -Force`,
       `  $backupReady = $true`,
@@ -627,7 +619,7 @@ export function buildWindowsInstallScript(plan: InstallPlan): string {
       `    if ($accepted -and $installedService) { Start-InboxService $originalVersion }`,
       `  } catch { if ($safeStage) { ($_ | Out-String) | Out-File -LiteralPath (Join-Path $stage 'rollback-error.log') -Encoding utf8 } }`,
       `  if ($safeStage) {`,
-      `    $message = if ($installerBlocked) { 'The update installer was blocked from starting, often by antivirus software. Your app was not changed and its service was restarted.' } elseif ($replacementStarted -and -not $restored) { 'Update failed and automatic recovery could not finish. Keep the rollback copy and check Status & Service.' } elseif ($accepted) { 'Update failed. The previous app was retained or restored and its service restart was attempted.' } else { 'The update could not be prepared. Your running app and service were not changed.' }`,
+      `    $message = if ($untrusted) { ${psQuote(UNTRUSTED_UPDATE_MESSAGE)} } elseif ($installerBlocked) { 'The update installer was blocked from starting, often by antivirus software. Your app was not changed and its service was restarted.' } elseif ($replacementStarted -and -not $restored) { 'Update failed and automatic recovery could not finish. Keep the rollback copy and check Status & Service.' } elseif ($accepted) { 'Update failed. The previous app was retained or restored and its service restart was attempted.' } else { 'The update could not be prepared. Your running app and service were not changed.' }`,
       `    Write-State 'error' $message`,
       `  }`,
       ...nightOnly([`  if ($accepted) { Start-AppForOwners $owners }`]),
@@ -699,13 +691,14 @@ export function buildMacInstallScript(plan: InstallPlan): string {
       `plist=${shQuote(plist)}`,
       `runtime_root=${shQuote(c.serviceRunDir)}`,
       `runtime=''`,
-      `accepted=false; stopped=0; main_replaced=0; runtime_replaced=0; ready_backup=0; mounted=0`,
+      `accepted=false; stopped=0; main_replaced=0; runtime_replaced=0; ready_backup=0; mounted=0; untrusted=0`,
       `installer="$stage/installer.dmg"; mount="$stage/mount"; backup_main="$stage/old-main.app"; backup_runtime="$stage/old-runtime.app"; new_main="$stage/new-main.app"; new_runtime="$stage/new-runtime.app"`,
       `write_state() {`,
       `  printf '{"phase":"%s","nonce":"%s","version":"%s","message":"%s","accepted":%s,"completedAt":"%s"}' "$1" "$nonce" "$version" "$2" "$accepted" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$stage/state.tmp"`,
       `  chmod 644 "$stage/state.tmp"; mv -f "$stage/state.tmp" "$stage/state.json"`,
       `}`,
       `check_hash() { [ "$(shasum -a 256 "$installer" | awk '{print $1}')" = "$expected_hash" ]; }`,
+      ...macPublisherCheck(product.appUserModelId),
       `protect_tree() { chown -hRP root:wheel "$1"; chmod -RN "$1"; chmod -R go-w "$1"; }`,
       `validate_links() {`,
       `  local base="$1" link target resolved`,
@@ -763,7 +756,7 @@ export function buildMacInstallScript(plan: InstallPlan): string {
       `    if [ -d "$backup_main" ] && [ ! -L "$app" ]; then rm -rf "$app"; ditto --noacl "$backup_main" "$app" || restored=0; else restored=0; fi`,
       `  fi`,
       `  if [ "$stopped" = 1 ]; then start_service "$original_version" || restored=0; fi`,
-      `  if [ "$restored" = 0 ]; then write_state 'error' 'Update failed and recovery could not finish. Keep the rollback copy and check Status & Service.'; elif [ "$accepted" = true ]; then write_state 'error' 'Update failed. The previous app was retained or restored and its service restart was attempted.'; else write_state 'error' 'The update could not be prepared. Your running app and service were not changed.'; fi`,
+      `  if [ "$restored" = 0 ]; then write_state 'error' 'Update failed and recovery could not finish. Keep the rollback copy and check Status & Service.'; elif [ "$untrusted" = 1 ]; then write_state 'error' ${shQuote(UNTRUSTED_UPDATE_MESSAGE)}; elif [ "$accepted" = true ]; then write_state 'error' 'Update failed. The previous app was retained or restored and its service restart was attempted.'; else write_state 'error' 'The update could not be prepared. Your running app and service were not changed.'; fi`,
       `  exit 1`,
       `}`,
       `trap recover ERR`,
@@ -790,6 +783,8 @@ export function buildMacInstallScript(plan: InstallPlan): string {
       `if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$candidate/Contents/Info.plist")" != '${product.appUserModelId}' ] || [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$candidate/Contents/Info.plist")" != "$version" ]; then echo 'Wrong update identity or version' >&2; false; fi`,
       // An unnotarized copy that keeps the quarantine flag is refused by Gatekeeper (the service copy on every start).
       `ditto --noacl "$candidate" "$new_main"; xattr -dr com.apple.quarantine "$new_main" 2>/dev/null || true; validate_links "$new_main"; protect_tree "$new_main"; assert_protected "$new_main"`,
+      // On our own root-owned copy, before the app is offered for install; the checksum alone comes from the release.
+      `if ! check_publisher "$new_main"; then echo 'The update is not signed by the publisher' >&2; untrusted=1; false; fi`,
       `new_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$new_main/Contents/Info.plist")`,
       `case "$new_executable" in ${quotedNames}) ;; *) echo 'Unrecognized update executable' >&2; false;; esac`,
       `if [ ! -f "$new_main/Contents/MacOS/$new_executable" ] || [ -L "$new_main/Contents/MacOS/$new_executable" ]; then false; fi`,

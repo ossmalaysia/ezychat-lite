@@ -555,6 +555,9 @@ dirty`): GitHub creates no `pull_request` run until the base is merged in. Check
 - The update helper is built by the app that is running, so an updater fix protects only updates that start from a
   version which already has it: the one update into the fixed version still runs the old helper. Say so when reporting
   an updater fix.
+- A checksum that comes from the same feed as the file proves the download, not who made it: anything the app installs
+  or runs also needs a signature check against a signer built into the app. On macOS plain `codesign --verify` passes
+  for an ad-hoc signature, so always pass a `--test-requirement` with the team.
 - A rebase conflict in an append-only log (`docs/release-review/*.md`, `docs/dev-build-checks.md`): take
   `main`'s file and insert only the lines the PR itself added (`git show <commit> -- <file>`), in date order.
   Never merge by line text (`main` realigned the table, so old rows came back twice), and never run
