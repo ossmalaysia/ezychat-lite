@@ -10,7 +10,10 @@ on:
     paths:
       - 'apps/desktop/src/updater/**'
       - 'apps/desktop/src/service/**'
+      - 'apps/desktop/build/installer.nsh'
+      - 'apps/desktop/electron-builder.yml'
       - 'e2e/update-install-real.ts'
+      - 'e2e/install-by-hand-real.ps1'
       - 'scripts/check-update-signer.ts'
       - '.github/workflows/update-check.yml'
   workflow_dispatch:
@@ -60,3 +63,28 @@ jobs:
               hdiutil detach "$m" -quiet
             done
           fi
+
+  by-hand:
+    name: Install by hand over the service
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node apps/desktop/scripts/fetch-cloudflared.mjs
+      - run: node apps/desktop/scripts/fetch-winsw.mjs
+      - run: npm run build -w @ezychat/web
+      - run: node scripts/bundle-server.mjs
+      - run: npm run build -w @ezychat/desktop
+      - name: Build the installer (unsigned)
+        working-directory: apps/desktop
+        run: npx electron-builder --config electron-builder.yml --win nsis:x64 --publish never
+      - name: Click through it over a running service
+        shell: powershell
+        run: |
+          $new = (Get-ChildItem apps/desktop/release/EzyChat-Lite-*-win-x64.exe).FullName
+          ./e2e/install-by-hand-real.ps1 -From 0.1.103 -Installer $new

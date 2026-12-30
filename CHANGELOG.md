@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.104] - 2026-12-30
+
 ### Security
 
 - Restart and update now also checks that the new version is signed by Anchor Sprint, on Windows and Mac. An update that is not signed by us is refused and your app stays as it is. The automatic night update already did this.
