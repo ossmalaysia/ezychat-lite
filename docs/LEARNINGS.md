@@ -1070,6 +1070,9 @@ mock from its recorded revision (`git checkout <rev> -- docs/features/<f>/mock`)
   `--dry-run` leaves the version "Not submitted" and its promote blocked for days. Check `results.json`, never the
   dry-run screenshots, before saying a file went out. `--edition all` sends only the newest release of each edition:
   compare the record with `gh release list` first and give each skipped Lite draft its own `--version` run.
+- The McAfee script needs only `@playwright/test` (plus `scripts/` for `build-summary.mjs` and `certs/`): when no
+  checkout has a working `node_modules`, run it from `git archive origin/main scripts` in a scratch folder with
+  `{"type":"module"}` and `npm i @playwright/test`, never from a dirty checkout and never after a full `npm ci` there.
 - Read McAfee's answers at every release, not only on request: search Outlook for the sender with the phrase
   "has been Whitelisted" (the summary names the file), then mark the record and the website `security` in the same
   run and move each pin to the newest **published** version with all three files whitelisted (`checkedPins` fails the
